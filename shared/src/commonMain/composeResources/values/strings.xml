@@ -1037,6 +1037,7 @@
     <string name="update_failed">The update could not be installed. Please try again later.</string>
     <string name="settings_appearance_accent">Accent colour</string>
     <string name="settings_appearance_accent_description">Used for buttons, links and highlights. The Material You theme takes its colours from your wallpaper instead.</string>
+    <string name="settings_appearance_accent_description_desktop">Used for buttons, links and highlights.</string>
     <string name="accent_default">Blue grey (default)</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_teal">Teal</string>

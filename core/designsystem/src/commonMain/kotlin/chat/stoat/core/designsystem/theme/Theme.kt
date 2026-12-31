@@ -184,13 +184,15 @@ fun StoatTheme(
     accent: Color? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = getColorScheme(requestedTheme, colourOverrides, accent)
+    // Settings are shared between devices, so it may have been chosen on one that has wallpaper colours
+    val theme = if (requestedTheme == Theme.M3Dynamic && !systemSupportsDynamicColors()) Theme.None else requestedTheme
+    val colorScheme = getColorScheme(theme, colourOverrides, accent)
     val typography = when (requestedUserInterfaceFont) {
         UserInterfaceFont.Default -> StoatTypography
         UserInterfaceFont.GoogleSansFlex -> GoogleTypography
     }
 
-    CompositionLocalProvider(LocalThemeIsDark provides isThemeDark(requestedTheme)) {
+    CompositionLocalProvider(LocalThemeIsDark provides isThemeDark(theme)) {
         MaterialTheme(
             colorScheme = colorScheme,
             shapes = StoatShapes,

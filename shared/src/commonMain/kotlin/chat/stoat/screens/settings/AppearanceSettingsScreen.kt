@@ -1,6 +1,7 @@
 package chat.stoat.screens.settings
 
 import chat.stoat.shared.resources.settings_appearance_accent_description
+import chat.stoat.shared.resources.settings_appearance_accent_description_desktop
 import chat.stoat.shared.resources.settings_appearance_accent
 import chat.stoat.core.designsystem.theme.withAccent
 import chat.stoat.core.designsystem.theme.Colour
@@ -86,6 +87,7 @@ import chat.stoat.core.model.settings.Theme
 import chat.stoat.core.model.settings.UserInterfaceFont
 import chat.stoat.navigation.LocalDetailBesideList
 import chat.stoat.navigation.Navigator
+import chat.stoat.internals.Platform
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
@@ -420,7 +422,7 @@ fun AppearanceSettingsScreen(
                 ThemeModeRow(
                     label = stringResource(Res.string.settings_appearance_theme_dark_mode),
                     forDarkMode = true,
-                    selected = LoadedSettings.darkTheme,
+                    chosen = LoadedSettings.darkTheme,
                     onSelect = { viewModel.saveNewTheme(it, forDarkMode = true) },
                     onUnsupported = {
                         toaster.show(
@@ -431,7 +433,7 @@ fun AppearanceSettingsScreen(
                 ThemeModeRow(
                     label = stringResource(Res.string.settings_appearance_theme_light_mode),
                     forDarkMode = false,
-                    selected = LoadedSettings.lightTheme,
+                    chosen = LoadedSettings.lightTheme,
                     onSelect = { viewModel.saveNewTheme(it, forDarkMode = false) },
                     onUnsupported = {
                         toaster.show(
@@ -445,7 +447,10 @@ fun AppearanceSettingsScreen(
                 }
 
                 Text(
-                    stringResource(Res.string.settings_appearance_accent_description),
+                    stringResource(
+                        if (Platform.usesMouseAndKeyboard()) Res.string.settings_appearance_accent_description_desktop
+                        else Res.string.settings_appearance_accent_description
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -654,7 +659,7 @@ private fun ThemePreviewRow(content: @Composable RowScope.() -> Unit) {
 private fun ThemeModeRow(
     label: String,
     forDarkMode: Boolean,
-    selected: Theme,
+    chosen: Theme,
     onSelect: (Theme) -> Unit,
     onUnsupported: () -> Unit,
 ) {
@@ -668,6 +673,12 @@ private fun ThemeModeRow(
     val dark = remember(accent) { accent?.let { DarkColorScheme.withAccent(Color(it), true) } ?: DarkColorScheme }
     val light = remember(accent) { accent?.let { LightColorScheme.withAccent(Color(it), false) } ?: LightColorScheme }
     val amoled = remember(accent) { accent?.let { AmoledColorScheme.withAccent(Color(it), true) } ?: AmoledColorScheme }
+    // The choice may come from a phone that has it. This is what it looks like here, see StoatTheme.
+    val selected = when {
+        chosen != Theme.M3Dynamic || systemSupportsDynamicColors() -> chosen
+        forDarkMode -> Theme.Default
+        else -> Theme.Light
+    }
     ThemePreviewRow {
         ThemePreview(
             scheme = dark,
@@ -698,7 +709,8 @@ private fun ThemeModeRow(
                 onClick = { onSelect(Theme.M3Dynamic) },
                 modifier = Modifier.testTag(if (forDarkMode) "set_dark_theme_m3dynamic" else "set_light_theme_m3dynamic"),
             )
-        } else {
+        } else if (!Platform.usesMouseAndKeyboard()) {
+            // Newer versions of Android have it, but desktops never do
             ThemePreview(
                 scheme = if (forDarkMode) dark else light,
                 selected = false,
