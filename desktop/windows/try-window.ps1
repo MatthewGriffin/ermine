@@ -79,7 +79,8 @@ Click ($r.Left + 200) ($r.Top + 18) 2
 Check "double click" { $maximised }
 Click 200 14 2
 Check "double click again" { -not $maximised }
-Drag 300 60
+# To the left edge, or the buttons are off the screen
+Drag 200 60
 $r = Rect
 Click ($r.Right - 74) ($r.Top + 18)
 if (-not [Win.Api]::IsZoomed($window)) { Picture "windows-button" }
