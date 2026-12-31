@@ -1,3 +1,8 @@
+## 1.0.9
+
+- Your own picture no longer shows you as offline while you're online. Other people always saw you correctly.
+- Change your status by clicking your own picture, or on the You page. It now also works if you never had one.
+
 ## 1.0.8
 
 - Add your own sounds to the soundboard, up to 50. Only you can pick them, and everyone in the call hears them. Send `!help` to your server's bot to see how, if it has ours.

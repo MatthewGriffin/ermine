@@ -525,18 +525,11 @@ object RealtimeSocket {
                 val existing = StoatAPI.userCache[userUpdateFrame.id]
                     ?: return // if we don't have the user no point in updating it
 
-                var updated = existing.mergeWithPartial(userUpdateFrame.data)
+                val updated = existing.mergeWithPartial(userUpdateFrame.data)
+                    .cleared(userUpdateFrame.clear.orEmpty())
 
-                userUpdateFrame.clear?.forEach {
-                    updated = when (it) {
-                        "Avatar" -> updated.copy(avatar = null)
-                        "DisplayName" -> updated.copy(displayName = null)
-                        "Pronouns" -> updated.copy(pronouns = null)
-                        else -> updated
-                    }
-                }
-
-                StoatAPI.userCache[userUpdateFrame.id] = updated
+                StoatAPI.userCache[userUpdateFrame.id] =
+                    if (userUpdateFrame.id == StoatAPI.selfId) updated.selfAfterUpdate(userUpdateFrame.data) else updated
             }
 
             "UserRelationship" -> {

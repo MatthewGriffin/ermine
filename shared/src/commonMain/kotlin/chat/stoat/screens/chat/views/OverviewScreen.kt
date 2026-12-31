@@ -1,6 +1,5 @@
 package chat.stoat.screens.chat.views
 
-import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -8,8 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,21 +45,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.routes.user.fetchSelf
+import chat.stoat.composables.generic.PresenceBadge
+import chat.stoat.composables.generic.presenceFromStatus
 import chat.stoat.composables.screens.chat.DrawerMenuButton
 import chat.stoat.composables.screens.settings.UserOverview
+import chat.stoat.composables.settings.profile.stringResource
 import chat.stoat.composables.skeletons.UserOverviewSkeleton
 import chat.stoat.core.designsystem.components.NonIdealState
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.core.model.data.ActiveInstance
 import chat.stoat.core.model.schemas.User
 import chat.stoat.internals.extensions.zero
 import chat.stoat.navigation.Navigator
@@ -86,8 +92,11 @@ import chat.stoat.shared.resources.overview_screen_settings_description
 import chat.stoat.shared.resources.overview_screen_share_profile
 import chat.stoat.shared.resources.overview_screen_share_profile_description
 import chat.stoat.shared.resources.overview_screen_title
+import chat.stoat.shared.resources.status
 import chat.stoat.sheets.ShareProfileSheet
+import chat.stoat.sheets.StatusSheet
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -105,23 +114,39 @@ fun OverviewScreen(
     val openInvite = koinInject<InviteLinks>().rememberOpener()
 
     var isLoading by remember { mutableStateOf(true) }
-    var user by remember { mutableStateOf<User?>(null) }
+    val user = StoatAPI.userCache[StoatAPI.selfId]
     LaunchedEffect(Unit) {
-        val inCache = StoatAPI.userCache[StoatAPI.selfId]
-        if (inCache != null) {
-            user = inCache
+        if (StoatAPI.userCache[StoatAPI.selfId] != null) {
             isLoading = false
         } else {
             try {
-                fetchSelf().let {
-                    user = it
-                    isLoading = false
-                }
+                fetchSelf()
+                isLoading = false
             } catch (e: Exception) {
                 Logger.withTag("OverviewScreen").e("Failed to fetch self", e)
                 errorReporter.capture(e)
                 isLoading = false
             }
+        }
+    }
+
+    var showStatusSheet by rememberSaveable { mutableStateOf(false) }
+    if (showStatusSheet && user != null) {
+        val state = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
+        val scope = rememberCoroutineScope()
+        ModalBottomSheet(sheetState = state, onDismissRequest = { showStatusSheet = false }) {
+            StatusSheet(
+                onBeforeNavigation = {
+                    scope.launch {
+                        state.hide()
+                        showStatusSheet = false
+                    }
+                },
+                onGoSettings = { navigator.navigate(Route.Settings.Home) },
+            )
         }
     }
 
@@ -218,6 +243,8 @@ fun OverviewScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         user?.let { user ->
                             UserOverview(user, internalPadding = false)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            StatusRow(user, onClick = { showStatusSheet = true })
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -423,5 +450,30 @@ fun OverviewScreenLink(
                 }
             }
         }
+    }
+}
+
+/** What others see next to their name. Pressing it changes it. */
+@Composable
+private fun StatusRow(user: User, onClick: () -> Unit) {
+    val presence = presenceFromStatus(user.status?.presence, user.online ?: false)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = stringResource(Res.string.status), role = Role.Button, onClick = onClick)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(16.dp),
+    ) {
+        PresenceBadge(presence, size = 16.dp)
+        Text(
+            text = listOfNotNull(stringResource(presence.stringResource()), user.status?.text).joinToString(" · "),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(StoatIcons.Edit.painter(), contentDescription = null, Modifier.size(20.dp))
     }
 }

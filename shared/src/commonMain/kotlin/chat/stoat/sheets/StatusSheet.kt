@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.stoat.api.HitRateLimitException
@@ -40,6 +45,7 @@ import chat.stoat.composables.settings.profile.StatusPicker
 import chat.stoat.core.designsystem.components.SheetButton
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.core.model.schemas.Status
 import chat.stoat.core.model.schemas.User
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.cancel
@@ -81,6 +87,65 @@ fun StatusTextEditDialog(
         isConfirmEnabled = fieldState.text.length <= 128
     }
 
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    val save: () -> Unit = save@{
+        errorText = null
+        if (fieldState.text.length > 128) {
+            errorText = statusTextErrorTooLongText
+        } else {
+            if (fieldState.text.toString() == initialStatus) {
+                onDismiss()
+                return@save
+            } else if (fieldState.text.isBlank()) {
+                if (selfUser.status?.text == null) {
+                    onDismiss()
+                    return@save
+                }
+                scope.launch {
+                    try {
+                        patchSelf(remove = listOf("StatusText"))
+                        onDismiss()
+                    } catch (e: HitRateLimitException) {
+                        Logger.withTag("StatusSheet").d {
+                            "Rate limited while removing status text"
+                        }
+                        onRateLimited(e.retryAfterMilliseconds)
+                    } catch (e: Exception) {
+                        Logger.withTag("StatusSheet").e {
+                            "Failed to remove status text\n${e.stackTraceToString()}"
+                        }
+                        errorText =
+                            getString(Res.string.status_text_error_other)
+                    }
+                }
+            } else {
+                scope.launch {
+                    try {
+                        patchSelf(
+                            status = (selfUser.status ?: Status()).copy(
+                                text = fieldState.text.toString().trim()
+                            )
+                        )
+                        onDismiss()
+                    } catch (e: HitRateLimitException) {
+                        Logger.withTag("StatusSheet").d {
+                            "Rate limited while updating status text\n${e.stackTraceToString()}"
+                        }
+                        onRateLimited(e.retryAfterMilliseconds)
+                    } catch (e: Exception) {
+                        Logger.withTag("StatusSheet").d {
+                            "Failed to update status text\n${e.stackTraceToString()}"
+                        }
+                        errorText =
+                            getString(Res.string.status_text_error_other)
+                    }
+                }
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -112,69 +177,17 @@ fun StatusTextEditDialog(
                             )
                         }
                     },
-                    lineLimits = TextFieldLineLimits.SingleLine
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    onKeyboardAction = { if (isConfirmEnabled) save() },
+                    modifier = Modifier.focusRequester(focus),
                 )
             }
         },
         confirmButton = {
             TextButton(
                 enabled = isConfirmEnabled,
-                onClick = {
-                    errorText = null
-                    if (fieldState.text.length > 128) {
-                        errorText = statusTextErrorTooLongText
-                    } else {
-                        if (fieldState.text == initialStatus) {
-                            onDismiss()
-                            return@TextButton
-                        } else if (fieldState.text.isBlank()) {
-                            if (selfUser.status?.text == null) {
-                                onDismiss()
-                                return@TextButton
-                            }
-                            scope.launch {
-                                try {
-                                    patchSelf(remove = listOf("StatusText"))
-                                    onDismiss()
-                                } catch (e: HitRateLimitException) {
-                                    Logger.withTag("StatusSheet").d {
-                                        "Rate limited while removing status text"
-                                    }
-                                    onRateLimited(e.retryAfterMilliseconds)
-                                } catch (e: Exception) {
-                                    Logger.withTag("StatusSheet").e {
-                                        "Failed to remove status text\n${e.stackTraceToString()}"
-                                    }
-                                    errorText =
-                                        getString(Res.string.status_text_error_other)
-                                }
-                            }
-                        } else {
-                            scope.launch {
-                                try {
-                                    patchSelf(
-                                        status = selfUser.status?.copy(
-                                            text = fieldState.text.toString().trim()
-                                        )
-                                    )
-                                    onDismiss()
-                                } catch (e: HitRateLimitException) {
-                                    Logger.withTag("StatusSheet").d {
-                                        "Rate limited while updating status text\n${e.stackTraceToString()}"
-                                    }
-                                    onRateLimited(e.retryAfterMilliseconds)
-                                } catch (e: Exception) {
-                                    Logger.withTag("StatusSheet").d {
-                                        "Failed to update status text\n${e.stackTraceToString()}"
-                                    }
-                                    errorText =
-                                        getString(Res.string.status_text_error_other)
-                                }
-                            }
-                        }
-                    }
-
-                }
+                onClick = save
             ) {
                 Text(
                     text = stringResource(Res.string.ok)
@@ -253,7 +266,7 @@ fun StatusSheet(onBeforeNavigation: () -> Unit, onGoSettings: () -> Unit) {
             onStatusChange = {
                 scope.launch {
                     try {
-                        patchSelf(status = selfUser.status?.copy(presence = it.asApiName()))
+                        patchSelf(status = (selfUser.status ?: Status()).copy(presence = it.asApiName()))
                         onBeforeNavigation()
                     } catch (e: HitRateLimitException) {
                         Logger.withTag("StatusSheet").d { "Rate limited while updating presence\n${e.stackTraceToString()}" }

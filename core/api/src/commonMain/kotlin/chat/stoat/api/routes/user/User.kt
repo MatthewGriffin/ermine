@@ -36,13 +36,11 @@ suspend fun fetchSelf(): User {
         // Not an error
     }
 
-    val user = StoatJson.decodeFromString(User.serializer(), response)
+    val answer = StoatJson.decodeFromString(User.serializer(), response)
+    val id = answer.id ?: throw Exception("Self user ID is null")
+    val user = answer.selfAfterFetch(StoatAPI.userCache[id])
 
-    if (user.id == null) {
-        throw Exception("Self user ID is null")
-    }
-
-    StoatAPI.userCache[user.id!!] = user
+    StoatAPI.userCache[id] = user
     StoatAPI.selfId = user.id
 
     return user
@@ -130,15 +128,7 @@ suspend fun patchSelf(
 
     val currentUser = StoatAPI.userCache[StoatAPI.selfId] ?: fetchSelf()
     val newUserKeys = StoatJson.decodeFromString(User.serializer(), responseContent)
-    var mergedUser = currentUser.mergeWithPartial(newUserKeys)
-
-    if ("DisplayName" in remove.orEmpty()) {
-        mergedUser = mergedUser.copy(displayName = null)
-    }
-
-    if ("Pronouns" in remove.orEmpty()) {
-        mergedUser = mergedUser.copy(pronouns = null)
-    }
+    val mergedUser = currentUser.mergeWithPartial(newUserKeys).cleared(remove.orEmpty())
 
     if (!pure) {
         StoatAPI.userCache[StoatAPI.selfId!!] = mergedUser

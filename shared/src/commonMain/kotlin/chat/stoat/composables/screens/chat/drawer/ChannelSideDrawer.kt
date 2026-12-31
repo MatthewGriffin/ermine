@@ -125,6 +125,7 @@ import chat.stoat.core.model.schemas.ServerFlags
 import chat.stoat.core.model.schemas.User
 import chat.stoat.core.model.schemas.has
 import chat.stoat.core.model.util.UserVoiceState
+import chat.stoat.internals.extensions.onSecondaryPress
 import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.platform.LocalToaster
@@ -517,10 +518,13 @@ fun ChannelSideDrawer(
                                     size = 48.dp,
                                     presenceSize = 16.dp,
                                     onClick = {
-                                        onDestinationChanged(ChatRouterDestination.defaultForDMList)
+                                        // Already there, so it's the status they're after
+                                        if (currentServer == null) onLongPressAvatar()
+                                        else onDestinationChanged(ChatRouterDestination.defaultForDMList)
                                     },
                                     onLongClick = onLongPressAvatar,
                                     modifier = Modifier
+                                        .onSecondaryPress(onLongPressAvatar)
                                         .padding(8.dp)
                                         .size(48.dp)
                                 )

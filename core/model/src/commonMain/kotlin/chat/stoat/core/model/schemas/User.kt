@@ -43,6 +43,28 @@ data class User(
         )
     }
 
+    /** Without what the server says it cleared. */
+    fun cleared(fields: List<String>): User = fields.fold(this) { user, field ->
+        when (field) {
+            "Avatar" -> user.copy(avatar = null)
+            "DisplayName" -> user.copy(displayName = null)
+            "Pronouns" -> user.copy(pronouns = null)
+            "StatusText" -> user.copy(status = user.status?.copy(text = null))
+            "StatusPresence" -> user.copy(status = user.status?.copy(presence = null))
+            else -> user
+        }
+    }
+
+    /**
+     * Whether this account itself is online comes from the connection. An answer to a request may be
+     * from just before it was made, and an update of the status only says which one was picked.
+     */
+    fun selfAfterFetch(known: User?) = if (known?.id == id && known?.online == true) copy(online = true) else this
+    fun selfAfterUpdate(update: User) = when {
+        update.online != null || update.status == null -> this
+        else -> copy(online = update.status.presence != "Invisible")
+    }
+
     companion object {
         fun getPlaceholder(forId: String) = User(
             id = forId,
