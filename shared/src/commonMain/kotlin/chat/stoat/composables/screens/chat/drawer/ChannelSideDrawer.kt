@@ -1,17 +1,16 @@
 package chat.stoat.composables.screens.chat.drawer
 
-import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,8 +60,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,21 +70,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,12 +111,12 @@ import chat.stoat.composables.generic.presenceFromStatus
 import chat.stoat.composables.screens.chat.ChannelIcon
 import chat.stoat.composables.screens.chat.ChannelUnreadOrPingIndicator
 import chat.stoat.core.designsystem.components.AnimatedPingBadge
-import chat.stoat.core.designsystem.theme.LocalThemeIsDark
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
-import chat.stoat.settings.providers.CollapsedCategoriesProvider
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
+import chat.stoat.core.designsystem.theme.LocalThemeIsDark
+import chat.stoat.core.model.data.ActiveInstance
 import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.Category
 import chat.stoat.core.model.schemas.Channel
@@ -132,10 +131,11 @@ import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.show
 import chat.stoat.screens.chat.ChatRouterDestination
 import chat.stoat.screens.chat.LocalIsConnected
+import chat.stoat.settings.providers.CollapsedCategoriesProvider
 import chat.stoat.shared.resources.Res
-import chat.stoat.shared.resources.channel_context_sheet_open
 import chat.stoat.shared.resources.channel_category_collapse
 import chat.stoat.shared.resources.channel_category_expand
+import chat.stoat.shared.resources.channel_context_sheet_open
 import chat.stoat.shared.resources.channel_notes
 import chat.stoat.shared.resources.channel_notes_open_failed
 import chat.stoat.shared.resources.channel_voice_participants_more
@@ -176,8 +176,8 @@ fun ChannelSideDrawer(
     drawerState: DrawerState?,
     navigateToServer: (String) -> Unit,
     onShowServerContextSheet: (String) -> Unit,
-    showSettingsIcon: Boolean,
-    onOpenSettings: () -> Unit,
+    /** Null where settings are elsewhere on the screen already. */
+    onOpenSettings: (() -> Unit)?,
     topNav: Navigator,
     onShowAddServerSheet: () -> Unit,
     modifier: Modifier = Modifier,
@@ -431,326 +431,330 @@ fun ChannelSideDrawer(
     }
 
     Row(modifier.fillMaxSize()) {
-        Box(
+        // The button under the servers makes room for the system's own at the bottom
+        val railBottomPadding = if (onOpenSettings == null) bottomPadding else 0.dp
+        Column(
             Modifier
                 .width(64.dp)
                 .fillMaxHeight()
                 .zIndex(1f)
-                .overscroll(railOverscroll)
-                .folderGroupBackgrounds(folderGroupLayout, folderGroupStyles)
         ) {
-            LazyColumn(
-                state = railListState,
-                overscrollEffect = railOverscroll?.withoutVisualEffect(),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged {
-                        railDragState.railWidthPx = it.width.toFloat()
-                        railDragState.railHeightPx = it.height.toFloat()
-                    }
-                    .railDragGestures(
-                        state = railDragState,
-                        haptics = haptics,
-                        onLongPress = { row ->
-                            when (row) {
-                                is RailRow.ServerRow -> onShowServerContextSheet(row.key)
-                                is RailRow.FolderRow -> serverFolderSheetTarget = row.key
-                            }
-                        },
-                        onDrop = { key, intent ->
-                            when (intent) {
-                                is RailIntent.Fold -> ServerFolders.fold(
-                                    entries = sidebarEntries,
-                                    target = intent.target,
-                                    incoming = key,
-                                    newFolderName = newFolderName
-                                )
-
-                                is RailIntent.Move -> ServerFolders.move(
-                                    entries = sidebarEntries,
-                                    moved = key,
-                                    before = intent.before,
-                                    parent = intent.parent
-                                )
-                            }
-                        }
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                contentPadding = PaddingValues(bottom = bottomPadding)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .overscroll(railOverscroll)
+                    .folderGroupBackgrounds(folderGroupLayout, folderGroupStyles)
             ) {
-                stickyHeader(key = "self") {
-                    Column(
-                        Modifier
-                            .background(MaterialTheme.colorScheme.background)
-                            .padding(bottom = RailItemGap)
-                    ) {
-                        AnimatedVisibility(LocalIsConnected.current) {
-                            Spacer(
-                                Modifier
-                                    .height(
-                                        WindowInsets.statusBars.asPaddingValues()
-                                            .calculateTopPadding()
-                                    )
-                            )
+                LazyColumn(
+                    state = railListState,
+                    overscrollEffect = railOverscroll?.withoutVisualEffect(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged {
+                            railDragState.railWidthPx = it.width.toFloat()
+                            railDragState.railHeightPx = it.height.toFloat()
                         }
-                        if (showDirectMessages) {
-                            UserAvatar(
-                                username = StoatAPI.userCache[StoatAPI.selfId]?.let {
-                                    User.resolveDefaultName(
-                                        it
+                        .railDragGestures(
+                            state = railDragState,
+                            haptics = haptics,
+                            onLongPress = { row ->
+                                when (row) {
+                                    is RailRow.ServerRow -> onShowServerContextSheet(row.key)
+                                    is RailRow.FolderRow -> serverFolderSheetTarget = row.key
+                                }
+                            },
+                            onDrop = { key, intent ->
+                                when (intent) {
+                                    is RailIntent.Fold -> ServerFolders.fold(
+                                        entries = sidebarEntries,
+                                        target = intent.target,
+                                        incoming = key,
+                                        newFolderName = newFolderName
+                                    )
+
+                                    is RailIntent.Move -> ServerFolders.move(
+                                        entries = sidebarEntries,
+                                        moved = key,
+                                        before = intent.before,
+                                        parent = intent.parent
                                     )
                                 }
-                                    ?: "",
-                                presence = presenceFromStatus(
-                                    StoatAPI.userCache[StoatAPI.selfId]?.status?.presence,
-                                    StoatAPI.userCache[StoatAPI.selfId]?.online ?: false
-                                ),
-                                userId = StoatAPI.selfId ?: "",
-                                avatar = StoatAPI.userCache[StoatAPI.selfId]?.avatar,
-                                size = 48.dp,
-                                presenceSize = 16.dp,
-                                onClick = {
-                                    onDestinationChanged(ChatRouterDestination.defaultForDMList)
-                                },
-                                onLongClick = onLongPressAvatar,
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .size(48.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (showDirectMessages) {
-                    items(
-                        unreadDms.size,
-                        key = { unreadDms[it].id ?: it }
-                    ) {
-                        val dm = unreadDms[it]
-                        val dmId = dm.id
-                        val dmMentionCount by remember(dmId) {
-                            derivedStateOf {
-                                dmId?.let { id -> StoatAPI.unreads.mentionCount(id, serverId = null) } ?: 0
                             }
-                        }
-                        Box(
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    contentPadding = PaddingValues(bottom = railBottomPadding)
+                ) {
+                    stickyHeader(key = "self") {
+                        Column(
                             Modifier
+                                .background(MaterialTheme.colorScheme.background)
                                 .padding(bottom = RailItemGap)
-                                .fillMaxWidth()
                         ) {
-                            when (dm.channelType) {
-                                ChannelType.Group -> GroupIcon(
-                                    name = dm.name ?: "?",
+                            AnimatedVisibility(LocalIsConnected.current) {
+                                Spacer(
+                                    Modifier
+                                        .height(
+                                            WindowInsets.statusBars.asPaddingValues()
+                                                .calculateTopPadding()
+                                        )
+                                )
+                            }
+                            if (showDirectMessages) {
+                                UserAvatar(
+                                    username = StoatAPI.userCache[StoatAPI.selfId]?.let {
+                                        User.resolveDefaultName(
+                                            it
+                                        )
+                                    }
+                                        ?: "",
+                                    presence = presenceFromStatus(
+                                        StoatAPI.userCache[StoatAPI.selfId]?.status?.presence,
+                                        StoatAPI.userCache[StoatAPI.selfId]?.online ?: false
+                                    ),
+                                    userId = StoatAPI.selfId ?: "",
+                                    avatar = StoatAPI.userCache[StoatAPI.selfId]?.avatar,
                                     size = 48.dp,
+                                    presenceSize = 16.dp,
                                     onClick = {
-                                        dm.id?.let { id ->
-                                            onDestinationChanged(ChatRouterDestination.Channel(id))
-                                        }
+                                        onDestinationChanged(ChatRouterDestination.defaultForDMList)
                                     },
-                                    icon = dm.icon,
+                                    onLongClick = onLongPressAvatar,
                                     modifier = Modifier
-                                        .align(Alignment.Center)
                                         .padding(8.dp)
                                         .size(48.dp)
                                 )
+                            }
+                        }
+                    }
 
-                                else -> {
-                                    val partner =
-                                        if (dm.channelType == ChannelType.DirectMessage) {
-                                            StoatAPI.userCache[
-                                                ChannelUtils.resolveDMPartner(
-                                                    dm
-                                                )
-                                            ]
-                                        } else {
-                                            null
-                                        }
-
-                                    UserAvatar(
-                                        username = partner?.let { p ->
-                                            User.resolveDefaultName(
-                                                p
-                                            )
-                                        } ?: dm.name ?: "?",
-                                        presence = presenceFromStatus(
-                                            partner?.status?.presence,
-                                            partner?.online ?: false
-                                        ),
-                                        userId = partner?.id ?: dm.id ?: "",
-                                        avatar = partner?.avatar ?: dm.icon,
+                    if (showDirectMessages) {
+                        items(
+                            unreadDms.size,
+                            key = { unreadDms[it].id ?: it }
+                        ) {
+                            val dm = unreadDms[it]
+                            val dmId = dm.id
+                            val dmMentionCount by remember(dmId) {
+                                derivedStateOf {
+                                    dmId?.let { id -> StoatAPI.unreads.mentionCount(id, serverId = null) } ?: 0
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .padding(bottom = RailItemGap)
+                                    .fillMaxWidth()
+                            ) {
+                                when (dm.channelType) {
+                                    ChannelType.Group -> GroupIcon(
+                                        name = dm.name ?: "?",
                                         size = 48.dp,
-                                        presenceSize = 16.dp,
                                         onClick = {
                                             dm.id?.let { id ->
                                                 onDestinationChanged(ChatRouterDestination.Channel(id))
                                             }
                                         },
+                                        icon = dm.icon,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(8.dp)
                                             .size(48.dp)
                                     )
+
+                                    else -> {
+                                        val partner =
+                                            if (dm.channelType == ChannelType.DirectMessage) {
+                                                StoatAPI.userCache[
+                                                    ChannelUtils.resolveDMPartner(
+                                                        dm
+                                                    )
+                                                ]
+                                            } else {
+                                                null
+                                            }
+
+                                        UserAvatar(
+                                            username = partner?.let { p ->
+                                                User.resolveDefaultName(
+                                                    p
+                                                )
+                                            } ?: dm.name ?: "?",
+                                            presence = presenceFromStatus(
+                                                partner?.status?.presence,
+                                                partner?.online ?: false
+                                            ),
+                                            userId = partner?.id ?: dm.id ?: "",
+                                            avatar = partner?.avatar ?: dm.icon,
+                                            size = 48.dp,
+                                            presenceSize = 16.dp,
+                                            onClick = {
+                                                dm.id?.let { id ->
+                                                    onDestinationChanged(ChatRouterDestination.Channel(id))
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .padding(8.dp)
+                                                .size(48.dp)
+                                        )
+                                    }
                                 }
-                            }
 
-                            AnimatedPingBadge(
-                                count = dmMentionCount,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 4.dp, end = 4.dp)
-                            )
-                        }
-                    }
-
-                    item(key = "divider") {
-                        HorizontalDivider(
-                            Modifier
-                                .padding(bottom = RailItemGap)
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
-                        )
-                    }
-                }
-
-                items(railRows, key = { it.key }) { row ->
-                    val foldTarget = (railDragState.intent as? RailIntent.Fold)?.target == row.key
-                    val rowModifier = Modifier
-                        .animateItem()
-                        .alpha(if (railDragState.held == row.key) 0.35f else 1f)
-
-                    when (row) {
-                        is RailRow.ServerRow -> ServerRailIcon(
-                            server = row.server,
-                            selected = row.key == currentServer,
-                            foldTarget = foldTarget,
-                            onClick = {
-                                navigateToServer(row.key)
-                                scope.launch {
-                                    drawerState?.close()
-                                }
-                            },
-                            onLongClick = { onShowServerContextSheet(row.key) },
-                            modifier = rowModifier
-                                .then(
-                                    row.parent?.let {
-                                        Modifier.folderGroupMember(folderGroupLayout, row.key, it)
-                                    } ?: Modifier
+                                AnimatedPingBadge(
+                                    count = dmMentionCount,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(top = 4.dp, end = 4.dp)
                                 )
-                                .padding(bottom = RailItemGap)
-                        )
-
-                        is RailRow.FolderRow -> FolderRailHeader(
-                            entry = row.entry,
-                            currentServer = currentServer,
-                            foldTarget = foldTarget,
-                            onToggle = { ServerFolders.toggle(row.key) },
-                            onLongClick = { serverFolderSheetTarget = row.key },
-                            modifier = rowModifier
-                                .folderGroupMember(folderGroupLayout, row.key, row.key)
-                                .padding(bottom = RailItemGap)
-                        )
-                    }
-                }
-
-                item(key = "add_server") {
-                    Box(
-                        Modifier
-                            .padding(bottom = RailItemGap)
-                            .padding(8.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                onShowAddServerSheet()
                             }
-                            .size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = StoatIcons.Add.painter(),
-                            contentDescription = stringResource(Res.string.server_plus_alt)
-                        )
-                    }
-                }
+                        }
 
-                if (ActiveInstance.current.official) {
-                    item(key = "discover") {
-                        Box(
-                            Modifier
-                                .padding(bottom = RailItemGap)
-                                .padding(8.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    topNav.navigate(Route.Discover)
-                                }
-                                .size(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = StoatIcons.Discover.painter(),
-                                contentDescription = stringResource(Res.string.discover_alt)
+                        item(key = "divider") {
+                            HorizontalDivider(
+                                Modifier
+                                    .padding(bottom = RailItemGap)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp)
                             )
                         }
                     }
-                }
 
-                if (showSettingsIcon) {
-                    item(key = "settings") {
-                        Box(
-                            Modifier
-                                .padding(bottom = RailItemGap)
-                                .padding(8.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    onOpenSettings()
+                    items(railRows, key = { it.key }) { row ->
+                        val foldTarget = (railDragState.intent as? RailIntent.Fold)?.target == row.key
+                        val rowModifier = Modifier
+                            .animateItem()
+                            .alpha(if (railDragState.held == row.key) 0.35f else 1f)
+
+                        when (row) {
+                            is RailRow.ServerRow -> ServerRailIcon(
+                                server = row.server,
+                                selected = row.key == currentServer,
+                                foldTarget = foldTarget,
+                                onClick = {
+                                    navigateToServer(row.key)
                                     scope.launch {
                                         drawerState?.close()
                                     }
+                                },
+                                onLongClick = { onShowServerContextSheet(row.key) },
+                                modifier = rowModifier
+                                    .then(
+                                        row.parent?.let {
+                                            Modifier.folderGroupMember(folderGroupLayout, row.key, it)
+                                        } ?: Modifier
+                                    )
+                                    .padding(bottom = RailItemGap)
+                            )
+
+                            is RailRow.FolderRow -> FolderRailHeader(
+                                entry = row.entry,
+                                currentServer = currentServer,
+                                foldTarget = foldTarget,
+                                onToggle = { ServerFolders.toggle(row.key) },
+                                onLongClick = { serverFolderSheetTarget = row.key },
+                                modifier = rowModifier
+                                    .folderGroupMember(folderGroupLayout, row.key, row.key)
+                                    .padding(bottom = RailItemGap)
+                            )
+                        }
+                    }
+
+                    item(key = "add_server") {
+                        Box(
+                            Modifier
+                                .padding(bottom = RailItemGap)
+                                .padding(8.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    onShowAddServerSheet()
                                 }
                                 .size(48.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = StoatIcons.Settings.painter(),
-                                contentDescription = stringResource(Res.string.settings)
+                                painter = StoatIcons.Add.painter(),
+                                contentDescription = stringResource(Res.string.server_plus_alt)
                             )
                         }
+                    }
+
+                    if (ActiveInstance.current.official) {
+                        item(key = "discover") {
+                            Box(
+                                Modifier
+                                    .padding(bottom = RailItemGap)
+                                    .padding(8.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        topNav.navigate(Route.Discover)
+                                    }
+                                    .size(48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = StoatIcons.Discover.painter(),
+                                    contentDescription = stringResource(Res.string.discover_alt)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val topPillOffsetDp = with(LocalDensity.current) { railStickyHeaderHeightPx.toDp() }
+                ServerRailNewPingPill(
+                    visible = railDragState.held == null && offscreenRailPings.topTargetIndex != null,
+                    fromTop = true,
+                    onClick = {
+                        val target = offscreenRailPings.topTargetIndex ?: return@ServerRailNewPingPill
+                        scope.launch {
+                            railListState.animateScrollRailItemIntoView(target)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPillOffsetDp + 4.dp),
+                )
+
+                ServerRailNewPingPill(
+                    visible = railDragState.held == null && offscreenRailPings.bottomTargetIndex != null,
+                    fromTop = false,
+                    onClick = {
+                        val target = offscreenRailPings.bottomTargetIndex ?: return@ServerRailNewPingPill
+                        scope.launch {
+                            railListState.animateScrollRailItemIntoView(target)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = railBottomPadding + 8.dp),
+                )
+
+                RailDragAutoScroll(railDragState, railListState)
+                RailDragOverlay(railDragState, railListState) { row ->
+                    when (row) {
+                        is RailRow.ServerRow -> ServerIconImage(row.server, Modifier.size(48.dp))
+                        is RailRow.FolderRow -> FolderIcon(row.entry)
                     }
                 }
             }
 
-            val topPillOffsetDp = with(LocalDensity.current) { railStickyHeaderHeightPx.toDp() }
-            ServerRailNewPingPill(
-                visible = railDragState.held == null && offscreenRailPings.topTargetIndex != null,
-                fromTop = true,
-                onClick = {
-                    val target = offscreenRailPings.topTargetIndex ?: return@ServerRailNewPingPill
-                    scope.launch {
-                        railListState.animateScrollRailItemIntoView(target)
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topPillOffsetDp + 4.dp),
-            )
-
-            ServerRailNewPingPill(
-                visible = railDragState.held == null && offscreenRailPings.bottomTargetIndex != null,
-                fromTop = false,
-                onClick = {
-                    val target = offscreenRailPings.bottomTargetIndex ?: return@ServerRailNewPingPill
-                    scope.launch {
-                        railListState.animateScrollRailItemIntoView(target)
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = bottomPadding + 8.dp),
-            )
-
-            RailDragAutoScroll(railDragState, railListState)
-            RailDragOverlay(railDragState, railListState) { row ->
-                when (row) {
-                    is RailRow.ServerRow -> ServerIconImage(row.server, Modifier.size(48.dp))
-                    is RailRow.FolderRow -> FolderIcon(row.entry)
+            if (onOpenSettings != null) {
+                Box(
+                    Modifier
+                        .padding(8.dp)
+                        .padding(bottom = bottomPadding)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) {
+                            onOpenSettings()
+                            scope.launch { drawerState?.close() }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = StoatIcons.Settings.painter(),
+                        contentDescription = stringResource(Res.string.settings)
+                    )
                 }
             }
         }

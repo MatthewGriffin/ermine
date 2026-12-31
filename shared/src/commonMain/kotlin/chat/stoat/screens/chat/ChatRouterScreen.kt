@@ -77,7 +77,6 @@ import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.persistence.KVStorage
 import chat.stoat.platform.PushNotifications
-import chat.stoat.platform.isTouchExplorationEnabled
 import chat.stoat.platform.rememberNotificationPermissionRequest
 import chat.stoat.screens.chat.dialogs.safety.ReportMessageDialog
 import chat.stoat.screens.chat.dialogs.safety.ReportUserDialog
@@ -541,7 +540,6 @@ fun ChatRouterScreen(
         }
     }
 
-    val isTouchExplorationEnabled = isTouchExplorationEnabled()
 
     if (showPlatformModDMHint) {
         AlertDialog(
@@ -843,7 +841,6 @@ fun ChatRouterScreen(
                         },
                         onShowServerContextSheet = serverSheets::showContext,
                         onShowAddServerSheet = serverSheets::showAddServer,
-                        showSettingsButton = isTouchExplorationEnabled,
                         onOpenSettings = {
                             topNav.navigate(Route.Settings.Home)
                         },
@@ -884,7 +881,6 @@ fun ChatRouterScreen(
                             },
                             onShowServerContextSheet = serverSheets::showContext,
                             onShowAddServerSheet = serverSheets::showAddServer,
-                            showSettingsButton = isTouchExplorationEnabled,
                             onOpenSettings = {
                                 topNav.navigate(Route.Settings.Home)
                             },
@@ -967,7 +963,6 @@ fun Sidebar(
     onShowStatusSheet: () -> Unit,
     onShowServerContextSheet: (String) -> Unit,
     onShowAddServerSheet: () -> Unit,
-    showSettingsButton: Boolean,
     onOpenSettings: () -> Unit,
 ) {
     ChannelSideDrawer(
@@ -978,7 +973,6 @@ fun Sidebar(
         navigateToServer = viewModel::navigateToServer,
         onLongPressAvatar = onShowStatusSheet,
         onShowServerContextSheet = onShowServerContextSheet,
-        showSettingsIcon = showSettingsButton,
         onOpenSettings = onOpenSettings,
         topNav = topNav,
         onShowAddServerSheet = onShowAddServerSheet

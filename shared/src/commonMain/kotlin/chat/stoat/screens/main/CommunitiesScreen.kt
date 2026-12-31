@@ -93,8 +93,7 @@ fun CommunitiesScreen(
             scope.launch { kvStorage.set(SelectedServerKey, serverId) }
         },
         onShowServerContextSheet = serverSheets::showContext,
-        showSettingsIcon = false,
-        onOpenSettings = {},
+        onOpenSettings = null,
         topNav = navigator,
         onShowAddServerSheet = serverSheets::showAddServer,
         showDirectMessages = false,
