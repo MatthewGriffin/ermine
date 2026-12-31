@@ -2,6 +2,7 @@ package chat.stoat.api.routes.custom
 
 import chat.stoat.api.StoatHttp
 import chat.stoat.api.StoatJson
+import chat.stoat.api.routes.sync.getKeys
 import chat.stoat.core.model.data.ActiveInstance
 import chat.stoat.core.model.data.STOAT_WEB_APP
 import chat.stoat.core.model.schemas.AutumnResource
@@ -11,6 +12,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** Stickers and sounds that a server's admins added with its bot. See `server/README.md`. */
 @Serializable
@@ -20,7 +22,15 @@ data class ServerMedia(
 )
 
 @Serializable
-data class ServerSticker(val name: String, val file: String, val width: Int, val height: Int) {
+data class ServerSticker(
+    val name: String,
+    val file: String,
+    val width: Int,
+    val height: Int,
+    val pack: String? = null,
+    /** Only in this person's own list. */
+    @Transient val own: Boolean = false,
+) {
     val url get() = serverMediaUrl(file)
 
     /** Other apps show stickers as pictures. This name is how we know to show them small. */
@@ -45,6 +55,27 @@ suspend fun fetchServerMedia(): ServerMedia {
         throw e
     } catch (_: Exception) {
         ServerMedia()
+    }
+}
+
+private const val OWN_STICKERS = "own_stickers"
+private val ownFile = Regex("own/[0-9a-f]{32}\\.webp")
+
+internal fun readOwnStickers(text: String): List<ServerSticker> =
+    StoatJson.decodeFromString(ServerMedia.serializer(), text).stickers
+        .filter { it.file.matches(ownFile) }
+        .distinctBy { it.file }
+        .map { it.copy(own = true) }
+
+/** The bot keeps everyone's own stickers in their account's settings, which only they can read. */
+suspend fun fetchOwnStickers(): List<ServerSticker> {
+    if (ActiveInstance.current.official) return emptyList()
+    return try {
+        getKeys(OWN_STICKERS)[OWN_STICKERS]?.let { readOwnStickers(it.value) }.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
     }
 }
 

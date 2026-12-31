@@ -338,7 +338,7 @@ fun FriendsScreen(topNav: Navigator, useDrawer: Boolean, onDrawerClicked: () -> 
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         )
-        var contents by rememberSaveable { mutableStateOf<UserQRContents?>(null) }
+        var contents by remember { mutableStateOf<UserQRContents?>(null) }
 
         LaunchedEffect(qrResult) {
             when (qrResult) {
@@ -414,7 +414,7 @@ fun FriendsScreen(topNav: Navigator, useDrawer: Boolean, onDrawerClicked: () -> 
                             allowAnimation = false,
                             shape = RoundedCornerShape(LoadedSettings.avatarRadius),
                             size = 128.dp,
-                            avatar = contents?.avatar?.let {
+                            avatar = contents?.avatarId?.let {
                                 AutumnResource(
                                     tag = "avatars",
                                     id = it,
@@ -429,12 +429,12 @@ fun FriendsScreen(topNav: Navigator, useDrawer: Boolean, onDrawerClicked: () -> 
 
                         Text(
                             text = buildAnnotatedString {
-                                val displayNameSameAsUsername = contents?.displayName?.trim() ==
+                                val displayNameSameAsUsername = contents?.shownName?.trim() ==
                                         contents?.username?.trim()
 
                                 if (!displayNameSameAsUsername) {
                                     pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                                    append(contents?.displayName)
+                                    append(contents?.shownName)
                                     pop()
                                     append("\n")
                                 }

@@ -51,7 +51,7 @@ import androidx.lifecycle.viewModelScope
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ChannelUtils
 import chat.stoat.api.routes.channel.sendMessage
-import chat.stoat.api.routes.microservices.autumn.MAX_ATTACHMENTS_PER_MESSAGE
+import chat.stoat.api.routes.misc.maxAttachmentsPerMessage
 import chat.stoat.composables.generic.uploadAttachment
 import chat.stoat.composables.generic.uploadErrorMessage
 import chat.stoat.platform.ToastDuration
@@ -226,7 +226,7 @@ class ShareTargetScreenViewModel(
         isSending = true
         viewModelScope.launch {
             val attachmentIds = arrayListOf<String>()
-            val takenAttachments = attachments.take(MAX_ATTACHMENTS_PER_MESSAGE)
+            val takenAttachments = attachments.toList()
             val totalTaken = takenAttachments.size
 
             takenAttachments.forEachIndexed { index, it ->
@@ -250,11 +250,15 @@ class ShareTargetScreenViewModel(
                 }
             }
 
-            sendMessage(
-                channelId = channelId,
-                content = messageContent,
-                attachments = attachmentIds
-            )
+            // More than fit in one message are sent in several, as nobody can come back here for the rest.
+            attachmentIds.chunked(maxAttachmentsPerMessage()).ifEmpty { listOf(emptyList()) }
+                .forEachIndexed { index, ids ->
+                    sendMessage(
+                        channelId = channelId,
+                        content = if (index == 0) messageContent else "",
+                        attachments = ids
+                    )
+                }
 
             onFinished()
         }

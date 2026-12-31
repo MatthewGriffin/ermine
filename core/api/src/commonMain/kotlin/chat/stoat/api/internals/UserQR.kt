@@ -18,7 +18,14 @@ data class UserQRContents(
     val username: String,
     val discriminator: String,
     val id: String,
-)
+) {
+    /** Codes always have a name and a picture, so ones that are missing have a fixed value. */
+    val shownName get() = if (displayName == MISSING_DISPLAY_NAME) username else displayName
+    val avatarId get() = avatar.takeIf { it != MISSING_AVATAR }
+}
+
+private const val MISSING_AVATAR = "01JDZRBY95P8AY4CFVX16FFVWS"
+private const val MISSING_DISPLAY_NAME = "01JDZRDD1YZ84HA8EST2E5GVXT"
 
 object UserQR {
     @OptIn(ExperimentalSerializationApi::class, ExperimentalEncodingApi::class)
@@ -29,9 +36,9 @@ object UserQR {
                 UserQRContents(
                     format = $$"rqr$user$0",
                     avatar = user.avatar?.id
-                        ?: "01JDZRBY95P8AY4CFVX16FFVWS", // Sentinel value for missing avatar
+                        ?: MISSING_AVATAR,
                     displayName = user.displayName
-                        ?: "01JDZRDD1YZ84HA8EST2E5GVXT", // Sentinel value for missing display name
+                        ?: MISSING_DISPLAY_NAME,
                     username = user.username
                         ?: "01JDZRBAG7AN9PGKKC5GSR7Z72", // Sentinel value for missing username
                     discriminator = user.discriminator ?: "0000",

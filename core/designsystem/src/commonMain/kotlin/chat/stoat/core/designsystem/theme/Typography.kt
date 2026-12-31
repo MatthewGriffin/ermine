@@ -13,86 +13,33 @@ import chat.stoat.core.designsystem.resources.Res
 import chat.stoat.core.designsystem.resources.fragmentmono_italic
 import chat.stoat.core.designsystem.resources.fragmentmono_regular
 import chat.stoat.core.designsystem.resources.googlesansflex
-import chat.stoat.core.designsystem.resources.inter_black
-import chat.stoat.core.designsystem.resources.inter_black_italic
-import chat.stoat.core.designsystem.resources.inter_bold
-import chat.stoat.core.designsystem.resources.inter_bold_italic
-import chat.stoat.core.designsystem.resources.inter_display_black
-import chat.stoat.core.designsystem.resources.inter_display_black_italic
-import chat.stoat.core.designsystem.resources.inter_display_bold
-import chat.stoat.core.designsystem.resources.inter_display_bold_italic
-import chat.stoat.core.designsystem.resources.inter_display_extrabold
-import chat.stoat.core.designsystem.resources.inter_display_extrabold_italic
-import chat.stoat.core.designsystem.resources.inter_display_extralight
-import chat.stoat.core.designsystem.resources.inter_display_extralight_italic
-import chat.stoat.core.designsystem.resources.inter_display_italic
-import chat.stoat.core.designsystem.resources.inter_display_light
-import chat.stoat.core.designsystem.resources.inter_display_light_italic
-import chat.stoat.core.designsystem.resources.inter_display_medium
-import chat.stoat.core.designsystem.resources.inter_display_medium_italic
-import chat.stoat.core.designsystem.resources.inter_display_regular
-import chat.stoat.core.designsystem.resources.inter_display_semibold
-import chat.stoat.core.designsystem.resources.inter_display_semibold_italic
-import chat.stoat.core.designsystem.resources.inter_display_thin
-import chat.stoat.core.designsystem.resources.inter_display_thin_italic
-import chat.stoat.core.designsystem.resources.inter_extrabold
-import chat.stoat.core.designsystem.resources.inter_extrabold_italic
-import chat.stoat.core.designsystem.resources.inter_extralight
-import chat.stoat.core.designsystem.resources.inter_extralight_italic
-import chat.stoat.core.designsystem.resources.inter_italic
-import chat.stoat.core.designsystem.resources.inter_light
-import chat.stoat.core.designsystem.resources.inter_light_italic
-import chat.stoat.core.designsystem.resources.inter_medium
-import chat.stoat.core.designsystem.resources.inter_medium_italic
-import chat.stoat.core.designsystem.resources.inter_regular
-import chat.stoat.core.designsystem.resources.inter_semibold
-import chat.stoat.core.designsystem.resources.inter_semibold_italic
-import chat.stoat.core.designsystem.resources.inter_thin
-import chat.stoat.core.designsystem.resources.inter_thin_italic
+import chat.stoat.core.designsystem.resources.inter_variable
+import chat.stoat.core.designsystem.resources.inter_variable_italic
 import org.jetbrains.compose.resources.Font
 
+/** Every weight comes out of one file. [opticalSize] is 14 for text, and 32 for the finer shapes of large titles. */
+@OptIn(ExperimentalTextApi::class)
+@Composable
+private fun interFamily(opticalSize: Float) = FontFamily(
+    listOf(FontStyle.Normal, FontStyle.Italic).flatMap { style ->
+        (100..900 step 100).map { weight ->
+            Font(
+                if (style == FontStyle.Normal) Res.font.inter_variable else Res.font.inter_variable_italic,
+                FontWeight(weight),
+                style,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(weight),
+                    FontVariation.Setting("opsz", opticalSize),
+                )
+            )
+        }
+    }
+)
+
 val Inter: FontFamily
-    @Composable get() = FontFamily(
-        Font(Res.font.inter_thin, FontWeight.Thin),
-        Font(Res.font.inter_extralight, FontWeight.ExtraLight),
-        Font(Res.font.inter_light, FontWeight.Light),
-        Font(Res.font.inter_regular, FontWeight.Normal),
-        Font(Res.font.inter_medium, FontWeight.Medium),
-        Font(Res.font.inter_semibold, FontWeight.SemiBold),
-        Font(Res.font.inter_bold, FontWeight.Bold),
-        Font(Res.font.inter_extrabold, FontWeight.ExtraBold),
-        Font(Res.font.inter_black, FontWeight.Black),
-        Font(Res.font.inter_thin_italic, FontWeight.Thin, FontStyle.Italic),
-        Font(Res.font.inter_extralight_italic, FontWeight.ExtraLight, FontStyle.Italic),
-        Font(Res.font.inter_light_italic, FontWeight.Light, FontStyle.Italic),
-        Font(Res.font.inter_italic, FontWeight.Normal, FontStyle.Italic),
-        Font(Res.font.inter_medium_italic, FontWeight.Medium, FontStyle.Italic),
-        Font(Res.font.inter_semibold_italic, FontWeight.SemiBold, FontStyle.Italic),
-        Font(Res.font.inter_bold_italic, FontWeight.Bold, FontStyle.Italic),
-        Font(Res.font.inter_extrabold_italic, FontWeight.ExtraBold, FontStyle.Italic),
-        Font(Res.font.inter_black_italic, FontWeight.Black, FontStyle.Italic)
-    )
+    @Composable get() = interFamily(14f)
 private val InterDisplay: FontFamily
-    @Composable get() = FontFamily(
-        Font(Res.font.inter_display_thin, FontWeight.Thin),
-        Font(Res.font.inter_display_extralight, FontWeight.ExtraLight),
-        Font(Res.font.inter_display_light, FontWeight.Light),
-        Font(Res.font.inter_display_regular, FontWeight.Normal),
-        Font(Res.font.inter_display_medium, FontWeight.Medium),
-        Font(Res.font.inter_display_semibold, FontWeight.SemiBold),
-        Font(Res.font.inter_display_bold, FontWeight.Bold),
-        Font(Res.font.inter_display_extrabold, FontWeight.ExtraBold),
-        Font(Res.font.inter_display_black, FontWeight.Black),
-        Font(Res.font.inter_display_thin_italic, FontWeight.Thin, FontStyle.Italic),
-        Font(Res.font.inter_display_extralight_italic, FontWeight.ExtraLight, FontStyle.Italic),
-        Font(Res.font.inter_display_light_italic, FontWeight.Light, FontStyle.Italic),
-        Font(Res.font.inter_display_italic, FontWeight.Normal, FontStyle.Italic),
-        Font(Res.font.inter_display_medium_italic, FontWeight.Medium, FontStyle.Italic),
-        Font(Res.font.inter_display_semibold_italic, FontWeight.SemiBold, FontStyle.Italic),
-        Font(Res.font.inter_display_bold_italic, FontWeight.Bold, FontStyle.Italic),
-        Font(Res.font.inter_display_extrabold_italic, FontWeight.ExtraBold, FontStyle.Italic),
-        Font(Res.font.inter_display_black_italic, FontWeight.Black, FontStyle.Italic)
-    )
+    @Composable get() = interFamily(32f)
 val FragmentMono: FontFamily
     @Composable get() = FontFamily(
         listOf(

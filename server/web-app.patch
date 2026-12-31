@@ -5651,10 +5651,10 @@ index 89a42ede..31b8c09b 100644
            icon = (message.systemMessage as MessagePinnedSystemMessage).by
              ?.avatarURL;
 diff --git a/packages/client/components/common/index.tsx b/packages/client/components/common/index.tsx
-index d989b053..0a61b6df 100644
+index d989b053..c30304d4 100644
 --- a/packages/client/components/common/index.tsx
 +++ b/packages/client/components/common/index.tsx
-@@ -2,4 +2,11 @@ export * from "./Device";
+@@ -2,4 +2,12 @@ export * from "./Device";
  export { getChannelIcon } from "./lib/channels";
  export { debounce } from "./lib/debounce";
  export { default as CONFIGURATION } from "./lib/env";
@@ -5662,17 +5662,20 @@ index d989b053..0a61b6df 100644
 +  isSticker,
 +  serverMediaUrl,
 +  useServerMedia,
++  useStickers,
 +  type ServerSound,
 +  type ServerSticker,
 +} from "./lib/serverMedia";
  export { insecureUniqueId } from "./lib/unique";
 diff --git a/packages/client/components/common/lib/serverMedia.ts b/packages/client/components/common/lib/serverMedia.ts
 new file mode 100644
-index 00000000..52cfbaf1
+index 00000000..5b4a5e97
 --- /dev/null
 +++ b/packages/client/components/common/lib/serverMedia.ts
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,114 @@
 +import { createSignal, onMount } from "solid-js";
++
++import type { Client } from "stoat.js";
 +
 +/**
 + * Stickers and sounds that this server's admins added with the bot
@@ -5682,6 +5685,10 @@ index 00000000..52cfbaf1
 +  file: string;
 +  width: number;
 +  height: number;
++  /** Stickers that were added together */
++  pack?: string;
++  /** Only in this person's own list */
++  own?: boolean;
 +};
 +
 +export type ServerSound = { name: string; file: string; ms: number };
@@ -5730,6 +5737,45 @@ index 00000000..52cfbaf1
 +    stickers: () => media().stickers,
 +    sounds: () => media().sounds,
 +  };
++}
++
++/** The bot keeps everyone's own stickers in their account's settings, which only they can read */
++const OWN_KEY = "own_stickers";
++const OWN_FILE = /^own\/[0-9a-f]{32}\.webp$/;
++
++const [own, setOwn] = createSignal<{ user?: string; list: ServerSticker[] }>({
++  list: [],
++});
++
++async function refreshOwn(client: Client) {
++  const user = client.user?.id;
++  if (!user) return;
++  try {
++    const response = (await client.api.post("/sync/settings/fetch", {
++      keys: [OWN_KEY],
++    })) as Record<string, [number, string]>;
++    const text = response[OWN_KEY]?.[1];
++    const found = text ? JSON.parse(text).stickers : [];
++    const list = (Array.isArray(found) ? found : [])
++      .filter((sticker) => OWN_FILE.test(sticker?.file))
++      .map((sticker) => ({ ...sticker, own: true }));
++    // Somebody else may have logged in meanwhile
++    if (client.user?.id === user) setOwn({ user, list });
++  } catch {
++    // Keep what we had, and try again next time
++  }
++}
++
++/**
++ * This person's own stickers, and then the ones everyone has
++ */
++export function useStickers(client: () => Client) {
++  const media = useServerMedia();
++  onMount(() => refreshOwn(client()));
++  return () => [
++    ...(own().user && own().user === client().user?.id ? own().list : []),
++    ...media.stickers(),
++  ];
 +}
 +
 +/**
@@ -5946,7 +5992,7 @@ index aedb6d4e..441b132d 100644
      const track = this.room()?.localParticipant.getTrackPublication(
        Track.Source.Microphone,
 diff --git a/packages/client/components/state/stores/Draft.ts b/packages/client/components/state/stores/Draft.ts
-index 90be33cd..5f148056 100644
+index 90be33cd..772f947a 100644
 --- a/packages/client/components/state/stores/Draft.ts
 +++ b/packages/client/components/state/stores/Draft.ts
 @@ -27,6 +27,15 @@ export interface DraftData {
@@ -5977,21 +6023,73 @@ index 90be33cd..5f148056 100644
  } & DraftData;
  
  export interface TextSelection {
-@@ -344,7 +358,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
-         const xhr = new XMLHttpRequest();
+@@ -340,33 +354,57 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+           this.isFileSpoiler(fileId) ? `SPOILER_${file.name}` : file.name,
+         );
  
-         const [success, response] = await new Promise<
+-        // We have to use XMLHttpRequest because modern fetch duplex streams require QUIC or HTTP/2
+-        const xhr = new XMLHttpRequest();
++        type UploadResponse = {
++          id: string;
++          type?: string;
++          max?: number;
++          retry_after?: number;
++        } | null;
++
++        const upload = () =>
++          new Promise<[number, UploadResponse]>((resolve) => {
++            // We have to use XMLHttpRequest because modern fetch duplex streams require QUIC or HTTP/2
++            const xhr = new XMLHttpRequest();
++
++            xhr.upload.addEventListener("progress", (event) => {
++              if (event.lengthComputable) {
++                uploadProgress[1](event.loaded / event.total);
++              }
++            });
+ 
+-        const [success, response] = await new Promise<
 -          [boolean, { id: string }]
-+          [boolean, { id: string; type?: string; max?: number } | null]
-         >((resolve) => {
-           xhr.upload.addEventListener("progress", (event) => {
-             if (event.lengthComputable) {
-@@ -366,7 +380,16 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
-           xhr.send(body);
-         });
+-        >((resolve) => {
+-          xhr.upload.addEventListener("progress", (event) => {
+-            if (event.lengthComputable) {
+-              uploadProgress[1](event.loaded / event.total);
+-            }
+-          });
++            xhr.addEventListener("loadend", () => {
++              uploadProgress[1](1);
++              resolve([xhr.readyState === 4 ? xhr.status : 0, xhr.response]);
++            });
+ 
+-          xhr.addEventListener("loadend", () => {
+-            uploadProgress[1](1);
+-            resolve([xhr.readyState === 4 && xhr.status === 200, xhr.response]);
+-          });
++            xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
+ 
+-          xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
++            const [authHeader, authHeaderValue] = client.authenticationHeader;
++            xhr.setRequestHeader(authHeader, authHeaderValue);
++            xhr.responseType = "json";
+ 
+-          const [authHeader, authHeaderValue] = client.authenticationHeader;
+-          xhr.setRequestHeader(authHeader, authHeaderValue);
+-          xhr.responseType = "json";
++            xhr.send(body);
++          });
+ 
+-          xhr.send(body);
+-        });
++        let [status, response] = await upload();
  
 -        if (!success) throw "Upload Error";
-+        if (!success || !response) {
++        // Servers allow about ten uploads in ten seconds
++        for (let waits = 0; status === 429 && waits < 5; waits++) {
++          const wait = Math.min(response?.retry_after ?? 10_000, 30_000) + 100;
++          await new Promise((resolve) => setTimeout(resolve, wait));
++          [status, response] = await upload();
++        }
++
++        if (status !== 200 || !response) {
 +          this.failMessage(
 +            channel.id,
 +            idempotencyKey,
@@ -6004,7 +6102,7 @@ index 90be33cd..5f148056 100644
  
          attachments.push(response.id);
          this.fileCache[fileId].autumnId = response.id;
-@@ -396,21 +419,33 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -396,21 +434,33 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
          ),
        );
      } catch {
@@ -6050,14 +6148,29 @@ index 90be33cd..5f148056 100644
    /**
     * Remove required objects for sending a new message
     * @param channelId Channel ID
-@@ -603,6 +638,31 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -603,6 +653,46 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
     * @param file File to add
     */
    async addFile(channelId: string, file: File) {
-+    const id = await this.cacheFile(file);
-+    this.setDraft(channelId, (data) => ({
-+      files: [...(data.files ?? []), id],
-+    }));
++    await this.addFiles(channelId, [file]);
++  }
++
++  /**
++   * Add several files, in this order no matter which one is ready first
++   * @param channelId Channel ID
++   * @param files Files to add
++   */
++  async addFiles(channelId: string, files: File[]) {
++    const cached = files.map((file) =>
++      this.cacheFile(file).catch(() => undefined),
++    );
++    for (const file of cached) {
++      const id = await file;
++      if (!id) continue; // a picture that can't be opened
++      this.setDraft(channelId, (data) => ({
++        files: [...(data.files ?? []), id],
++      }));
++    }
 +  }
 +
 +  /**
@@ -6082,7 +6195,7 @@ index 90be33cd..5f148056 100644
      const id = insecureUniqueId();
      this.fileCache[id] = {
        file,
-@@ -632,9 +692,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -632,9 +722,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
          .catch(() => {});
      }
  
@@ -6094,10 +6207,10 @@ index 90be33cd..5f148056 100644
  
    /**
 diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
-index 75a409fb..fc600a95 100644
+index 75a409fb..fdea7ecd 100644
 --- a/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
 +++ b/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
-@@ -17,14 +17,20 @@ import { Motion, Presence } from "solid-motionone";
+@@ -17,14 +17,17 @@ import { Motion, Presence } from "solid-motionone";
  import { flip, offset, shift } from "@floating-ui/dom";
  import type { Channel } from "stoat.js";
  import { cva } from "styled-system/css";
@@ -6105,11 +6218,8 @@ index 75a409fb..fc600a95 100644
  import { styled } from "styled-system/jsx";
  
 -import { useDevice } from "@revolt/common";
-+import {
-+  type ServerSticker,
-+  useDevice,
-+  useServerMedia,
-+} from "@revolt/common";
++import { useClient } from "@revolt/client";
++import { type ServerSticker, useDevice, useStickers } from "@revolt/common";
  import { Button } from "@revolt/ui/components/design";
  import { Row } from "@revolt/ui/components/layout";
  
@@ -6119,7 +6229,7 @@ index 75a409fb..fc600a95 100644
  
  export type MediaPickerProps = {
    ref: Setter<HTMLElement | undefined>;
-@@ -49,6 +55,11 @@ interface Props {
+@@ -49,6 +52,11 @@ interface Props {
     */
    onTextReplacement: (node: string) => void;
  
@@ -6131,7 +6241,7 @@ index 75a409fb..fc600a95 100644
    /**
     * Channel to pick emoji for
     */
-@@ -61,7 +72,7 @@ export const CompositionMediaPickerContext = createContext(
+@@ -61,7 +69,7 @@ export const CompositionMediaPickerContext = createContext(
  
  export function CompositionMediaPicker(props: Props) {
    const [anchor, setAnchor] = createSignal<HTMLElement>();
@@ -6140,7 +6250,7 @@ index 75a409fb..fc600a95 100644
    let altRef: HTMLDivElement | undefined;
  
    return (
-@@ -103,6 +114,13 @@ export function CompositionMediaPicker(props: Props) {
+@@ -103,6 +111,13 @@ export function CompositionMediaPicker(props: Props) {
                  setShow={setShow}
                  onMessage={props.onMessage}
                  onTextReplacement={props.onTextReplacement}
@@ -6154,7 +6264,7 @@ index 75a409fb..fc600a95 100644
                />
              </Motion>
            </Portal>
-@@ -113,13 +131,24 @@ export function CompositionMediaPicker(props: Props) {
+@@ -113,13 +128,24 @@ export function CompositionMediaPicker(props: Props) {
  }
  
  function Picker(
@@ -6171,18 +6281,18 @@ index 75a409fb..fc600a95 100644
    },
  ) {
    const device = useDevice();
-+  const media = useServerMedia();
++  const stickers = useStickers(useClient());
 +
 +  const showGifs = () =>
 +    !props.channel || props.channel.havePermission("SendEmbeds");
 +  const showStickers = () =>
 +    !!props.onSticker &&
-+    media.stickers().length > 0 &&
++    stickers().length > 0 &&
 +    !!props.channel?.havePermission("UploadFiles");
  
    const [floating, setFloating] = createSignal<HTMLDivElement>();
    const [fixed, setFixed] = createSignal(device.layout() === "phone");
-@@ -173,9 +202,7 @@ function Picker(
+@@ -173,9 +199,7 @@ function Picker(
      >
        <Container>
          <Row gap="xs" justify class="CompositionButton">
@@ -6193,7 +6303,7 @@ index 75a409fb..fc600a95 100644
              <Button
                groupActive={props.show() === "gif"}
                onPress={() => props.setShow("gif")}
-@@ -189,13 +216,26 @@ function Picker(
+@@ -189,13 +213,26 @@ function Picker(
              groupActive={props.show() === "emoji"}
              onPress={() => props.setShow("emoji")}
              group={
@@ -6223,7 +6333,7 @@ index 75a409fb..fc600a95 100644
          </Row>
  
          <Switch fallback={<span>Not available yet.</span>}>
-@@ -205,6 +245,9 @@ function Picker(
+@@ -205,6 +242,9 @@ function Picker(
            <Match when={props.show() === "emoji"}>
              <EmojiPicker channel={props.channel} />
            </Match>
@@ -6235,38 +6345,78 @@ index 75a409fb..fc600a95 100644
      </Base>
 diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
 new file mode 100644
-index 00000000..1cc30184
+index 00000000..a13d7191
 --- /dev/null
 +++ b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,171 @@
 +import { For, Show, createMemo, createSignal } from "solid-js";
 +
 +import { Trans, useLingui } from "@lingui/solid/macro";
 +import { styled } from "styled-system/jsx";
 +
++import { useClient } from "@revolt/client";
 +import {
 +  type ServerSticker,
 +  serverMediaUrl,
 +  useDevice,
-+  useServerMedia,
++  useStickers,
 +} from "@revolt/common";
 +import { Text, TextField } from "@revolt/ui/components/design";
 +
 +/**
-+ * Pick one of the server's own stickers
++ * Pick one of your own stickers, or one that everyone has
 + */
 +export function StickerPicker(props: {
 +  onSticker: (sticker: ServerSticker) => void;
 +}) {
 +  const { t } = useLingui();
 +  const { isMobile } = useDevice();
-+  const media = useServerMedia();
++  const all = useStickers(useClient());
 +  const [filter, setFilter] = createSignal("");
 +
 +  const stickers = createMemo(() =>
-+    media
-+      .stickers()
-+      .filter((sticker) => sticker.name.includes(filter().toLowerCase().trim())),
++    all().filter((sticker) =>
++      `${sticker.pack ?? ""}\n${sticker.name}`.includes(
++        filter().toLowerCase().trim(),
++      ),
++    ),
++  );
++
++  /** By pack, with the ones without a pack first */
++  const packs = (own: boolean) => {
++    const groups = new Map<string, ServerSticker[]>();
++    for (const sticker of stickers()) {
++      if (!!sticker.own !== own) continue;
++      const pack = sticker.pack ?? "";
++      groups.set(pack, [...(groups.get(pack) ?? []), sticker]);
++    }
++    return [...groups].sort(([a], [b]) => (a < b ? -1 : 1));
++  };
++  const own = createMemo(() => packs(true));
++  const shared = createMemo(() => packs(false));
++
++  const Packs = (list: { packs: [string, ServerSticker[]][] }) => (
++    <For each={list.packs}>
++      {([pack, inPack]) => (
++        <>
++          <Show when={pack}>
++            <PackName>{pack}</PackName>
++          </Show>
++          <For each={inPack}>
++            {(sticker) => (
++              <Item
++                type="button"
++                title={sticker.name}
++                aria-label={sticker.name}
++                onClick={() => props.onSticker(sticker)}
++              >
++                <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
++              </Item>
++            )}
++          </For>
++        </>
++      )}
++    </For>
 +  );
 +
 +  return (
@@ -6281,18 +6431,20 @@ index 00000000..1cc30184
 +        />
 +      </Search>
 +      <Grid use:scrollable>
-+        <For each={stickers()}>
-+          {(sticker) => (
-+            <Item
-+              type="button"
-+              title={sticker.name}
-+              aria-label={sticker.name}
-+              onClick={() => props.onSticker(sticker)}
-+            >
-+              <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
-+            </Item>
-+          )}
-+        </For>
++        <Show when={own().length}>
++          <Whose>
++            <Trans>Only you</Trans>
++          </Whose>
++          <Packs packs={own()} />
++        </Show>
++        <Show when={shared().length}>
++          <Show when={own().length}>
++            <Whose>
++              <Trans>Everyone</Trans>
++            </Whose>
++          </Show>
++          <Packs packs={shared()} />
++        </Show>
 +      </Grid>
 +      <Show when={!stickers().length}>
 +        <Empty>
@@ -6330,6 +6482,25 @@ index 00000000..1cc30184
 +    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
 +    gap: "var(--gap-sm)",
 +    padding: "0 var(--gap-md)",
++  },
++});
++
++const PackName = styled("h3", {
++  base: {
++    gridColumn: "1 / -1",
++    padding: "var(--gap-md) var(--gap-sm) 0",
++    fontSize: "0.875rem",
++    fontWeight: 600,
++    color: "var(--md-sys-color-on-surface-variant)",
++  },
++});
++
++const Whose = styled("h2", {
++  base: {
++    gridColumn: "1 / -1",
++    padding: "var(--gap-md) var(--gap-sm) 0",
++    fontSize: "1rem",
++    fontWeight: 700,
 +  },
 +});
 +
@@ -6594,7 +6765,7 @@ index 2d5d886f..91fbae10 100644
  
        <Show when={props.sidebarState && canIHasSidebar(props.channel)}>
 diff --git a/packages/client/src/interface/channels/text/Composition.tsx b/packages/client/src/interface/channels/text/Composition.tsx
-index a0cef24c..4069f71e 100644
+index a0cef24c..41cd17c0 100644
 --- a/packages/client/src/interface/channels/text/Composition.tsx
 +++ b/packages/client/src/interface/channels/text/Composition.tsx
 @@ -12,7 +12,11 @@ import { useLingui } from "@lingui/solid/macro";
@@ -6655,17 +6826,15 @@ index a0cef24c..4069f71e 100644
    /**
     * Shorthand for updating the draft
     */
-@@ -228,39 +252,10 @@ export function MessageComposition(props: Props) {
+@@ -228,41 +252,10 @@ export function MessageComposition(props: Props) {
     */
    function onFiles(files: File[]) {
      if (!canUploadFiles()) return;
 -    const rejectedFiles: File[] = [];
 -    const validFiles: File[] = [];
 -    const maxSize = limits().file_upload_size_limits.attachments;
- 
-+    // People can have their own limit, which only the server knows,
-+    // so it checks the size when the file is sent
-     for (const file of files) {
+-
+-    for (const file of files) {
 -      if (file.size > maxSize) {
 -        console.log("File too large:", file);
 -        rejectedFiles.push(file);
@@ -6692,12 +6861,17 @@ index a0cef24c..4069f71e 100644
 -      }
 -      showError(error);
 -    }
--
+ 
 -    for (const file of validFiles) {
-       state.draft.addFile(props.channel.id, file);
-     }
+-      state.draft.addFile(props.channel.id, file);
+-    }
++    // People can have their own limit, which only the server knows,
++    // so it checks the size when the file is sent
++    state.draft.addFiles(props.channel.id, files);
    }
-@@ -402,6 +397,7 @@ export function MessageComposition(props: Props) {
+ 
+   /**
+@@ -402,6 +395,7 @@ export function MessageComposition(props: Props) {
                <CompositionMediaPicker
                  onMessage={sendMessage}
                  onTextReplacement={(text) => setNodeReplacement([text])}
@@ -6705,7 +6879,7 @@ index a0cef24c..4069f71e 100644
                  channel={props.channel}
                >
                  {(triggerProps) => (
-@@ -433,7 +429,7 @@ export function MessageComposition(props: Props) {
+@@ -433,7 +427,7 @@ export function MessageComposition(props: Props) {
            props.channel.type === "SavedMessages"
              ? t`Save to your notes`
              : props.channel.type === "DirectMessage"

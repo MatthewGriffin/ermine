@@ -179,6 +179,8 @@ android {
         resValues = true
     }
     packaging {
+        // Compresses the native code, which makes the download a lot smaller. Android unpacks it when installing.
+        jniLibs.useLegacyPackaging = true
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

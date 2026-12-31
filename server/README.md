@@ -6,9 +6,10 @@ here are the changes. The app doesn't need them, and works with any Stoat server
 | File | Applies to | What it does |
 |---|---|---|
 | `file-server.patch` | [stoatchat/stoatchat](https://github.com/stoatchat/stoatchat) `v0.16.5` | Uploads of up to 6 GB without loading them into memory, and an upload limit per person |
-| `web-app.patch` | [stoatchat/for-web](https://github.com/stoatchat/for-web) `7e46da7` | Files view, stickers, soundboard, display names, login page, clearer upload errors |
+| `web-app.patch` | [stoatchat/for-web](https://github.com/stoatchat/for-web) `7e46da7` | Files view, stickers, soundboard, display names, login page, clearer upload errors, waiting when uploads come too fast |
 | `uploads.sh` | | Keeps uploads in their own folder and moves them between drives |
-| `media.py` | | Turns pictures and sounds into the files below. Our bot uses it |
+| `media.py`, `draw.py` | | Turns pictures and sounds into the files below. Our bot uses it |
+| `packs.py` | | Reads whole packs from a zip, or from a Signal or Telegram link |
 
 Apply a patch with `git apply`, then build as the original project describes.
 
@@ -20,10 +21,27 @@ The app and the web app show a sticker tab and a soundboard if the server has
 ```json
 {
   "version": 1,
-  "stickers": [{ "name": "wave", "file": "stickers/1f3a.webp", "width": 320, "height": 320 }],
+  "stickers": [{ "name": "wave", "file": "stickers/1f3a.webp", "width": 320, "height": 320, "pack": "cats" }],
   "sounds": [{ "name": "airhorn", "file": "sounds/9c2e.wav", "ms": 1200 }]
 }
 ```
 
+People can also have their own stickers. Our bot keeps that list, in the same form, in their account's
+`own_stickers` setting, which only they can read. The files are `own/<32 random hex digits>.webp`.
+
+`pack` can be left out. Stickers with the same one are shown together under its name. Names must be unique.
+
 Stickers are sent as pictures named `sticker-<name>.webp`, so every app can show them. Sounds must be
 WAV files with 48 kHz, 16-bit, mono sound. They are mixed into the microphone, so every app plays them.
+
+`packs.py` needs Signal's own certificate authority as `signal-ca.pem` beside it, which is part of
+[signalstickers-client](https://github.com/signalstickers/signalstickers-client).
+
+## Files per message
+
+The app sends as many files in one message as the server allows. That's 5, unless `Revolt.toml` says otherwise:
+
+```toml
+[features.limits.default]
+message_attachments = 20
+```

@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -42,6 +43,11 @@ class ReleaseUpdates(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var found: Release? = null
+    @Volatile
+    private var downloading: HttpURLConnection? = null
+
+    /** Unfinished and not yet installed updates, named after their checksum. */
+    private val downloads = File(context.cacheDir, "updates")
 
     override val isSupported = BuildConfig.UPDATE_FEED.isNotEmpty()
     override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -75,19 +81,29 @@ class ReleaseUpdates(
     override fun acknowledge(result: UpdateState) = state.compareAndSet(result, UpdateState.Idle)
 
     override fun dismiss() {
-        job?.cancel()
+        stop()
         state.value = UpdateState.Idle
     }
 
-    private fun start(initial: UpdateState, block: suspend () -> Unit) {
+    private fun stop() {
         job?.cancel()
+        // Otherwise it could wait for data for half a minute before it notices.
+        downloading?.let { scope.launch { it.disconnect() } }
+    }
+
+    private fun start(initial: UpdateState, block: suspend () -> Unit) {
+        val previous = job
+        stop()
         state.value = initial
         job = scope.launch {
+            // Two downloads must never write to the same file.
+            previous?.join()
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive() // Stopping a download also ends up here.
                 log.w(e) { "Update failed" }
                 state.value = UpdateState.Failed
             }
@@ -119,7 +135,10 @@ class ReleaseUpdates(
 
         val release = body?.let { StoatJson.decodeFromString(Release.serializer(), it) } ?: return null
         val isNewer = (release.versionCode ?: 0) > BuildConfig.VERSION_CODE
-        if (!isNewer || release.apkFor(Build.SUPPORTED_ABIS.toList()) == null) return null
+        if (!isNewer || release.apkFor(Build.SUPPORTED_ABIS.toList()) == null) {
+            downloads.deleteRecursively()
+            return null
+        }
         found = release
         return UpdateState.Available(release.version, release.page)
     }
@@ -127,6 +146,13 @@ class ReleaseUpdates(
     private suspend fun download(release: Release) {
         val apk = checkNotNull(release.apkFor(Build.SUPPORTED_ABIS.toList()))
         val expected = checkNotNull(apk.sha256) { "The release has no checksum" }
+        val file = File(downloads, "$expected.apk")
+        downloads.listFiles()?.forEach { if (it != file) it.delete() }
+        downloadResuming(file, apk.size, connect = { open(apk.url).also { downloading = it } }) { done ->
+            val percent = (done * 100 / apk.size.coerceAtLeast(1)).toInt().coerceIn(0, 100)
+            state.value = UpdateState.Downloading(release.version, percent)
+        }
+
         val installer = context.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
 
@@ -142,31 +168,24 @@ class ReleaseUpdates(
         try {
             installer.openSession(id).use { session ->
                 val hash = MessageDigest.getInstance("SHA-256")
-                val connection = open(apk.url)
-                try {
-                    if (connection.responseCode != 200) throw IOException("Status ${connection.responseCode}")
-                    connection.inputStream.use { input ->
-                        session.openWrite("update", 0, apk.size).use { output ->
-                            val buffer = ByteArray(128 * 1024)
-                            var done = 0L
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                output.write(buffer, 0, read)
-                                hash.update(buffer, 0, read)
-                                done += read
-                                val percent = (done * 100 / apk.size.coerceAtLeast(1)).toInt().coerceIn(0, 100)
-                                state.value = UpdateState.Downloading(release.version, percent)
-                            }
-                            session.fsync(output)
+                file.inputStream().use { input ->
+                    session.openWrite("update", 0, apk.size).use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            hash.update(buffer, 0, read)
                         }
+                        session.fsync(output)
                     }
-                } finally {
-                    connection.disconnect()
                 }
                 val actual = hash.digest().joinToString("") { "%02x".format(it) }
-                if (actual != expected) throw IOException("The download is damaged")
+                if (actual != expected) {
+                    file.delete()
+                    throw IOException("The download is damaged")
+                }
                 coroutineContext.ensureActive()
                 session.commit(resultSender(id, release))
             }

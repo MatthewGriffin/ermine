@@ -33,7 +33,7 @@ import chat.stoat.api.routes.channel.SendMessageReply
 import chat.stoat.api.routes.channel.editMessage
 import chat.stoat.api.routes.channel.fetchMessagesFromChannel
 import chat.stoat.api.routes.channel.sendMessage
-import chat.stoat.api.routes.microservices.autumn.MAX_ATTACHMENTS_PER_MESSAGE
+import chat.stoat.api.routes.misc.maxAttachmentsPerMessage
 import chat.stoat.composables.generic.uploadAttachment
 import chat.stoat.composables.generic.uploadErrorMessage
 import chat.stoat.api.routes.microservices.gifbox.GifboxApi
@@ -600,7 +600,9 @@ class ChannelScreenViewModel(
 
             val attachmentIds = arrayListOf<String>()
             val takenAttachments = attachmentsOverride
-                ?: this@ChannelScreenViewModel.draftAttachments.take(MAX_ATTACHMENTS_PER_MESSAGE)
+                ?: this@ChannelScreenViewModel.draftAttachments.toList().let {
+                    if (it.isEmpty()) it else it.take(maxAttachmentsPerMessage())
+                }
             val totalTaken = takenAttachments.size
 
             takenAttachments.forEachIndexed { index, it ->

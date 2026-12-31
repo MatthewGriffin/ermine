@@ -2,8 +2,11 @@ package chat.stoat.api.routes.misc
 
 import chat.stoat.api.StoatHttp
 import chat.stoat.api.api
+import chat.stoat.core.model.data.ActiveInstance
+import chat.stoat.core.model.data.Instance
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -44,6 +47,7 @@ data class GlobalLimits(
 data class UserLimits(
     @SerialName("file_upload_size_limits")
     val fileUploadSizeLimits: Map<String, Long> = emptyMap(),
+    @SerialName("message_attachments") val messageAttachments: Int? = null,
 )
 
 @Serializable
@@ -81,4 +85,25 @@ data class LiveKitNode(
 
 suspend fun getRootRoute(): Root {
     return StoatHttp.get("/".api()).body()
+}
+
+private const val USUAL_ATTACHMENTS = 5
+private var attachmentLimit: Pair<Instance, Int>? = null
+
+/** How many files this server takes in one message. */
+suspend fun maxAttachmentsPerMessage(): Int {
+    val instance = ActiveInstance.current
+    attachmentLimit?.let { (server, limit) -> if (server == instance) return limit }
+    val limits = try {
+        getRootRoute().features.limits
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return USUAL_ATTACHMENTS
+    }
+    // New accounts can have a lower limit, and we aren't told which one is ours.
+    val limit = listOfNotNull(limits?.defaultUser?.messageAttachments, limits?.newUser?.messageAttachments)
+        .minOrNull()?.takeIf { it > 0 } ?: USUAL_ATTACHMENTS
+    attachmentLimit = instance to limit
+    return limit
 }

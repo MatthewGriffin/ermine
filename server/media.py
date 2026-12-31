@@ -4,15 +4,20 @@ Everything is decoded and written again, so the files served are always ours and
 The list, media.json, is replaced in one step, so an app never reads half of it.
 """
 import array
+import gzip
 import hashlib
 import io
 import json
 import math
 import os
 import re
+import secrets
+import shutil
 import subprocess
+import sys
 import tempfile
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -21,11 +26,15 @@ from PIL import Image, ImageSequence
 FOLDER = Path(os.environ.get("MEDIA_DIR", "/media"))
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 MAX_INPUT = 20_000_000
-MAX_COUNT = {"stickers": 300, "sounds": 100}
+MAX_COUNT = {"stickers": 1000, "sounds": 300}
+MAX_OWN = 300  # stickers for each person
+MAX_OWN_BYTES = 100_000_000
+OWN_FILE = re.compile(r"own/[0-9a-f]{32}\.webp")
 
 STICKER_SIDE = 320
 MAX_FRAMES = 200
 MAX_STICKER_BYTES = 3_000_000
+MAX_DRAWING = 10_000_000  # a Telegram .tgs, unpacked
 
 RATE = 48000
 MAX_SECONDS = 10
@@ -55,7 +64,7 @@ def load():
 
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    new = path.with_name(f".{path.name}.new")
+    new = path.with_name(f".{path.name}.{secrets.token_hex(4)}.new")
     new.write_bytes(data)
     new.chmod(0o644)
     new.replace(path)
@@ -74,15 +83,136 @@ def add(kind, name, data):
     """Returns True if it replaced one with the same name."""
     items = load()
     others = [i for i in items[kind] if i["name"] != name]
+    pack = next(({"pack": i["pack"]} for i in items[kind] if i["name"] == name and "pack" in i), {})
     if len(others) >= MAX_COUNT[kind]:
         raise Problem(f"there are already {MAX_COUNT[kind]} {kind}, remove one first")
-    out, about = sticker(data) if kind == "stickers" else sound(data)
-    file = f"{kind}/{hashlib.sha256(out).hexdigest()[:20]}.{'webp' if kind == 'stickers' else 'wav'}"
+    file, out, about = convert(kind, data)
     write(FOLDER / file, out)
     replaced = len(others) < len(items[kind])
-    items[kind] = sorted([*others, {"name": name, "file": file, **about}], key=lambda i: i["name"])
+    items[kind] = sorted([*others, {"name": name, "file": file, **about, **pack}], key=lambda i: i["name"])
     save(items)
     return replaced
+
+
+def convert(kind, data):
+    out, about = sticker(data) if kind == "stickers" else sound(data)
+    return f"{kind}/{hashlib.sha256(out).hexdigest()[:20]}.{'webp' if kind == 'stickers' else 'wav'}", out, about
+
+
+def convert_all(sources):
+    """Converts a pack's files, given as (kind, file name, a function that reads it), and keeps them aside for add_pack.
+
+    Returns what worked as (kind, file name, file, about), and what didn't as (file name, why).
+    """
+    shutil.rmtree(FOLDER / ".new", ignore_errors=True)  # left over if the bot was stopped halfway
+
+    def one(source):
+        kind, title, read = source
+        try:
+            file, out, about = convert(kind, read())
+            write(FOLDER / ".new" / file, out)
+            return kind, title, file, about
+        except Problem as e:
+            return title, str(e)
+        except Exception as e:
+            print(f"could not convert {title!r}:", repr(e), flush=True)
+            return title, "something went wrong on the server"
+    with ThreadPoolExecutor(2) as pool:
+        done = list(pool.map(one, sources))
+    return [d for d in done if len(d) == 4], [d for d in done if len(d) == 2]
+
+
+def merge(items, pack, new, most):
+    """Adds new files, given as (file name, file, about), to a list in place of an older pack with the same name."""
+    keep = [i for i in items if i.get("pack") != pack]
+    if len(keep) + len(new) > most:
+        raise Problem(f"that would make {len(keep) + len(new)}, and {most} is the most")
+    taken = {i["name"] for i in keep}
+    for n, (title, file, about) in enumerate(new, 1):
+        name = clean_name(Path(title).stem)
+        if not name or not re.search("[a-z]", name):  # an emoji, or just a number
+            name = numbered(pack, f"{n:03}")
+        base, again = name, 2
+        while name in taken:
+            name, again = numbered(base, again), again + 1
+        taken.add(name)
+        keep.append({"name": name, "file": file, **about, "pack": pack})
+    return sorted(keep, key=lambda i: i["name"])
+
+
+def add_pack(pack, converted):
+    """Puts converted files in everyone's list. Returns whether they replaced an older pack."""
+    items = load()
+    replaced = any(i.get("pack") == pack for kind in MAX_COUNT for i in items[kind])
+    for kind in MAX_COUNT:
+        items[kind] = merge(items[kind], pack, [c[1:] for c in converted if c[0] == kind], MAX_COUNT[kind])
+    for _, _, file, _ in converted:
+        write(FOLDER / file, (FOLDER / ".new" / file).read_bytes())
+    save(items)
+    return replaced
+
+
+# Somebody's own stickers. Their list is in their Stoat account, which only they can read, and the files have
+# names that can't be guessed. People can change their own account's settings, so nothing in them is trusted.
+
+def read_own(text):
+    try:
+        found = json.loads(text)["stickers"]
+        return [{k: i[k] for k in ("name", "file", "width", "height", "pack") if k in i} for i in found
+                if NAME.fullmatch(i["name"]) and OWN_FILE.fullmatch(i["file"]) and (FOLDER / i["file"]).is_file()
+                and all(type(i[k]) is int and 0 < i[k] <= STICKER_SIDE for k in ("width", "height"))
+                and ("pack" not in i or NAME.fullmatch(i["pack"]))][:MAX_OWN]
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return []
+
+
+def write_own(items):
+    return json.dumps({"stickers": items}, separators=(",", ":"))
+
+
+def keep_own(stickers):
+    """Writes stickers, given as (title, its bytes, about), under secret names. Returns them as merge wants them."""
+    out = []
+    for title, data, about in stickers:
+        new = f"own/{secrets.token_hex(16)}.webp"
+        write(FOLDER / new, data)
+        out.append((title, new, about))
+    return out
+
+
+def drop_own(new):
+    for _, file, _ in new:
+        (FOLDER / file).unlink(missing_ok=True)
+
+
+def converted_own(converted):
+    return [(title, (FOLDER / ".new" / file).read_bytes(), about) for _, title, file, about in converted]
+
+
+def check_own_size(items):
+    if sum((FOLDER / i["file"]).stat().st_size for i in items) > MAX_OWN_BYTES:
+        raise Problem(f"your stickers would take more than {MAX_OWN_BYTES // 1_000_000} MB, remove some first")
+
+
+def clean_own(used):
+    """Removes files that are in nobody's list. Call it only while no other list is being changed."""
+    for f in (FOLDER / "own").glob("*"):
+        if f"own/{f.name}" not in used:
+            f.unlink()
+
+
+def numbered(name, n):
+    end = f"-{n}"
+    return name[:32 - len(end)].rstrip("-_") + end
+
+
+def remove_pack(pack):
+    items = load()
+    left = {kind: [i for i in items[kind] if i.get("pack") != pack] for kind in MAX_COUNT}
+    gone = sum(len(items[kind]) - len(left[kind]) for kind in MAX_COUNT)
+    if gone:
+        save({**items, **left})
+    return gone
 
 
 def remove(kind, name):
@@ -118,10 +248,38 @@ def video_frames(data):
     return frames, [1000 // fps] * len(frames)
 
 
+def drawing_frames(data):
+    """Telegram's animated stickers (.tgs) are drawings, which a separate process renders in case one crashes it."""
+    try:
+        with gzip.open(io.BytesIO(data)) as f:
+            drawing = f.read(MAX_DRAWING + 1)
+        if len(drawing) > MAX_DRAWING:
+            raise Problem("that animated sticker is too big")
+        # Pictures in a drawing are file names, which could point at our own files. Telegram doesn't allow them either.
+        if any("p" in a for a in json.loads(drawing).get("assets") or []):
+            raise Problem("I can't use animated stickers with pictures inside")
+    except Problem:
+        raise
+    except Exception:
+        raise Problem("I can't read that animated sticker")
+    try:
+        r = subprocess.run([sys.executable, Path(__file__).with_name("draw.py"), str(STICKER_SIDE), str(MAX_FRAMES)],
+                           input=drawing, capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        raise Problem("it took too long to convert")
+    if r.returncode or len(r.stdout) < 4:
+        print("could not draw a sticker:", r.returncode, r.stderr.decode(errors="replace")[-300:], flush=True)
+        raise Problem("I can't read that animated sticker")
+    n = STICKER_SIDE * STICKER_SIDE * 4
+    ms, raw = int.from_bytes(r.stdout[:4], "big"), r.stdout[4:]
+    frames = [Image.frombytes("RGBA", (STICKER_SIDE, STICKER_SIDE), raw[i:i + n]) for i in range(0, len(raw), n)]
+    return frames, [ms] * len(frames)
+
+
 def sticker(data):
     if data[:2] == b"\x1f\x8b":
-        raise Problem("Telegram's .tgs stickers don't work, send a PNG, WebP, GIF or WebM")
-    if data[:4] == b"\x1a\x45\xdf\xa3":
+        frames, times = drawing_frames(data)
+    elif data[:4] == b"\x1a\x45\xdf\xa3":
         frames, times = video_frames(data)
         if not frames:
             raise Problem("I can't read that video sticker")
@@ -141,7 +299,7 @@ def sticker(data):
         except Problem:
             raise
         except Exception:
-            raise Problem("I can't read that picture, send a PNG, WebP, GIF or WebM")
+            raise Problem("I can't read that picture, send a PNG, WebP, GIF, WebM or .tgs")
     for quality in (90, 70, 45):
         out = io.BytesIO()
         more = {"save_all": True, "append_images": frames[1:], "duration": times, "loop": 0} if len(frames) > 1 else {}

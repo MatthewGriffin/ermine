@@ -1,7 +1,7 @@
 package chat.stoat.composables.emoji
 
-import chat.stoat.api.routes.custom.ServerMedia
 import chat.stoat.api.routes.custom.ServerSticker
+import chat.stoat.api.routes.custom.fetchOwnStickers
 import chat.stoat.api.routes.custom.fetchServerMedia
 import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.foundation.layout.Column
@@ -35,6 +35,8 @@ import chat.stoat.shared.resources.composer_picker_tab_gifs
 import chat.stoat.shared.resources.composer_picker_tab_stickers
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 @Composable
 fun ComposerPicker(
@@ -52,7 +54,13 @@ fun ComposerPicker(
     // Gifbox accounts are tied to the official deployment, and only other servers have stickers,
     // so there are never both.
     val official = ActiveInstance.current.official
-    val stickers by produceState(ServerMedia().stickers) { value = fetchServerMedia().stickers }
+    val stickers by produceState(emptyList<ServerSticker>()) {
+        value = coroutineScope {
+            val own = async { fetchOwnStickers() }
+            val shared = async { fetchServerMedia().stickers }
+            own.await() + shared.await()
+        }
+    }
     val gifs = onGifSelected.takeIf { official }
     val sendSticker = onStickerSelected.takeIf { stickers.isNotEmpty() }
     if (gifs == null && sendSticker == null) {

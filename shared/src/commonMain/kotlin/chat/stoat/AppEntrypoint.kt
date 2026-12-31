@@ -90,7 +90,6 @@ import chat.stoat.screens.create.CreateGroupScreen
 import chat.stoat.screens.login.LoginGreetingScreen
 import chat.stoat.screens.login.LoginScreen
 import chat.stoat.screens.login.MfaScreen
-import chat.stoat.screens.login2.InitScreen
 import chat.stoat.screens.main.MainScreen
 import chat.stoat.screens.register.OnboardingScreen
 import chat.stoat.screens.register.RegisterDetailsScreen
@@ -306,7 +305,6 @@ fun AppEntrypoint(
                             )
                         }
 
-                        entry<Route.Login2.Init> { InitScreen(navigator, windowSizeClass) }
 
                         // This is only used outside of Polar mode
                         // Otherwise you may be looking for Main right below

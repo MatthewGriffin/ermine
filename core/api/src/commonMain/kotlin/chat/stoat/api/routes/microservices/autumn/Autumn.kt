@@ -23,16 +23,21 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.delay
 import kotlinx.io.Buffer
 import kotlinx.io.Source
-
-const val MAX_ATTACHMENTS_PER_MESSAGE = 5
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /** Bigger files than this aren't sent again from the start when something goes wrong. */
 private const val RETRY_LIMIT_BYTES = 10_000_000L
 
 /** The server is silent while it checks, encrypts and stores a file, which takes a while for big ones. */
 private const val UPLOAD_SILENCE_MILLIS = 10 * 60_000L
+
+/** Servers allow about ten uploads in ten seconds, so a message with many files has to wait in between. */
+private const val MAX_WAITS = 5
+private const val MAX_WAIT_MILLIS = 30_000L
 
 /** The server refused a file. [maxBytes] is this account's limit if the file was too big. */
 class UploadRejectedException(val type: String, val maxBytes: Long? = null) : Exception(type) {
@@ -68,6 +73,29 @@ suspend fun uploadToAutumn(
     contentType: ContentType,
     onProgress: (Long, Long) -> Unit = { _, _ -> }
 ): String {
+    repeat(MAX_WAITS) {
+        try {
+            return uploadOnce(size, source, name, tag, contentType, onProgress)
+        } catch (e: UploadTooSoonException) {
+            delay(e.waitMillis.coerceIn(0, MAX_WAIT_MILLIS) + 100)
+        }
+    }
+    throw HitRateLimitException()
+}
+
+private class UploadTooSoonException(val waitMillis: Long) : Exception()
+
+@Serializable
+private data class TooSoon(@SerialName("retry_after") val retryAfter: Long)
+
+private suspend fun uploadOnce(
+    size: Long?,
+    source: () -> Source,
+    name: String,
+    tag: String,
+    contentType: ContentType,
+    onProgress: (Long, Long) -> Unit,
+): String {
     val response = StoatHttp.post("$STOAT_FILES/$tag") {
         setBody(
             MultiPartFormDataContent(
@@ -98,7 +126,10 @@ suspend fun uploadToAutumn(
     if (response.status.isSuccess()) {
         return StoatJson.decodeFromString(AutumnId.serializer(), body).id
     }
-    if (response.status == HttpStatusCode.TooManyRequests) throw HitRateLimitException()
+    if (response.status == HttpStatusCode.TooManyRequests) {
+        val wait = runCatching { StoatJson.decodeFromString(TooSoon.serializer(), body).retryAfter }
+        throw UploadTooSoonException(wait.getOrDefault(10_000))
+    }
 
     val error = runCatching { StoatJson.decodeFromString(AutumnError.serializer(), body) }.getOrNull()
     throw when {

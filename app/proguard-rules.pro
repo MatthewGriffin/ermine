@@ -113,3 +113,6 @@
 
 # Left out on purpose, see the UnifiedPush dependency.
 -dontwarn com.google.crypto.tink.**
+
+# Google's QR code scanner creates these by name. Its own rule keeps the classes but not their constructors.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

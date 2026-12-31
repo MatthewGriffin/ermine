@@ -26,11 +26,6 @@ sealed interface Route : NavKey {
         @Serializable data object Onboarding : Register
     }
 
-    @Serializable
-    sealed interface Login2 : Route {
-        @Serializable data object Init : Login2
-    }
-
     @Serializable data object Chat : Route
 
     @Serializable
