@@ -304,6 +304,8 @@ fun MessageField(
     onFocusChange: (Boolean) -> Unit = {},
     onSendVoiceMessage: ((Recording) -> Boolean)? = null,
     contentBeforeInput: @Composable ColumnScope.() -> Unit = {},
+    /** Takes the place of the button for [onPickEmoji]. The last one goes back to typing. */
+    pickerButtons: (@Composable (enabled: Boolean, tint: Color, focusField: () -> Unit) -> Unit)? = null,
 ) {
     val voiceMessageRecordingFailedText = stringResource(Res.string.voice_message_recording_failed)
     val voiceMessageMicrophonePermissionDeniedText = stringResource(Res.string.voice_message_microphone_permission_denied)
@@ -830,6 +832,11 @@ fun MessageField(
                                 true
                             }
                             .onKeyEvent {
+                                // As it's pressed, or closing the picker with it would get here too
+                                if (editMode && it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
+                                    cancelEdit()
+                                    return@onKeyEvent true
+                                }
                                 if (it.type == KeyEventType.KeyUp) {
                                     when (it.key) {
                                         Key.Enter if !it.isShiftPressed &&
@@ -839,14 +846,6 @@ fun MessageField(
                                             if (sendEnabled) {
                                                 onSendMessage()
                                             }
-                                            return@onKeyEvent true
-                                        }
-
-                                        Key.Escape if !it.isShiftPressed &&
-                                                !it.isAltPressed &&
-                                                !it.isCtrlPressed &&
-                                                !it.isMetaPressed -> {
-                                            cancelEdit()
                                             return@onKeyEvent true
                                         }
                                     }
@@ -898,20 +897,24 @@ fun MessageField(
                         }
                     )
 
-                    Icon(
-                        painter = StoatIcons.Emoji.painter(),
-                        tint = voiceAuxiliaryContentColor,
-                        contentDescription = stringResource(Res.string.pick_emoji_alt),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .size(32.dp)
-                            .clickable(enabled = !isRecordingVoiceMessage) {
-                                focusManager.clearFocus()
-                                onPickEmoji()
-                            }
-                            .padding(4.dp)
-                            .testTag("pick_emoji")
-                    )
+                    if (pickerButtons != null) {
+                        pickerButtons(!isRecordingVoiceMessage, voiceAuxiliaryContentColor) { focusRequester.requestFocus() }
+                    } else {
+                        Icon(
+                            painter = StoatIcons.Emoji.painter(),
+                            tint = voiceAuxiliaryContentColor,
+                            contentDescription = stringResource(Res.string.pick_emoji_alt),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .size(32.dp)
+                                .clickable(enabled = !isRecordingVoiceMessage) {
+                                    focusManager.clearFocus()
+                                    onPickEmoji()
+                                }
+                                .padding(4.dp)
+                                .testTag("pick_emoji")
+                        )
+                    }
 
                     AnimatedVisibility(
                         visible = Experiments.voiceMessages.isEnabled &&

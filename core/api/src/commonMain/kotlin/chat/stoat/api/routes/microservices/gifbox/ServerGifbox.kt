@@ -10,6 +10,9 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -20,19 +23,23 @@ import kotlinx.serialization.Serializable
  */
 internal object ServerGifbox {
     private var workingOn: String? = null
+    private var failed: Pair<String, TimeMark>? = null
 
     suspend fun isAvailable(): Boolean {
         val server = ActiveInstance.current
         if (server.official || !StoatAPIHost.config.offersServerGifs) return false
-        if (server.gifs == null) return false
-        if (workingOn == server.gifs) return true
+        val gifs = server.gifs ?: return false
+        if (workingOn == gifs) return true
+        // Asked for with every channel that's opened
+        if (failed?.let { (url, at) -> url == gifs && at.elapsedNow() < 5.minutes } == true) return false
         return try {
             categories()
-            workingOn = server.gifs
+            workingOn = gifs
             true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            failed = gifs to TimeSource.Monotonic.markNow()
             false
         }
     }

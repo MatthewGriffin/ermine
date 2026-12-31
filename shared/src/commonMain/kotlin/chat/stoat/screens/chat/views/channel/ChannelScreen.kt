@@ -133,7 +133,9 @@ import chat.stoat.composables.chat.Message
 import chat.stoat.composables.chat.MessageField
 import chat.stoat.composables.chat.SystemMessage
 import chat.stoat.composables.emoji.ComposerPicker
+import chat.stoat.composables.emoji.ComposerPickerButtons
 import chat.stoat.composables.emoji.ComposerPickerTab
+import chat.stoat.composables.emoji.rememberComposerPickerContent
 import chat.stoat.composables.generic.GroupIcon
 import chat.stoat.composables.generic.PresenceBadge
 import chat.stoat.composables.generic.UserAvatar
@@ -430,7 +432,8 @@ fun ChannelScreen(
             Platform.usesMouseAndKeyboard() ||
             !remember { embeddedMediaPickerSupported() }
     val shownPane = viewModel.activePane.takeUnless {
-        it == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown
+        (it == ChannelScreenActivePane.AttachmentPicker && attachmentPickerAsDropdown) ||
+                (it == ChannelScreenActivePane.EmojiPicker && Platform.usesMouseAndKeyboard())
     } ?: ChannelScreenActivePane.None
 
     // Scrolling the emoji grid near the bottom edge kept triggering Reachability on iOS
@@ -1590,6 +1593,45 @@ fun ChannelScreen(
                                                         },
                                                         onCommitAttachment = { file ->
                                                             processFile(file)
+                                                        },
+                                                        pickerButtons = if (Platform.usesMouseAndKeyboard()) {
+                                                            { enabled, tint, focusField ->
+                                                                val open = viewModel.activePane == ChannelScreenActivePane.EmojiPicker
+                                                                val content = rememberComposerPickerContent(open)
+                                                                val tabs = content.tabs(gifs = sendGif != null, stickers = sendSticker != null)
+                                                                ComposerPickerButtons(
+                                                                    tabs = tabs,
+                                                                    openTab = when {
+                                                                        !open -> null
+                                                                        viewModel.pickerTab in tabs -> viewModel.pickerTab
+                                                                        else -> ComposerPickerTab.Emoji
+                                                                    },
+                                                                    onOpen = {
+                                                                        viewModel.updatePickerTab(it)
+                                                                        viewModel.activePane = ChannelScreenActivePane.EmojiPicker
+                                                                    },
+                                                                    onClose = { viewModel.activePane = ChannelScreenActivePane.None },
+                                                                    onClosed = focusField,
+                                                                    enabled = enabled,
+                                                                    tint = tint,
+                                                                ) {
+                                                                    ComposerPicker(
+                                                                        onEmojiSelected = viewModel::putAtCursorPosition,
+                                                                        restrictToServer = emoteServerRestriction,
+                                                                        currentServer = viewModel.channel?.server,
+                                                                        onGifSelected = sendGif,
+                                                                        onGifLongPress = showGifboxSheet,
+                                                                        onStickerSelected = sendSticker,
+                                                                        tab = viewModel.pickerTab,
+                                                                        onTabChange = viewModel::updatePickerTab,
+                                                                        bottomInset = 0.dp,
+                                                                        onSearchFocus = {},
+                                                                        content = content,
+                                                                    )
+                                                                }
+                                                            }
+                                                        } else {
+                                                            null
                                                         },
                                                         onPickEmoji = {
                                                             if (viewModel.activePane == ChannelScreenActivePane.EmojiPicker) {
