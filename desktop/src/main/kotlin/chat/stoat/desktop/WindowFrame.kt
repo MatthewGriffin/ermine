@@ -3,11 +3,11 @@ package chat.stoat.desktop
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitDragOrCancellation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -45,6 +45,7 @@ import com.jetbrains.JBR
 import com.jetbrains.WindowDecorations.CustomTitleBar
 import java.awt.Frame
 import java.awt.MouseInfo
+import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.Window
@@ -178,26 +179,30 @@ private suspend fun PointerInputScope.giveMouseTo(titleBar: CustomTitleBar, syst
  */
 private suspend fun PointerInputScope.dragWindow(window: Window, state: WindowState) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
-    // Where the window is held, with x as a part of its width: that changes while it's restored.
-    // The title bar starts in the window's corner, so this is also the place in the window.
-    val heldX = down.position.x / density / window.width
-    val heldY = (down.position.y / density).toInt()
-    fun follow() {
-        // Later events are placed in the window, which is what moves
-        val now = MouseInfo.getPointerInfo()?.location ?: return
-        window.setLocation(now.x - (heldX * window.width).toInt(), now.y - heldY)
+    // The title bar starts in the window's corner, so this is also the place in the window
+    val held = Point((down.position.x / density).toInt(), (down.position.y / density).toInt())
+    val start = Point(window.x + held.x, window.y + held.y)
+    val startWidth = window.width
+    fun holdAt(pointer: Point) {
+        // The window gets narrower when it's restored, and has to stay under the pointer
+        window.setLocation(pointer.x - held.x * window.width / startWidth, pointer.y - held.y)
     }
 
     awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
-    if (JBR.isWindowMoveSupported()) {
-        JBR.getWindowMove().startMovingTogetherWithMouse(window, MouseEvent.BUTTON1)
-        return@awaitEachGesture
-    }
-    if (state.placement != WindowPlacement.Floating) state.placement = WindowPlacement.Floating
-    follow()
-    drag(down.id) {
-        it.consume()
-        follow()
+    // Not every system restores a maximised window that it's told to move. It takes a moment.
+    val restoring = state.placement != WindowPlacement.Floating
+    state.placement = WindowPlacement.Floating
+    while (true) {
+        if (JBR.isWindowMoveSupported() && (!restoring || window.width != startWidth)) {
+            // The system moves it as far as the pointer has come since the click
+            if (restoring) holdAt(start)
+            JBR.getWindowMove().startMovingTogetherWithMouse(window, MouseEvent.BUTTON1)
+            break
+        }
+        val change = awaitDragOrCancellation(down.id) ?: break
+        change.consume()
+        // Not from the event, whose place is in the window that moves
+        MouseInfo.getPointerInfo()?.let { holdAt(it.location) }
     }
 }
 
