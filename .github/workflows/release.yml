@@ -131,7 +131,7 @@ jobs:
         run: |
           cd out
           # Phones take their update from the latest release, so it must always have everything
-          for file in arm64-v8a.apk x86_64.apk windows-x64.msi linux-x64.tar.gz; do
+          for file in arm64-v8a.apk x86_64.apk windows-x64.msi linux-x64.{AppImage,flatpak,rpm,tar.gz}; do
             test -s "Ermine-$VERSION-$file" || { echo "::error::$file is missing"; exit 1; }
           done
           sha256sum -- Ermine-* > SHA256SUMS.txt
@@ -141,7 +141,10 @@ jobs:
           |---|---|
           | Most Android phones | `arm64-v8a.apk` |
           | Windows | `windows-x64.msi` |
-          | Linux | `linux-x64.tar.gz`: unpack it and run `Ermine/bin/Ermine` |
+          | Any Linux | `linux-x64.AppImage`: allow it to run as a program, then open it |
+          | Linux with Flatpak | `linux-x64.flatpak` |
+          | Fedora, openSUSE | `linux-x64.rpm` |
+          | Linux, without installing | `linux-x64.tar.gz`: unpack it and run `Ermine/bin/Ermine` |
 
           The Windows and Linux apps are new: calls, notifications and updates don't work in them yet.
           Windows may warn about an unknown publisher, as the installer isn't signed.

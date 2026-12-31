@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ermine
+Comment=Chat and voice for Stoat communities
+Exec=ermine
+Icon=io.github.erminechat.Ermine
+Categories=Network;InstantMessaging;
+StartupWMClass=chat-stoat-desktop-MainKt
+Terminal=false

@@ -54,12 +54,14 @@ jobs:
           mkdir out
           cp desktop/build/compose/binaries/main/msi/*.msi "out/Ermine-$APP_VERSION-windows-x64.msi"
 
-      # A tar keeps the app runnable, which the artifact's own zip doesn't
       - name: Pack the Linux app
         if: runner.os == 'Linux'
         run: |
-          mkdir out
-          tar -C desktop/build/compose/binaries/main/app -czf "out/Ermine-$APP_VERSION-linux-x64.tar.gz" Ermine
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends flatpak rpm squashfs-tools
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive --no-related flathub org.freedesktop.Platform//26.08
+          desktop/linux/package.sh "$APP_VERSION" out tar appimage rpm flatpak
 
       - name: Open the installed Windows app
         if: runner.os == 'Windows'
