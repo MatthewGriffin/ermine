@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,9 +159,8 @@ fun InReplyTo(
             } else {
                 Text(
                     text = stringResource(Res.string.reply_message_not_cached),
-                    fontStyle = FontStyle.Italic, // inter _still_ doesn't have italics...
+                    fontStyle = FontStyle.Italic,
                     color = contentColor.copy(alpha = 0.7f),
-                    fontFamily = FontFamily.Default, // ...so we use the default font
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

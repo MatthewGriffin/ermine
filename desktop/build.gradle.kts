@@ -1,3 +1,4 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -5,6 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
 }
+
+val appVersion = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -37,6 +40,29 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "chat.stoat.desktop.MainKt"
+        // The launcher that Java 21 packages crashes on some Linux systems
+        System.getenv("PACKAGING_JDK")?.let { javaHome = it }
+
+        // Tells the app that it's a real build, see Main.kt
+        jvmArgs("-Dermine.version=$appVersion", "--enable-native-access=ALL-UNNAMED")
+
+        nativeDistributions {
+            packageName = "Ermine"
+            packageVersion = appVersion
+            description = "Chat and voice for Stoat communities"
+            vendor = "Ermine"
+            modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.unsupported")
+            targetFormats(TargetFormat.Msi)
+            linux { iconFile = project.file("icons/ermine.png") }
+            windows {
+                iconFile = project.file("icons/ermine.ico")
+                perUserInstall = true
+                menu = true
+                shortcut = true
+                // Never change this, it's how an update finds the installed copy
+                upgradeUuid = "a7d62198-475a-4ca4-8fb7-877f2f902bb3"
+            }
+        }
 
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))

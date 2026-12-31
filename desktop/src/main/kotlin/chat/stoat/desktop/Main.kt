@@ -1,13 +1,18 @@
 package chat.stoat.desktop
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,10 +28,12 @@ import chat.stoat.api.StoatAPIConfig
 import chat.stoat.api.StoatAPIHost
 import chat.stoat.api.StoatAPIPlatform
 import chat.stoat.api.StoatAPIStorage
+import chat.stoat.api.instance.InstanceStore
+import chat.stoat.api.settings.SettingsCache
 import chat.stoat.composables.chat.AttachmentViewer
 import chat.stoat.composables.markdown.prose.ChatMarkdownActions
 import chat.stoat.core.designsystem.theme.getDefaultFont
-import chat.stoat.core.designsystem.theme.getDefaultTheme
+import chat.stoat.core.model.settings.Theme
 import chat.stoat.di.sharedViewModelModule
 import chat.stoat.persistence.KVStorage
 import chat.stoat.persistence.createDatabaseDriver
@@ -37,19 +44,29 @@ import chat.stoat.platform.ErrorReporter
 import chat.stoat.platform.InviteLinks
 import chat.stoat.platform.NetworkStatus
 import chat.stoat.platform.PushNotifications
+import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.ToastDuration
 import chat.stoat.screens.about.AttributionSource
 import chat.stoat.voice.VoiceCalls
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import io.github.vinceglb.filekit.FileKit
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
+import java.awt.Dimension
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.FileLock
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
-import java.io.File
-import kotlin.time.Duration.Companion.seconds
 
-private const val APP_ID = "chat.stoat.desktop"
+private const val APP_ID = "io.github.erminechat.desktop"
+
+/** Set by the installed app. Without it this is a test run, which may use servers without HTTPS. */
+private val appVersion: String? = System.getProperty("ermine.version")
 
 private val dataDirectory: File by lazy {
     val home = System.getProperty("user.home")
@@ -59,18 +76,28 @@ private val dataDirectory: File by lazy {
         os.contains("mac") -> "$home/Library/Application Support"
         else -> System.getenv("XDG_DATA_HOME") ?: "$home/.local/share"
     }
-    File(base, "Stoat").apply { mkdirs() }
+    File(base, "Ermine").apply { mkdirs() }
+}
+
+// Held until the app ends. Two copies would overwrite each other's settings.
+private lateinit var instanceLock: FileLock
+
+private fun isOnlyInstance(): Boolean {
+    val channel = RandomAccessFile(File(dataDirectory, "lock"), "rw").channel
+    instanceLock = channel.tryLock() ?: return false
+    return true
 }
 
 private val kvStorage by lazy { KVStorage(File(dataDirectory, "kv.preferences_pb")) }
 
 private object DesktopAPIStorage : StoatAPIStorage {
-    override val sqlDriver: SqlDriver by lazy { createDatabaseDriver(File(dataDirectory, "stoat.db")) }
+    override val sqlDriver: SqlDriver by lazy { createDatabaseDriver(File(dataDirectory, "ermine.db")) }
     override val kvStorage: KVStorage get() = chat.stoat.desktop.kvStorage
 }
 
 private object DesktopAPIPlatform : StoatAPIPlatform {
-    override val defaultTheme get() = getDefaultTheme()
+    // Not the system's own choice, so that the app looks the same on every computer
+    override val defaultTheme get() = Theme.Default
     override val defaultFont get() = getDefaultFont()
     override fun createHttpEngine(): HttpClientEngine = OkHttp.create()
     override fun onRealtimeHydrated() = Unit
@@ -92,36 +119,63 @@ private val desktopModule = module {
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 fun main() {
+    if (!isOnlyInstance()) return
     FileKit.init(appId = APP_ID)
     StoatAPIHost.install(
         config = StoatAPIConfig(
-            versionName = "desktop-dev",
+            versionName = appVersion ?: "desktop-dev",
             applicationId = APP_ID,
-            isDebug = true,
+            isDebug = appVersion == null,
             flavourId = "desktop",
+            allowHttp = appVersion == null,
         ),
         storage = DesktopAPIStorage,
         platform = DesktopAPIPlatform,
     )
+    if (appVersion != null) {
+        Logger.setLogWriters(emptyList())
+        Logger.setMinSeverity(Severity.Assert)
+    }
+    // Before anything connects. The login belongs to this server, and must not be sent to another.
+    runBlocking {
+        InstanceStore.restore(kvStorage)
+        SettingsCache.restore(kvStorage)
+    }
     startKoin { modules(desktopModule, sharedViewModelModule) }
     StoatAPI.hydrateFromPersistentCache()
 
     application {
         val windowState = rememberWindowState(size = DpSize(1200.dp, 800.dp))
-        Window(onCloseRequest = ::exitApplication, state = windowState, title = "Stoat") {
-            Box(Modifier.fillMaxSize()) {
-                StoatApp(WindowSizeClass.calculateFromSize(windowState.size))
-
-                DesktopToasts.current?.let { (message, duration) ->
-                    LaunchedEffect(message) {
-                        delay(if (duration == ToastDuration.Long) 4.seconds else 2.seconds)
-                        DesktopToasts.dismiss()
+        Window(
+            onCloseRequest = ::exitApplication,
+            state = windowState,
+            title = "Ermine",
+            icon = appIcon,
+            undecorated = true,
+        ) {
+            LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
+            val emojiReady = rememberBundledEmoji()
+            StoatAppTheme {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    TitleBar(windowState, onClose = ::exitApplication)
+                    if (emojiReady) {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))
+                            DesktopSnackbar()
+                        }
                     }
-                    Snackbar(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)
-                    ) { Text(message) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.DesktopSnackbar() {
+    val (message, duration) = DesktopToasts.current ?: return
+    LaunchedEffect(message) {
+        delay(if (duration == ToastDuration.Long) 4.seconds else 2.seconds)
+        DesktopToasts.dismiss()
+    }
+    Snackbar(Modifier.align(Alignment.BottomCenter).padding(16.dp)) { Text(message) }
 }

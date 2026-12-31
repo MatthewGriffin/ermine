@@ -34,8 +34,10 @@ internal actual fun rememberPlatformUriHandler(): UriHandler = remember { Deskto
 
 private object DesktopUriHandler : UriHandler {
     override fun openUri(uri: String) {
-        val desktop = Desktop.getDesktop().takeIf {
-            Desktop.isDesktopSupported() && it.isSupported(Desktop.Action.BROWSE)
+        val desktop = if (Desktop.isDesktopSupported()) {
+            Desktop.getDesktop().takeIf { it.isSupported(Desktop.Action.BROWSE) }
+        } else {
+            null
         }
         if (desktop != null) {
             desktop.browse(URI(uri))
