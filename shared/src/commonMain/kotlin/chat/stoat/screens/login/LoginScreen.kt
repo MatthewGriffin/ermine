@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import chat.stoat.core.designsystem.components.fieldColours
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
@@ -49,6 +48,9 @@ import chat.stoat.api.routes.account.negotiateAuthentication
 import chat.stoat.api.routes.onboard.needsOnboarding
 import chat.stoat.composables.generic.Weblink
 import chat.stoat.core.designsystem.components.FormTextField
+import chat.stoat.core.designsystem.components.fieldColours
+import chat.stoat.core.designsystem.components.passwordKeyboard
+import chat.stoat.core.designsystem.components.rememberSubmit
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
@@ -68,6 +70,7 @@ import chat.stoat.shared.resources.resend_verification
 import chat.stoat.shared.resources.service_health_alert_body_default
 import chat.stoat.shared.resources.show_password
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -96,10 +99,13 @@ class LoginViewModel(
     val mfaResponse: EmailPasswordAssessment?
         get() = _mfaResponse
 
+    private var attempt: Job? = null
+
     fun doLogin() {
+        if (attempt?.isActive == true) return
         _error = null
 
-        viewModelScope.launch {
+        attempt = viewModelScope.launch {
             val response = try {
                 negotiateAuthentication(_email, _password)
             } catch (e: Exception) {
@@ -166,6 +172,10 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
         viewModel.setPassword(passwordTextFieldState.text.toString())
     }
     val showPassword = remember { mutableStateOf(false) }
+    val submit = rememberSubmit {
+        viewModel.setPassword(passwordTextFieldState.text.toString())
+        viewModel.doLogin()
+    }
 
 
     LaunchedEffect(viewModel.navigateTo) {
@@ -228,7 +238,9 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
                     value = viewModel.email,
                     label = stringResource(Res.string.email),
                     type = KeyboardType.Email,
-                    action = ImeAction.Next,
+                    // Straight to logging in when a password manager has filled in both
+                    action = if (passwordTextFieldState.text.isEmpty()) ImeAction.Next else ImeAction.Go,
+                    onSubmit = submit.takeIf { passwordTextFieldState.text.isNotEmpty() },
                     onChange = viewModel::setEmail,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -239,6 +251,8 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
                 )
                 SecureTextField(
                     passwordTextFieldState,
+                    keyboardOptions = passwordKeyboard,
+                    onKeyboardAction = { submit() },
                     label = { Text(stringResource(Res.string.password)) },
                     textObfuscationMode = if (showPassword.value) {
                         TextObfuscationMode.Visible

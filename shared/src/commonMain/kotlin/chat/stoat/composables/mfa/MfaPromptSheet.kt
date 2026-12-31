@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import chat.stoat.core.designsystem.components.NonIdealState
+import chat.stoat.core.designsystem.components.passwordKeyboard
+import chat.stoat.core.designsystem.components.rememberSubmit
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
@@ -290,13 +292,15 @@ private fun MfaMethodInput(session: MfaPromptSession, method: MfaMethod) {
     val inputModifier = Modifier
         .fillMaxWidth()
         .semantics { method.autofillContentType?.let { contentType = it } }
+    val submit = rememberSubmit { session.submit() }
 
     if (method.secureInput) {
         SecureTextField(
             state = session.input,
             label = { Text(stringResource(method.inputLabel)) },
             enabled = !session.busy,
-            onKeyboardAction = { session.submit() },
+            keyboardOptions = passwordKeyboard,
+            onKeyboardAction = { submit() },
             modifier = inputModifier
         )
     } else {
@@ -317,7 +321,7 @@ private fun MfaMethodInput(session: MfaPromptSession, method: MfaMethod) {
                 keyboardType = method.keyboardType,
                 imeAction = ImeAction.Done
             ),
-            onKeyboardAction = { session.submit() },
+            onKeyboardAction = { submit() },
             textStyle = if (method.monospaceInput) {
                 LocalTextStyle.current.copy(
                     fontFamily = FragmentMono,

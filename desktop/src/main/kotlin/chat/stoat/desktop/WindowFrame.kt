@@ -2,11 +2,15 @@ package chat.stoat.desktop
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,8 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
+import java.awt.MouseInfo
 import java.awt.Rectangle
 import java.awt.Toolkit
+import java.awt.Window
 
 /** The app's own title bar, so that it looks the same whatever draws the windows of the system. */
 @Composable
@@ -55,11 +61,12 @@ fun WindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
             .height(32.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        WindowDraggableArea(
+        Box(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .pointerInput(maximised) { detectTapGestures(onDoubleTap = { toggleMaximised() }) },
+                .pointerInput(maximised) { detectTapGestures(onDoubleTap = { toggleMaximised() }) }
+                .pointerInput(state) { dragWindow(window, state) },
         ) {
             Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxHeight()) {
                 Text(
@@ -119,6 +126,28 @@ private fun TitleButton(
             .semantics { contentDescription = label },
     ) {
         Canvas(Modifier.size(10.dp)) { icon(foreground) }
+    }
+}
+
+/** Moves the window along with the pointer. A maximised one first goes back to its normal size. */
+private suspend fun PointerInputScope.dragWindow(window: Window, state: WindowState) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    // Where the window is held, with x as a part of its width: that changes while it's restored.
+    // The title bar starts in the window's corner, so this is also the place in the window.
+    val heldX = down.position.x / density / window.width
+    val heldY = (down.position.y / density).toInt()
+    fun follow() {
+        // Later events are placed in the window, which is what moves
+        val now = MouseInfo.getPointerInfo()?.location ?: return
+        window.setLocation(now.x - (heldX * window.width).toInt(), now.y - heldY)
+    }
+
+    awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+    if (state.placement != WindowPlacement.Floating) state.placement = WindowPlacement.Floating
+    follow()
+    drag(down.id) {
+        it.consume()
+        follow()
     }
 }
 

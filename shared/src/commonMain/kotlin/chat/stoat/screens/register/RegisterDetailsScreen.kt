@@ -1,7 +1,5 @@
 package chat.stoat.screens.register
 
-import chat.stoat.core.model.data.ActiveInstance
-import chat.stoat.shared.resources.register_invite_code
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +36,8 @@ import chat.stoat.api.routes.account.RegistrationBody
 import chat.stoat.api.routes.account.register
 import chat.stoat.api.routes.misc.getRootRoute
 import chat.stoat.core.designsystem.components.FormTextField
+import chat.stoat.core.designsystem.components.rememberSubmit
+import chat.stoat.core.model.data.ActiveInstance
 import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.shared.resources.Res
@@ -46,6 +46,7 @@ import chat.stoat.shared.resources.register_data_host
 import chat.stoat.shared.resources.register_email
 import chat.stoat.shared.resources.register_email_verification_hint
 import chat.stoat.shared.resources.register_form_heading
+import chat.stoat.shared.resources.register_invite_code
 import chat.stoat.shared.resources.register_password
 import chat.stoat.shared.resources.register_password_rules
 import chat.stoat.shared.resources.service_health_alert_body_default
@@ -133,6 +134,10 @@ fun RegisterDetailsScreen(
     viewModel: RegisterDetailsScreenViewModel = koinViewModel()
 ) {
     val captchaSolver = rememberCaptchaSolver()
+    val complete = viewModel.email.isNotBlank() && viewModel.password.isNotBlank() &&
+            (!viewModel.inviteRequired || viewModel.inviteCode.isNotBlank())
+    fun signUp() = viewModel.initCaptcha(captchaSolver) { viewModel.doRegistration(navigator) }
+    val submit = rememberSubmit(enabled = complete, submit = ::signUp)
 
     Column(
         modifier = Modifier
@@ -211,7 +216,8 @@ fun RegisterDetailsScreen(
                     onChange = { viewModel.password = it },
                     label = stringResource(Res.string.register_password),
                     type = KeyboardType.Password,
-                    action = ImeAction.Done,
+                    action = if (viewModel.inviteRequired) ImeAction.Next else ImeAction.Done,
+                    onSubmit = submit.takeUnless { viewModel.inviteRequired },
                     modifier = Modifier.semantics { contentType = ContentType.NewPassword }
                 )
                 Text(
@@ -231,6 +237,7 @@ fun RegisterDetailsScreen(
                         onChange = { viewModel.inviteCode = it },
                         label = stringResource(Res.string.register_invite_code),
                         action = ImeAction.Done,
+                        onSubmit = submit,
                     )
                 }
 
@@ -255,13 +262,8 @@ fun RegisterDetailsScreen(
             Spacer(modifier = Modifier.width(10.dp))
 
             Button(
-                onClick = {
-                    viewModel.initCaptcha(captchaSolver) {
-                        viewModel.doRegistration(navigator)
-                    }
-                },
-                enabled = viewModel.email.isNotBlank() && viewModel.password.isNotBlank() &&
-                        (!viewModel.inviteRequired || viewModel.inviteCode.isNotBlank())
+                onClick = ::signUp,
+                enabled = complete,
             ) {
                 Text(text = stringResource(Res.string.signup))
             }

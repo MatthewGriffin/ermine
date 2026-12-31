@@ -25,6 +25,7 @@ import chat.stoat.api.StoatAPIHost
 import chat.stoat.api.routes.onboard.OnboardingCompletionBody
 import chat.stoat.api.routes.onboard.completeOnboarding
 import chat.stoat.core.designsystem.components.FormTextField
+import chat.stoat.core.designsystem.components.rememberSubmit
 import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.shared.resources.Res
@@ -149,7 +150,10 @@ fun OnboardingScreen(navigator: Navigator, onOnboardingComplete: () -> Unit) {
                 FormTextField(
                     value = username.value,
                     onChange = { username.value = it },
-                    label = stringResource(Res.string.onboarding_username)
+                    label = stringResource(Res.string.onboarding_username),
+                    onSubmit = rememberSubmit(enabled = username.value.isNotBlank()) {
+                        coroutineScope.launch { onboard() }
+                    },
                 )
 
                 if (error.value.isNotBlank()) {

@@ -37,6 +37,7 @@ import chat.stoat.api.routes.account.authenticateWithMfaRecoveryCode
 import chat.stoat.api.routes.account.authenticateWithMfaTotpCode
 import chat.stoat.core.designsystem.components.CollapsibleCard
 import chat.stoat.core.designsystem.components.FormTextField
+import chat.stoat.core.designsystem.components.rememberSubmit
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.navigation.Navigator
@@ -253,7 +254,8 @@ fun MfaScreen(
                                     label = stringResource(Res.string.mfa_totp_code),
                                     onChange = viewModel::setTotpCode,
                                     type = KeyboardType.Number,
-                                    value = viewModel.totpCode
+                                    value = viewModel.totpCode,
+                                    onSubmit = rememberSubmit { viewModel.tryAuthorizeTotp(mfaTicket) },
                                 )
 
                                 Button(
@@ -305,7 +307,8 @@ fun MfaScreen(
                                 FormTextField(
                                     label = stringResource(Res.string.mfa_recovery_code),
                                     onChange = viewModel::setRecoveryCode,
-                                    value = viewModel.recoveryCode
+                                    value = viewModel.recoveryCode,
+                                    onSubmit = rememberSubmit { viewModel.tryAuthorizeRecovery(mfaTicket) },
                                 )
 
                                 Button(
