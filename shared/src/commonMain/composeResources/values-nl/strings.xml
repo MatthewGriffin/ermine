@@ -75,7 +75,6 @@
     <string name="mfa_password_header">Voer je wachtwoord in</string>
     <string name="mfa_password_lead">Voer je wachtwoord in om door te gaan.</string>
     <string name="about">Over</string>
-    <string name="about_brought_to_you_by">Met ❤️ naar je gebracht door het Stoat team.</string>
     <string name="mfa_totp_code">Code</string>
     <string name="mfa_recovery_code">Code</string>
     <string name="oss_attribution">OSS Licenties</string>

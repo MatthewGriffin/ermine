@@ -27,6 +27,9 @@ interface AppUpdates {
     /** Downloads the available update and hands it to the system installer. */
     fun install()
 
+    /** Clears a finished [result]. True for only one caller, who then tells the user about it. */
+    fun acknowledge(result: UpdateState): Boolean
+
     /** Hides the current state, and stops a download in progress. */
     fun dismiss()
 }

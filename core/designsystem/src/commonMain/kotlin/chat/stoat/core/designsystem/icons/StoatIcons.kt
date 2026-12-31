@@ -105,6 +105,8 @@ import chat.stoat.core.designsystem.resources.ic_mic_off_24dp
 import chat.stoat.core.designsystem.resources.ic_mobile_share_24px
 import chat.stoat.core.designsystem.resources.ic_mode_comment_24dp
 import chat.stoat.core.designsystem.resources.ic_mood_24dp
+import chat.stoat.core.designsystem.resources.ic_library_music_24dp
+import chat.stoat.core.designsystem.resources.ic_sticky_note_2_24dp
 import chat.stoat.core.designsystem.resources.ic_more_vert_24dp
 import chat.stoat.core.designsystem.resources.ic_move_to_inbox_24dp
 import chat.stoat.core.designsystem.resources.ic_note_stack_24dp
@@ -368,6 +370,8 @@ object StoatIcons {
     val ShowPassword = StoatIcon(Res.drawable.ic_visibility_24dp, "eye")
     val Slowmode = StoatIcon(Res.drawable.ic_timer_24dp, "timer")
     val SpeedBoost = StoatIcon(Res.drawable.ic_keyboard_double_arrow_right_24dp__fill, "forward.fill")
+    val Soundboard = StoatIcon(Res.drawable.ic_library_music_24dp, "music.note.list")
+    val Stickers = StoatIcon(Res.drawable.ic_sticky_note_2_24dp, "note")
     val StartScreenShare =
         StoatIcon(Res.drawable.ic_mobile_share_24px, "rectangle.inset.filled.and.person.filled")
     val Success = StoatIcon(Res.drawable.ic_check_24dp, "checkmark")

@@ -48,7 +48,6 @@
     <string name="mfa_password_header">أدخل كلمة المرور الخاصة بك</string>
     <string name="mfa_password_lead">أدخل كلمة المرور الخاصة بك للاستمرار.</string>
     <string name="about">عن</string>
-    <string name="about_brought_to_you_by">مقدم إليك ب❤️ من قبل فريق Stoat.</string>
     <string name="oss_attribution">تراخيص البرمجيات مفتوحة المصدر</string>
     <string name="register_email">البريد الإلكتروني</string>
     <string name="register_email_verification_hint">سنرسل إليك بريد إلكتروني للتعريف لنعرّف حسابك.</string>

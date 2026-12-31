@@ -1,5 +1,6 @@
 package chat.stoat.screens.chat
 
+import chat.stoat.api.routes.custom.isSticker
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -199,7 +200,7 @@ fun ChannelFilesScreen(
     LaunchedEffect(channelId) { viewModel.open(channelId) }
 
     val files = viewModel.messages.flatMap { message ->
-        message.attachments.orEmpty().map { message to it }
+        message.attachments.orEmpty().filterNot { it.isSticker }.map { message to it }
     }.filter { (_, file) ->
         viewModel.kind == FileKind.All || file.isMedia == (viewModel.kind == FileKind.Media)
     }

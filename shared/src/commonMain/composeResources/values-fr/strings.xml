@@ -206,7 +206,6 @@
     <string name="password_manager_hint">Utilisez-vous un gestionnaire de mots de passe ?</string>
     <string name="password_forgot_heading">Vous avez oublié votre mot de passe ?</string>
     <string name="settings_appearance_colour_overrides_outline">Contour</string>
-    <string name="about_brought_to_you_by">Fait avec ❤️ par l'équipe Stoat, pour vous.</string>
     <string name="oss_attribution_tap_to_view_license">Appuyez pour afficher la licence</string>
     <string name="pick_emoji_alt">Choisir un émoji</string>
     <string name="emoji_category_people">Personnes et Corps</string>

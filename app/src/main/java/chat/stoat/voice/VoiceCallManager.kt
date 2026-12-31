@@ -1,6 +1,9 @@
 package chat.stoat.voice
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +13,8 @@ import chat.stoat.api.StoatAPI
 import chat.stoat.api.StoatAPIHost
 import chat.stoat.api.StoatJson
 import chat.stoat.api.internals.ChannelUtils
+import chat.stoat.api.routes.custom.ServerSound
+import chat.stoat.api.routes.custom.fetchServerMediaFile
 import chat.stoat.api.routes.misc.LiveKitNode
 import chat.stoat.api.routes.misc.Root
 import chat.stoat.api.routes.misc.getRootRoute
@@ -27,8 +32,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
+import io.livekit.android.AudioOptions
 import io.livekit.android.LiveKit
+import io.livekit.android.LiveKitOverrides
 import io.livekit.android.RoomOptions
+import io.livekit.android.audio.AudioProcessorOptions
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.room.Room
 import io.livekit.android.room.participant.RemoteParticipant
@@ -38,6 +46,7 @@ import io.livekit.android.room.track.ScreenSharePresets
 import io.livekit.android.room.track.Track
 import io.livekit.android.util.flow
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +54,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -246,6 +256,11 @@ object VoiceCallManager {
                     isScreencast = true,
                     captureParams = ScreenSharePresets.H720_FPS30.capture
                 )
+            ),
+            LiveKitOverrides(
+                audioOptions = AudioOptions(
+                    audioProcessorOptions = AudioProcessorOptions(capturePostProcessor = soundMixer)
+                )
             )
         )
         room = newRoom
@@ -274,6 +289,7 @@ object VoiceCallManager {
     }
 
     private fun endSession() {
+        stopSound()
         sessionJob?.cancel()
         sessionJob = null
 
@@ -296,6 +312,66 @@ object VoiceCallManager {
         soundPlayer = null
         OngoingCallService.stop(context)
     }
+
+    /** The [ServerSound.file] that is playing for everyone in the call. */
+    var soundPlaying by mutableStateOf<String?>(null)
+        private set
+    private val soundMixer = SoundMixer()
+    private var soundJob: Job? = null
+
+    /** Plays a sound to everyone in the call, or stops it if it's playing. */
+    fun toggleSound(sound: ServerSound) {
+        val again = soundPlaying == sound.file
+        stopSound()
+        val room = room ?: return
+        if (again || !room.localParticipant.isMicrophoneEnabled) return
+        soundPlaying = sound.file
+        soundJob = scope.launch {
+            var own: AudioTrack? = null
+            try {
+                val samples = SoundMixer.readWav(fetchServerMediaFile(sound.url))
+                // The others hear it from the microphone, but we don't hear ourselves
+                own = trackOf(samples)
+                soundMixer.play(samples)
+                own.play()
+                delay(samples.size * 1000L / SoundMixer.SAMPLE_RATE + 100)
+                soundPlaying = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("VoiceCallManager").w("Couldn't play a sound", e)
+                soundPlaying = null
+            } finally {
+                own?.release()
+            }
+        }
+    }
+
+    private fun stopSound() {
+        soundJob?.cancel()
+        soundJob = null
+        soundMixer.stop()
+        soundPlaying = null
+    }
+
+    private fun trackOf(samples: ShortArray): AudioTrack = AudioTrack.Builder()
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+        )
+        .setAudioFormat(
+            AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(SoundMixer.SAMPLE_RATE)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+        )
+        .setTransferMode(AudioTrack.MODE_STATIC)
+        .setBufferSizeInBytes(samples.size * 2)
+        .build()
+        .apply { write(samples, 0, samples.size) }
 
     fun setWatchingFullscreen(watching: Boolean) {
         if (activeChannelId != null) OngoingCallService.updateFullscreen(context, watching)
@@ -416,6 +492,7 @@ object VoiceCallManager {
     private suspend fun watchLocalMicrophone(room: Room) {
         room.localParticipant::isMicrophoneEnabled.flow.collect { enabled ->
             OngoingCallService.updateMicMuted(context, muted = !enabled)
+            if (!enabled) stopSound()
         }
     }
 

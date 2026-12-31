@@ -85,7 +85,6 @@
     <string name="mfa_error_disallowed_method">דרך אימות הזה לא מורשה למעשה זה.</string>
     <string name="mfa_error_generic">משהו השתבש (%1$s).</string>
     <string name="about">אלינו</string>
-    <string name="about_brought_to_you_by">הוצר אם ❤️ מקבוצת Stoat.</string>
     <string name="about_section_debug_information">פרטי איתור באגים</string>
     <string name="about_section_debug_information_description">אם את/ה חווה בעיות, אינפורמציה זאת יכולה להיות שמושי אם ומתי את/ה מדבר/ת אם שרותי אזרה או כשאת/ה שולכ/ת דוח באגים.</string>
     <string name="about_section_debug_information_copy_as_json">עתק כ-JSON</string>

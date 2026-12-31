@@ -1,5 +1,7 @@
 package chat.stoat.composables.chat
 
+import chat.stoat.api.routes.custom.isSticker
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -91,6 +93,16 @@ fun ImageAttachment(attachment: AutumnResource) {
     val url = "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
     var spoilerShown by remember { mutableStateOf(false) }
     val isSpoiler = attachment.filename?.startsWith("SPOILER_") == true
+
+    if (attachment.isSticker) {
+        RemoteImage(
+            url = url,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(160.dp),
+            description = attachment.filename!!,
+        )
+        return
+    }
 
     BoxWithConstraints {
         RemoteImage(

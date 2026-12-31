@@ -174,7 +174,6 @@
     <string name="mfa_recovery_lead">Inserisci uno dei tuoi codici di recupero.</string>
     <string name="mfa_password_header">Inserisci la tua password</string>
     <string name="about">A riguardo</string>
-    <string name="about_brought_to_you_by">Offerto con ❤️ dal team di Stoat.</string>
     <string name="oss_attribution">Licenze OSS</string>
     <string name="password_forgot_instructions">Inserisci la tua email e ti invieremo le istruzioni su come resettare la tua password.</string>
     <string name="back">← Indietro</string>

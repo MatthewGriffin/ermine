@@ -42,12 +42,12 @@ fun UpdateDialog(updates: AppUpdates) {
     LaunchedEffect(Unit) { updates.checkQuietly() }
 
     LaunchedEffect(state) {
-        when (state) {
-            UpdateState.UpToDate -> toaster.show(upToDate)
-            UpdateState.Failed -> toaster.show(failed)
+        val message = when (state) {
+            UpdateState.UpToDate -> upToDate
+            UpdateState.Failed -> failed
             else -> return@LaunchedEffect
         }
-        updates.dismiss()
+        if (updates.acknowledge(state)) toaster.show(message)
     }
 
     when (val current = state) {

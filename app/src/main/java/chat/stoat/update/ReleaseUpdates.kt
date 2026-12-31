@@ -62,14 +62,17 @@ class ReleaseUpdates(
         }
     }
 
-    override fun check() = start(UpdateState.Checking) {
-        state.value = findUpdate() ?: UpdateState.UpToDate
+    override fun check() {
+        if (state.value == UpdateState.Checking) return
+        start(UpdateState.Checking) { state.value = findUpdate() ?: UpdateState.UpToDate }
     }
 
     override fun install() {
         val release = found ?: return
         start(UpdateState.Downloading(release.version, 0)) { download(release) }
     }
+
+    override fun acknowledge(result: UpdateState) = state.compareAndSet(result, UpdateState.Idle)
 
     override fun dismiss() {
         job?.cancel()

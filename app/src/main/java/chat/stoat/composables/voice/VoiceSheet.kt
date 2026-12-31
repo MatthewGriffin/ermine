@@ -1,5 +1,9 @@
 package chat.stoat.composables.voice
 
+import chat.stoat.shared.resources.voice_soundboard
+import chat.stoat.api.routes.custom.fetchServerMedia
+import chat.stoat.api.routes.custom.ServerMedia
+import androidx.compose.runtime.produceState
 import android.app.Activity
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -531,6 +535,15 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
             }
 
             var toolbarExpanded by remember { mutableStateOf(false) }
+            var soundboardOpen by remember { mutableStateOf(false) }
+            val sounds by produceState(ServerMedia().sounds) { value = fetchServerMedia().sounds }
+            if (soundboardOpen) {
+                SoundboardSheet(
+                    sounds = sounds,
+                    canPlay = isMicOn,
+                    onDismiss = { soundboardOpen = false },
+                )
+            }
             var outputMenuOpen by remember { mutableStateOf(false) }
             val chevronRotation by animateFloatAsState(
                 targetValue = if (toolbarExpanded) 90f else 270f,
@@ -647,6 +660,22 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
                                 }
                             }
                     ) { Text(stringResource(Res.string.voice_action_screen_share)) }
+                    if (sounds.isNotEmpty()) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                            ),
+                            leadingContent = {
+                                Icon(
+                                    painter = StoatIcons.Soundboard.painter(),
+                                    contentDescription = null
+                                )
+                            },
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .clickable { soundboardOpen = true }
+                        ) { Text(stringResource(Res.string.voice_soundboard)) }
+                    }
                     if (audioHandler != null) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             ListItem(

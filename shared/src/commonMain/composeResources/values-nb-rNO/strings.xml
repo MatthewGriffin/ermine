@@ -568,7 +568,6 @@
     <string name="mfa_method_recovery">Gjenopprettingskode</string>
     <string name="mfa_error_disallowed_method">Denne verifiseringsmetoden er ikke tillatt for denne handlingen.</string>
     <string name="mfa_error_generic">Noe gikk galt (%1$s).</string>
-    <string name="about_brought_to_you_by">Laget med ❤️ av Stoat-teamet.</string>
     <string name="about_section_debug_information">Feilsøkingsinformasjon</string>
     <string name="about_section_debug_information_description">Hvis du opplever problemer med appen, kan det være nyttig å inkludere denne informasjonen når du kontakter kundestøtte eller sender inn en feilmelding.</string>
     <string name="about_section_debug_information_copy_as_json">Kopier som JSON</string>

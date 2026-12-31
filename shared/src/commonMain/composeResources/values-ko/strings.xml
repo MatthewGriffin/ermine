@@ -83,7 +83,6 @@
     <string name="mfa_error_disallowed_method">본 작업엔 이 인증 수단은 허가되지 않습니다.</string>
     <string name="mfa_error_generic">오류가 발생했습니다 (%1$s)</string>
     <string name="about">자세히 알아보기</string>
-    <string name="about_brought_to_you_by">Stoat 팀이 ❤️을 담아</string>
     <string name="about_section_debug_information">디버그 정보</string>
     <string name="about_section_debug_information_description">앱에 문제를 겪고 계시다면, 이 정보가 지원팀에 연락하거나 버그 신고을 할 시 유용할 수 있습니다.</string>
     <string name="about_section_debug_information_copy_as_json">JSON으로 복사</string>

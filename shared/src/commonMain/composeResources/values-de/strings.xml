@@ -223,7 +223,6 @@
     <string name="emoji_picker_skin_tone_fitzpatrick_4">Mittlere Hautfarbe</string>
     <string name="notice_platform_mod_dm_description">Du hat einen wichtigen Hinweis zu deinem Account von unserem Moderationsteam bekommen. Bitte lese ihn sorgfältig durch.</string>
     <string name="settings_sessions_log_out_other_description">Dieses Gerät wird angemeldet bleiben.</string>
-    <string name="about_brought_to_you_by">Mit ❤️ vom Stoat-Team gemacht.</string>
     <string name="oss_attribution_tap_to_view_license">Tippe, um die Lizenz anzuschauen</string>
     <string name="pick_emoji_alt">Emoji auswählen</string>
     <string name="emoji_category_smileys">Smileys und Emotionen</string>

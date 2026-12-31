@@ -517,6 +517,17 @@ class ChannelScreenViewModel(
         return true
     }
 
+    /** Sends a sticker on its own, leaving the typed draft and its files untouched. */
+    fun sendSticker(sticker: FileArgs): Boolean {
+        if (isSending || editingMessage != null) return false
+        sendMessageInternal(
+            contentOverride = "",
+            attachmentsOverride = listOf(sticker),
+            keepDraftContent = true,
+        )
+        return true
+    }
+
     /**
      * Sends a Gifbox GIF as a link, leaving the typed draft untouched.
      */

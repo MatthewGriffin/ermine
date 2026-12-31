@@ -1,5 +1,8 @@
 package chat.stoat.composables.emoji
 
+import chat.stoat.api.routes.custom.ServerMedia
+import chat.stoat.api.routes.custom.ServerSticker
+import chat.stoat.api.routes.custom.fetchServerMedia
 import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -27,6 +32,7 @@ import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.composer_picker_tab_emoji
 import chat.stoat.shared.resources.composer_picker_tab_gifs
+import chat.stoat.shared.resources.composer_picker_tab_stickers
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -35,6 +41,7 @@ fun ComposerPicker(
     onEmojiSelected: (String) -> Unit,
     onGifSelected: ((GifboxGif) -> Unit)?,
     onGifLongPress: (GifboxGif) -> Unit,
+    onStickerSelected: ((ServerSticker) -> Unit)?,
     showGifs: Boolean,
     onShowGifsChange: (Boolean) -> Unit,
     onSearchFocus: (Boolean) -> Unit,
@@ -42,8 +49,13 @@ fun ComposerPicker(
     restrictToServer: String? = null,
     currentServer: String? = null,
 ) {
-    // Gifbox accounts are tied to the official deployment.
-    if (onGifSelected == null || !ActiveInstance.current.official) {
+    // Gifbox accounts are tied to the official deployment, and only other servers have stickers,
+    // so there are never both.
+    val official = ActiveInstance.current.official
+    val stickers by produceState(ServerMedia().stickers) { value = fetchServerMedia().stickers }
+    val gifs = onGifSelected.takeIf { official }
+    val sendSticker = onStickerSelected.takeIf { stickers.isNotEmpty() }
+    if (gifs == null && sendSticker == null) {
         EmojiPicker(
             onEmojiSelected = onEmojiSelected,
             bottomInset = bottomInset,
@@ -59,16 +71,23 @@ fun ComposerPicker(
     Column(Modifier.fillMaxSize()) {
         ComposerPickerTabs(
             showGifs = showGifs,
+            stickers = sendSticker != null,
             onShowGifsChange = {
                 onSearchFocus(false)
                 onShowGifsChange(it)
             },
         )
         Spacer(Modifier.height(8.dp))
-        if (showGifs) {
+        if (showGifs && sendSticker != null) {
+            StickerPicker(
+                stickers = stickers,
+                onStickerSelected = sendSticker,
+                bottomInset = bottomInset,
+            )
+        } else if (showGifs && gifs != null) {
             GifPicker(
                 state = gifPickerState,
-                onGifSelected = onGifSelected,
+                onGifSelected = gifs,
                 onGifLongPress = onGifLongPress,
                 onSearchFocus = onSearchFocus,
                 bottomInset = bottomInset,
@@ -89,6 +108,7 @@ fun ComposerPicker(
 @Composable
 private fun ComposerPickerTabs(
     showGifs: Boolean,
+    stickers: Boolean,
     onShowGifsChange: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -101,8 +121,16 @@ private fun ComposerPickerTabs(
         listOf(false, true).forEach { gifs ->
             PickerTab(
                 selected = showGifs == gifs,
-                label = if (gifs) Res.string.composer_picker_tab_gifs else Res.string.composer_picker_tab_emoji,
-                icon = if (gifs) StoatIcons.Gif else StoatIcons.Emojis,
+                label = when {
+                    !gifs -> Res.string.composer_picker_tab_emoji
+                    stickers -> Res.string.composer_picker_tab_stickers
+                    else -> Res.string.composer_picker_tab_gifs
+                },
+                icon = when {
+                    !gifs -> StoatIcons.Emojis
+                    stickers -> StoatIcons.Stickers
+                    else -> StoatIcons.Gif
+                },
                 onClick = {
                     if (showGifs != gifs) {
                         haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)

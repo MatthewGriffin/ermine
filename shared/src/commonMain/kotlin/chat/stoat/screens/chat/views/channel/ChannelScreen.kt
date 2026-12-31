@@ -1,5 +1,8 @@
 package chat.stoat.screens.chat.views.channel
 
+import chat.stoat.shared.resources.sticker_send_failed
+import chat.stoat.api.routes.custom.fetchServerMediaFile
+import chat.stoat.api.routes.custom.ServerSticker
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -305,6 +308,30 @@ fun ChannelScreen(
     } else {
         null
     }
+    val canSendStickers =
+        (channelPermissions has PermissionBit.UploadFiles) && viewModel.editingMessage == null
+    val stickerSendFailed = stringResource(Res.string.sticker_send_failed)
+    val sendSticker: ((ServerSticker) -> Unit)? = if (canSendStickers) {
+        { sticker ->
+            viewModel.activePane = ChannelScreenActivePane.None
+            scope.launch {
+                val sent = try {
+                    val file = FileKit.cacheDir / "attachments" / Uuid.random().toString() / sticker.sentAs
+                    file.parent()?.createDirectories()
+                    file.write(fetchServerMediaFile(sticker.url))
+                    viewModel.sendSticker(FileArgs(file, sticker.sentAs, "image/webp"))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.withTag("ChannelScreen").w("Couldn't fetch a sticker", e)
+                    false
+                }
+                if (!sent) toaster.show(stickerSendFailed)
+            }
+        }
+    } else {
+        null
+    }
     val showGifboxSheet: (GifboxGif) -> Unit = { gif ->
         scope.launch { ActionChannel.send(Action.GifboxInfo(gif.id, gif)) }
     }
@@ -414,7 +441,7 @@ fun ChannelScreen(
     )
 
     val gifPaneExtraHeight by animateIntAsState(
-        targetValue = if (shownPane == ChannelScreenActivePane.EmojiPicker && sendGif != null && viewModel.pickerShowsGifs) {
+        targetValue = if (shownPane == ChannelScreenActivePane.EmojiPicker && (sendGif != null || sendSticker != null) && viewModel.pickerShowsGifs) {
             max((windowHeight * GIF_PANE_HEIGHT_FRACTION).toInt() - paneHeight, 0)
         } else {
             0
@@ -1920,6 +1947,7 @@ fun ChannelScreen(
                                                                 currentServer = viewModel.channel?.server,
                                                                 onGifSelected = sendGif,
                                                                 onGifLongPress = showGifboxSheet,
+                                                                onStickerSelected = sendSticker,
                                                                 showGifs = viewModel.pickerShowsGifs,
                                                                 onShowGifsChange = viewModel::updatePickerShowsGifs,
                                                                 bottomInset = with(density) {
@@ -2005,6 +2033,7 @@ fun ChannelScreen(
                                                     currentServer = viewModel.channel?.server,
                                                     onGifSelected = sendGif,
                                                     onGifLongPress = showGifboxSheet,
+                                                    onStickerSelected = sendSticker,
                                                     showGifs = viewModel.pickerShowsGifs,
                                                     onShowGifsChange = viewModel::updatePickerShowsGifs,
                                                     bottomInset = with(density) {

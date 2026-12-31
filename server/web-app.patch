@@ -5650,6 +5650,97 @@ index 89a42ede..31b8c09b 100644
            } unpinned a message`;
            icon = (message.systemMessage as MessagePinnedSystemMessage).by
              ?.avatarURL;
+diff --git a/packages/client/components/common/index.tsx b/packages/client/components/common/index.tsx
+index d989b053..0a61b6df 100644
+--- a/packages/client/components/common/index.tsx
++++ b/packages/client/components/common/index.tsx
+@@ -2,4 +2,11 @@ export * from "./Device";
+ export { getChannelIcon } from "./lib/channels";
+ export { debounce } from "./lib/debounce";
+ export { default as CONFIGURATION } from "./lib/env";
++export {
++  isSticker,
++  serverMediaUrl,
++  useServerMedia,
++  type ServerSound,
++  type ServerSticker,
++} from "./lib/serverMedia";
+ export { insecureUniqueId } from "./lib/unique";
+diff --git a/packages/client/components/common/lib/serverMedia.ts b/packages/client/components/common/lib/serverMedia.ts
+new file mode 100644
+index 00000000..52cfbaf1
+--- /dev/null
++++ b/packages/client/components/common/lib/serverMedia.ts
+@@ -0,0 +1,69 @@
++import { createSignal, onMount } from "solid-js";
++
++/**
++ * Stickers and sounds that this server's admins added with the bot
++ */
++export type ServerSticker = {
++  name: string;
++  file: string;
++  width: number;
++  height: number;
++};
++
++export type ServerSound = { name: string; file: string; ms: number };
++
++type ServerMedia = { stickers: ServerSticker[]; sounds: ServerSound[] };
++
++const FOLDER = "/stoat-assets/custom/";
++
++export const serverMediaUrl = (item: { file: string }) => FOLDER + item.file;
++
++const [media, setMedia] = createSignal<ServerMedia>({
++  stickers: [],
++  sounds: [],
++});
++
++/** Look again after this long, so that new ones show up */
++const FRESH_MS = 30_000;
++let checkedAt = -Infinity;
++
++async function refresh() {
++  if (performance.now() - checkedAt < FRESH_MS) return;
++  checkedAt = performance.now();
++  try {
++    const response = await fetch(FOLDER + "media.json");
++    // Other servers don't have the file, or answer with their own web page
++    const data = response.ok
++      ? await response.json().catch(() => undefined)
++      : undefined;
++    setMedia({
++      stickers: Array.isArray(data?.stickers) ? data.stickers : [],
++      sounds: Array.isArray(data?.sounds) ? data.sounds : [],
++    });
++  } catch {
++    // Keep what we had, and try again next time
++    checkedAt = -Infinity;
++  }
++}
++
++/**
++ * The server's stickers and sounds, empty if it has none.
++ * Doesn't use a query, as calls are shown outside of the query provider.
++ */
++export function useServerMedia() {
++  onMount(refresh);
++  return {
++    stickers: () => media().stickers,
++    sounds: () => media().sounds,
++  };
++}
++
++/**
++ * Whether a file was sent from the sticker tab, and should be shown small
++ */
++export const isSticker = (file: {
++  filename?: string;
++  metadata: { type: string };
++}) =>
++  file.metadata.type === "Image" &&
++  /^sticker-[a-z0-9_-]{1,32}\.webp$/.test(file.filename ?? "");
 diff --git a/packages/client/components/markdown/plugins/anchors.tsx b/packages/client/components/markdown/plugins/anchors.tsx
 index 5eb9632c..847eb25c 100644
 --- a/packages/client/components/markdown/plugins/anchors.tsx
@@ -5677,8 +5768,185 @@ index 5eb9632c..847eb25c 100644
          fallback={
            <LinkComponent
              {...remoteProps}
+diff --git a/packages/client/components/rtc/VoiceProcessor.ts b/packages/client/components/rtc/VoiceProcessor.ts
+index 182108b2..abeea6d2 100644
+--- a/packages/client/components/rtc/VoiceProcessor.ts
++++ b/packages/client/components/rtc/VoiceProcessor.ts
+@@ -21,6 +21,7 @@ export class VoiceProcessor implements TrackProcessor<
+   private compressorNode?: DynamicsCompressorNode;
+   private gainNode?: GainNode;
+   private destinationNode?: MediaStreamAudioDestinationNode;
++  private soundNode?: AudioBufferSourceNode;
+ 
+   private disposeSolidjsContext: () => void = () => {};
+ 
+@@ -61,6 +62,31 @@ export class VoiceProcessor implements TrackProcessor<
+     return this.settings;
+   }
+ 
++  /**
++   * Play a sound to the others in the call. It joins in after the noise
++   * suppression, which would otherwise take it for noise.
++   * @returns A function that stops it, or nothing if the microphone isn't ready
++   */
++  async playSound(data: ArrayBuffer): Promise<(() => void) | undefined> {
++    const buffer = await this.audioContext?.decodeAudioData(data);
++    if (!buffer || !this.audioContext || !this.destinationNode) return;
++    this.stopSound();
++    const node = this.audioContext.createBufferSource();
++    node.buffer = buffer;
++    node.connect(this.destinationNode);
++    node.start();
++    this.soundNode = node;
++    return () => {
++      if (this.soundNode === node) this.stopSound();
++    };
++  }
++
++  private stopSound() {
++    this.soundNode?.stop();
++    this.soundNode?.disconnect();
++    this.soundNode = undefined;
++  }
++
+   private setGain(newGain: number) {
+     if (this.gainNode) {
+       this.gainNode.gain.value = newGain;
+@@ -160,6 +186,7 @@ export class VoiceProcessor implements TrackProcessor<
+   }
+ 
+   private async teardown() {
++    this.stopSound();
+     this.sourceNode?.disconnect();
+     this.highpassNode?.disconnect();
+     this.noiseSuppressionNode?.disconnect();
+diff --git a/packages/client/components/rtc/state.tsx b/packages/client/components/rtc/state.tsx
+index aedb6d4e..441b132d 100644
+--- a/packages/client/components/rtc/state.tsx
++++ b/packages/client/components/rtc/state.tsx
+@@ -36,7 +36,12 @@ import {
+ } from "@revolt/state/stores/Voice";
+ import { VoiceCallCardContext } from "@revolt/ui/components/features/voice/callCard/VoiceCallCard";
+ 
+-import { Device, useDevice } from "@revolt/common";
++import {
++  Device,
++  type ServerSound,
++  serverMediaUrl,
++  useDevice,
++} from "@revolt/common";
+ import { InRoom } from "./components/InRoom";
+ import { RoomAudioManager } from "./components/RoomAudioManager";
+ import { VoiceProcessor } from "./VoiceProcessor";
+@@ -99,6 +104,12 @@ class Voice {
+   private screenShareTracks: Set<string>;
+   private voiceProcessor?: VoiceProcessor;
+ 
++  /** File of the server sound that's playing */
++  soundPlaying: Accessor<string | undefined>;
++  #setSoundPlaying: Setter<string | undefined>;
++  private stopCurrentSound?: () => void;
++  private soundRun = 0;
++
+   constructor(
+     voiceSettings: VoiceSettings,
+     modals: ModalController,
+@@ -151,6 +162,10 @@ class Voice {
+     this.limits = inst.limits;
+     this.openModal = modals.openModal;
+ 
++    const [soundPlaying, setSoundPlaying] = createSignal<string>();
++    this.soundPlaying = soundPlaying;
++    this.#setSoundPlaying = setSoundPlaying;
++
+     this.screenShareTracks = new Set();
+ 
+     // Setup settings listeners
+@@ -334,6 +349,7 @@ class Voice {
+       const room = this.room();
+       if (!room) return;
+ 
++      this.stopSound();
+       room.removeAllListeners();
+       room.disconnect();
+ 
+@@ -363,6 +379,7 @@ class Voice {
+       );
+ 
+       this.#settings.deafen = !this.#settings.deafen;
++      if (this.#settings.deafen) this.stopSound();
+       if (fromMute) {
+         this.#settings.micOn = room.localParticipant.isMicrophoneEnabled;
+       }
+@@ -389,6 +406,7 @@ class Voice {
+       );
+ 
+       this.#settings.micOn = room.localParticipant.isMicrophoneEnabled;
++      if (!this.#settings.micOn) this.stopSound();
+ 
+       if (this.#settings.micOn) {
+         this.sound.playSound("unmute");
+@@ -682,6 +700,58 @@ class Voice {
+     );
+   }
+ 
++  /**
++   * Play one of the server's sounds to everyone in the call, or stop it
++   */
++  async toggleSound(sound: ServerSound) {
++    const again = this.soundPlaying() === sound.file;
++    this.stopSound();
++    if (again) return;
++    this.#setSoundPlaying(sound.file);
++    const run = ++this.soundRun;
++
++    try {
++      const response = await fetch(serverMediaUrl(sound));
++      if (!response.ok) throw new Error(`HTTP ${response.status}`);
++      const data = await response.arrayBuffer();
++      const own = new Audio(URL.createObjectURL(new Blob([data])));
++      const stopSending = await this.voiceProcessor?.playSound(data);
++
++      const stop = () => {
++        stopSending?.();
++        own.pause();
++        URL.revokeObjectURL(own.src);
++      };
++      if (run !== this.soundRun || !stopSending) {
++        stop();
++        if (run === this.soundRun) this.#setSoundPlaying();
++        return;
++      }
++      this.stopCurrentSound = stop;
++      own.addEventListener("ended", () => {
++        if (run === this.soundRun) this.stopSound();
++      });
++
++      // The others hear it from the microphone, but you don't hear yourself
++      const output = this.#settings.preferredAudioOutputDevice;
++      if (output && "setSinkId" in own)
++        await own.setSinkId(output).catch(() => {});
++      if (run === this.soundRun) await own.play();
++    } catch (e) {
++      if (run === this.soundRun) {
++        this.stopSound();
++        this.onErr(e);
++      }
++    }
++  }
++
++  stopSound() {
++    this.soundRun++;
++    this.stopCurrentSound?.();
++    this.stopCurrentSound = undefined;
++    this.#setSoundPlaying();
++  }
++
+   getMicrophoneTrack(): LocalTrackPublication | undefined {
+     const track = this.room()?.localParticipant.getTrackPublication(
+       Track.Source.Microphone,
 diff --git a/packages/client/components/state/stores/Draft.ts b/packages/client/components/state/stores/Draft.ts
-index 90be33cd..5b673d26 100644
+index 90be33cd..5f148056 100644
 --- a/packages/client/components/state/stores/Draft.ts
 +++ b/packages/client/components/state/stores/Draft.ts
 @@ -27,6 +27,15 @@ export interface DraftData {
@@ -5782,6 +6050,347 @@ index 90be33cd..5b673d26 100644
    /**
     * Remove required objects for sending a new message
     * @param channelId Channel ID
+@@ -603,6 +638,31 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+    * @param file File to add
+    */
+   async addFile(channelId: string, file: File) {
++    const id = await this.cacheFile(file);
++    this.setDraft(channelId, (data) => ({
++      files: [...(data.files ?? []), id],
++    }));
++  }
++
++  /**
++   * Send a file on its own, leaving what's being written alone
++   * @param client Client
++   * @param channel Channel
++   * @param file File to send
++   */
++  async sendFile(client: Client, channel: Channel, file: File) {
++    const id = await this.cacheFile(file);
++    const { replies } = this.getDraft(channel.id);
++    this.setDraft(channel.id, () => ({ replies: [] }));
++    await this.sendDraft(client, channel, { replies, files: [id] });
++  }
++
++  /**
++   * Keep a file so that it can be shown and sent
++   * @param file File
++   * @returns Its ID here
++   */
++  private async cacheFile(file: File) {
+     const id = insecureUniqueId();
+     this.fileCache[id] = {
+       file,
+@@ -632,9 +692,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+         .catch(() => {});
+     }
+ 
+-    this.setDraft(channelId, (data) => ({
+-      files: [...(data.files ?? []), id],
+-    }));
++    return id;
+   }
+ 
+   /**
+diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
+index 75a409fb..fc600a95 100644
+--- a/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
++++ b/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
+@@ -17,14 +17,20 @@ import { Motion, Presence } from "solid-motionone";
+ import { flip, offset, shift } from "@floating-ui/dom";
+ import type { Channel } from "stoat.js";
+ import { cva } from "styled-system/css";
++import { Trans } from "@lingui/solid/macro";
+ import { styled } from "styled-system/jsx";
+ 
+-import { useDevice } from "@revolt/common";
++import {
++  type ServerSticker,
++  useDevice,
++  useServerMedia,
++} from "@revolt/common";
+ import { Button } from "@revolt/ui/components/design";
+ import { Row } from "@revolt/ui/components/layout";
+ 
+ import { EmojiPicker } from "./EmojiPicker";
+ import { GifPicker } from "./GifPicker";
++import { StickerPicker } from "./StickerPicker";
+ 
+ export type MediaPickerProps = {
+   ref: Setter<HTMLElement | undefined>;
+@@ -49,6 +55,11 @@ interface Props {
+    */
+   onTextReplacement: (node: string) => void;
+ 
++  /**
++   * Send a sticker. Without this, there's no sticker tab.
++   */
++  onSticker?: (sticker: ServerSticker) => void;
++
+   /**
+    * Channel to pick emoji for
+    */
+@@ -61,7 +72,7 @@ export const CompositionMediaPickerContext = createContext(
+ 
+ export function CompositionMediaPicker(props: Props) {
+   const [anchor, setAnchor] = createSignal<HTMLElement>();
+-  const [show, setShow] = createSignal<"gif" | "emoji">();
++  const [show, setShow] = createSignal<"gif" | "emoji" | "sticker">();
+   let altRef: HTMLDivElement | undefined;
+ 
+   return (
+@@ -103,6 +114,13 @@ export function CompositionMediaPicker(props: Props) {
+                 setShow={setShow}
+                 onMessage={props.onMessage}
+                 onTextReplacement={props.onTextReplacement}
++                onSticker={
++                  props.onSticker &&
++                  ((sticker) => {
++                    props.onSticker!(sticker);
++                    setShow(undefined);
++                  })
++                }
+               />
+             </Motion>
+           </Portal>
+@@ -113,13 +131,24 @@ export function CompositionMediaPicker(props: Props) {
+ }
+ 
+ function Picker(
+-  props: Pick<Props, "onMessage" | "onTextReplacement" | "channel"> & {
++  props: Pick<
++    Props,
++    "onMessage" | "onTextReplacement" | "onSticker" | "channel"
++  > & {
+     anchor: Accessor<HTMLElement | undefined>;
+-    show: Accessor<"gif" | "emoji" | undefined>;
+-    setShow: Setter<"gif" | "emoji" | undefined>;
++    show: Accessor<"gif" | "emoji" | "sticker" | undefined>;
++    setShow: Setter<"gif" | "emoji" | "sticker" | undefined>;
+   },
+ ) {
+   const device = useDevice();
++  const media = useServerMedia();
++
++  const showGifs = () =>
++    !props.channel || props.channel.havePermission("SendEmbeds");
++  const showStickers = () =>
++    !!props.onSticker &&
++    media.stickers().length > 0 &&
++    !!props.channel?.havePermission("UploadFiles");
+ 
+   const [floating, setFloating] = createSignal<HTMLDivElement>();
+   const [fixed, setFixed] = createSignal(device.layout() === "phone");
+@@ -173,9 +202,7 @@ function Picker(
+     >
+       <Container>
+         <Row gap="xs" justify class="CompositionButton">
+-          <Show
+-            when={!props.channel || props.channel.havePermission("SendEmbeds")}
+-          >
++          <Show when={showGifs()}>
+             <Button
+               groupActive={props.show() === "gif"}
+               onPress={() => props.setShow("gif")}
+@@ -189,13 +216,26 @@ function Picker(
+             groupActive={props.show() === "emoji"}
+             onPress={() => props.setShow("emoji")}
+             group={
+-              !props.channel || props.channel.havePermission("SendEmbeds")
+-                ? "connected-end"
+-                : undefined
++              showGifs()
++                ? showStickers()
++                  ? "connected"
++                  : "connected-end"
++                : showStickers()
++                  ? "connected-start"
++                  : undefined
+             }
+           >
+             Emoji
+           </Button>
++          <Show when={showStickers()}>
++            <Button
++              groupActive={props.show() === "sticker"}
++              onPress={() => props.setShow("sticker")}
++              group="connected-end"
++            >
++              <Trans>Stickers</Trans>
++            </Button>
++          </Show>
+         </Row>
+ 
+         <Switch fallback={<span>Not available yet.</span>}>
+@@ -205,6 +245,9 @@ function Picker(
+           <Match when={props.show() === "emoji"}>
+             <EmojiPicker channel={props.channel} />
+           </Match>
++          <Match when={props.show() === "sticker" && props.onSticker}>
++            {(onSticker) => <StickerPicker onSticker={onSticker()} />}
++          </Match>
+         </Switch>
+       </Container>
+     </Base>
+diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
+new file mode 100644
+index 00000000..1cc30184
+--- /dev/null
++++ b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
+@@ -0,0 +1,110 @@
++import { For, Show, createMemo, createSignal } from "solid-js";
++
++import { Trans, useLingui } from "@lingui/solid/macro";
++import { styled } from "styled-system/jsx";
++
++import {
++  type ServerSticker,
++  serverMediaUrl,
++  useDevice,
++  useServerMedia,
++} from "@revolt/common";
++import { Text, TextField } from "@revolt/ui/components/design";
++
++/**
++ * Pick one of the server's own stickers
++ */
++export function StickerPicker(props: {
++  onSticker: (sticker: ServerSticker) => void;
++}) {
++  const { t } = useLingui();
++  const { isMobile } = useDevice();
++  const media = useServerMedia();
++  const [filter, setFilter] = createSignal("");
++
++  const stickers = createMemo(() =>
++    media
++      .stickers()
++      .filter((sticker) => sticker.name.includes(filter().toLowerCase().trim())),
++  );
++
++  return (
++    <Stack>
++      <Search>
++        <TextField
++          autoFocus={!isMobile}
++          variant="outlined"
++          placeholder={t`Search for stickers...`}
++          value={filter()}
++          onInput={(e) => setFilter(e.currentTarget.value)}
++        />
++      </Search>
++      <Grid use:scrollable>
++        <For each={stickers()}>
++          {(sticker) => (
++            <Item
++              type="button"
++              title={sticker.name}
++              aria-label={sticker.name}
++              onClick={() => props.onSticker(sticker)}
++            >
++              <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
++            </Item>
++          )}
++        </For>
++      </Grid>
++      <Show when={!stickers().length}>
++        <Empty>
++          <Text class="body">
++            <Trans>No stickers found</Trans>
++          </Text>
++        </Empty>
++      </Show>
++    </Stack>
++  );
++}
++
++const Stack = styled("div", {
++  base: {
++    minHeight: 0,
++    flexGrow: 1,
++    display: "flex",
++    flexDirection: "column",
++    gap: "var(--gap-md)",
++  },
++});
++
++const Search = styled("div", {
++  base: {
++    display: "flex",
++    flexDirection: "column",
++    padding: "0 var(--gap-md)",
++  },
++});
++
++const Grid = styled("div", {
++  base: {
++    minHeight: 0,
++    display: "grid",
++    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
++    gap: "var(--gap-sm)",
++    padding: "0 var(--gap-md)",
++  },
++});
++
++const Item = styled("button", {
++  base: {
++    aspectRatio: "1",
++    padding: "var(--gap-sm)",
++    cursor: "pointer",
++    borderRadius: "var(--borderRadius-md)",
++    "&:hover, &:focus-visible": {
++      background: "var(--md-sys-color-surface-container-highest)",
++    },
++    "& img": { width: "100%", height: "100%", objectFit: "contain" },
++  },
++});
++
++const Empty = styled("div", {
++  base: { flexGrow: 1, display: "grid", placeItems: "center" },
++});
+diff --git a/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx b/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx
+index 284e1728..4279f322 100644
+--- a/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx
++++ b/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx
+@@ -5,6 +5,7 @@ import { css } from "styled-system/css";
+ import { styled } from "styled-system/jsx";
+ 
+ import { MessageContextMenu, useMessage } from "@revolt/app";
++import { isSticker } from "@revolt/common";
+ import { useModals } from "@revolt/modal";
+ import { Column } from "@revolt/ui/components/layout";
+ import { SizedContent, Spoiler } from "@revolt/ui/components/utils";
+@@ -53,6 +54,29 @@ export function Attachment(props: { file: File; message?: Message }) {
+ 
+   return (
+     <Switch fallback={`Could not render ${props.file.metadata.type}!`}>
++      <Match when={isSticker(props.file)}>
++        <img
++          class={css({
++            width: "160px",
++            height: "160px",
++            objectFit: "contain",
++            objectPosition: "left",
++          })}
++          loading="lazy"
++          // The preview of a moving picture stands still
++          src={props.file.originalUrl}
++          alt={props.file.filename?.slice("sticker-".length, -".webp".length)}
++          use:floating={{
++            contextMenu: () => (
++              <MessageContextMenu
++                message={props.message}
++                reactPicker={reactPicker}
++                file={props.file}
++              />
++            ),
++          }}
++        />
++      </Match>
+       <Match when={props.file.metadata.type === "Image"}>
+         <SizedContent
+           width={(props.file.metadata as ImageEmbed).width}
 diff --git a/packages/client/components/ui/components/features/messaging/elements/ConversationStart.tsx b/packages/client/components/ui/components/features/messaging/elements/ConversationStart.tsx
 index 9e66efca..9e1cf918 100644
 --- a/packages/client/components/ui/components/features/messaging/elements/ConversationStart.tsx
@@ -5795,6 +6404,159 @@ index 9e66efca..9e1cf918 100644
          </Text>
        </Show>
        <Text class="title">
+diff --git a/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
+new file mode 100644
+index 00000000..a15a2e78
+--- /dev/null
++++ b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
+@@ -0,0 +1,126 @@
++import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
++import { Portal } from "solid-js/web";
++
++import { autoUpdate, flip, offset, shift } from "@floating-ui/dom";
++import { useLingui } from "@lingui/solid/macro";
++import { useFloating } from "solid-floating-ui";
++import { styled } from "styled-system/jsx";
++
++import { type ServerSound, useServerMedia } from "@revolt/common";
++import { useVoice } from "@revolt/rtc";
++import { Button, IconButton } from "@revolt/ui/components/design";
++import { Symbol } from "@revolt/ui/components/utils/Symbol";
++
++/**
++ * Opens the server's own sounds, which play for everyone in the call
++ */
++export function SoundboardButton(props: { size: "xs" | "sm" }) {
++  const { t } = useLingui();
++  const voice = useVoice();
++  const media = useServerMedia();
++  const [anchor, setAnchor] = createSignal<HTMLDivElement>();
++  const [open, setOpen] = createSignal(false);
++
++  return (
++    <Show when={media.sounds().length}>
++      <div ref={setAnchor}>
++        <IconButton
++          size={props.size}
++          variant={open() ? "filled" : "tonal"}
++          onPress={() => setOpen((value) => !value)}
++          isDisabled={!voice.microphone()}
++          use:floating={{
++            tooltip: {
++              placement: "top",
++              content: voice.microphone()
++                ? t`Soundboard`
++                : t`Unmute to play sounds`,
++            },
++          }}
++        >
++          <Symbol>library_music</Symbol>
++        </IconButton>
++      </div>
++      <Show when={open() && voice.microphone() && anchor()}>
++        <Portal mount={document.getElementById("floating")!}>
++          <Sounds
++            anchor={anchor()!}
++            sounds={media.sounds()}
++            onClose={() => setOpen(false)}
++          />
++        </Portal>
++      </Show>
++    </Show>
++  );
++}
++
++function Sounds(props: {
++  anchor: HTMLElement;
++  sounds: ServerSound[];
++  onClose: () => void;
++}) {
++  const voice = useVoice();
++  const [floating, setFloating] = createSignal<HTMLDivElement>();
++  const position = useFloating(() => props.anchor, floating, {
++    placement: "top",
++    middleware: [offset(12), flip(), shift({ padding: 8 })],
++    whileElementsMounted: autoUpdate,
++  });
++
++  function onMouseDown(event: MouseEvent) {
++    const target = event.target as Node;
++    if (!floating()?.contains(target) && !props.anchor.contains(target))
++      props.onClose();
++  }
++  function onKeyDown(event: KeyboardEvent) {
++    if (event.key === "Escape") props.onClose();
++  }
++  onMount(() => {
++    addEventListener("mousedown", onMouseDown);
++    addEventListener("keydown", onKeyDown);
++  });
++  onCleanup(() => {
++    removeEventListener("mousedown", onMouseDown);
++    removeEventListener("keydown", onKeyDown);
++  });
++
++  return (
++    <Panel
++      ref={setFloating}
++      use:scrollable
++      style={{
++        position: position.strategy,
++        top: `${position.y ?? 0}px`,
++        left: `${position.x ?? 0}px`,
++      }}
++    >
++      <For each={props.sounds}>
++        {(sound) => (
++          <Button
++            size="sm"
++            variant={voice.soundPlaying() === sound.file ? "filled" : "tonal"}
++            onPress={() => voice.toggleSound(sound)}
++          >
++            {sound.name}
++          </Button>
++        )}
++      </For>
++    </Panel>
++  );
++}
++
++const Panel = styled("div", {
++  base: {
++    zIndex: 10,
++    width: "340px",
++    maxWidth: "calc(100vw - 16px)",
++    maxHeight: "260px",
++    display: "flex",
++    flexWrap: "wrap",
++    gap: "var(--gap-md)",
++    padding: "var(--gap-lg)",
++    borderRadius: "var(--borderRadius-lg)",
++    boxShadow: "0 0 3px var(--md-sys-color-shadow)",
++    background: "var(--md-sys-color-surface-container-high)",
++  },
++});
+diff --git a/packages/client/components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx b/packages/client/components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx
+index 619d5e5f..eb630b5d 100644
+--- a/packages/client/components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx
++++ b/packages/client/components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx
+@@ -10,6 +10,8 @@ import { useState } from "@revolt/state";
+ import { Button, IconButton } from "@revolt/ui/components/design";
+ import { Symbol } from "@revolt/ui/components/utils/Symbol";
+ 
++import { SoundboardButton } from "./SoundboardButton";
++
+ export function VoiceCallCardActions(props: { size: "xs" | "sm" }) {
+   const voice = useVoice();
+   const state = useState();
+@@ -140,6 +142,7 @@ export function VoiceCallCardActions(props: { size: "xs" | "sm" }) {
+           <Symbol>screen_share</Symbol>
+         </Show>
+       </IconButton>
++      <SoundboardButton size={props.size} />
+       <Button
+         size={props.size}
+         variant="_error"
 diff --git a/packages/client/src/interface/channels/ChannelHeader.tsx b/packages/client/src/interface/channels/ChannelHeader.tsx
 index 2d5d886f..91fbae10 100644
 --- a/packages/client/src/interface/channels/ChannelHeader.tsx
@@ -5832,17 +6594,23 @@ index 2d5d886f..91fbae10 100644
  
        <Show when={props.sidebarState && canIHasSidebar(props.channel)}>
 diff --git a/packages/client/src/interface/channels/text/Composition.tsx b/packages/client/src/interface/channels/text/Composition.tsx
-index a0cef24c..46d273fd 100644
+index a0cef24c..4069f71e 100644
 --- a/packages/client/src/interface/channels/text/Composition.tsx
 +++ b/packages/client/src/interface/channels/text/Composition.tsx
-@@ -16,14 +16,12 @@ import { debounce } from "@revolt/common";
+@@ -12,7 +12,11 @@ import { useLingui } from "@lingui/solid/macro";
+ import { Channel } from "stoat.js";
+ 
+ import { useClient } from "@revolt/client";
+-import { debounce } from "@revolt/common";
++import {
++  debounce,
++  type ServerSticker,
++  serverMediaUrl,
++} from "@revolt/common";
  import { createIsTimedOut } from "@revolt/common/lib/createIsTimedOut";
  import { useInstance } from "@revolt/instance";
  import { createKeybind, Keybind, KeybindAction } from "@revolt/keybinds";
--import { useModals } from "@revolt/modal";
- import { useState } from "@revolt/state";
- import {
-   CompositionMediaPicker,
+@@ -23,7 +27,6 @@ import {
    FileCarousel,
    FileDropAnywhereCollector,
    FilePasteCollector,
@@ -5850,15 +6618,44 @@ index a0cef24c..46d273fd 100644
    IconButton,
    MessageBox,
    MessageReplyPreview,
-@@ -51,7 +49,6 @@ export function MessageComposition(props: Props) {
+@@ -51,7 +54,7 @@ export function MessageComposition(props: Props) {
    const { t } = useLingui();
    const client = useClient();
    const { limits } = useInstance();
 -  const { showError } = useModals();
++  const { openModal } = useModals();
  
    const isTimedOut = createIsTimedOut(
      () => props.channel.server?.member?.timeout,
-@@ -228,39 +225,10 @@ export function MessageComposition(props: Props) {
+@@ -214,6 +217,27 @@ export function MessageComposition(props: Props) {
+     state.draft.sendDraft(client(), props.channel);
+   }
+ 
++  /**
++   * Send one of the server's stickers, as a picture so that every app can show it
++   */
++  async function sendSticker(sticker: ServerSticker) {
++    if (props.channel.userSlowmode() || isTimedOut()) return;
++    const channel = props.channel;
++    try {
++      const response = await fetch(serverMediaUrl(sticker));
++      if (!response.ok) throw new Error(`HTTP ${response.status}`);
++      const file = new File(
++        [await response.blob()],
++        `sticker-${sticker.name}.webp`,
++        { type: "image/webp" },
++      );
++      props.onMessageSend?.();
++      await state.draft.sendFile(client(), channel, file);
++    } catch (error) {
++      openModal({ type: "error2", error });
++    }
++  }
++
+   /**
+    * Shorthand for updating the draft
+    */
+@@ -228,39 +252,10 @@ export function MessageComposition(props: Props) {
     */
    function onFiles(files: File[]) {
      if (!canUploadFiles()) return;
@@ -5900,7 +6697,15 @@ index a0cef24c..46d273fd 100644
        state.draft.addFile(props.channel.id, file);
      }
    }
-@@ -433,7 +401,7 @@ export function MessageComposition(props: Props) {
+@@ -402,6 +397,7 @@ export function MessageComposition(props: Props) {
+               <CompositionMediaPicker
+                 onMessage={sendMessage}
+                 onTextReplacement={(text) => setNodeReplacement([text])}
++                onSticker={sendSticker}
+                 channel={props.channel}
+               >
+                 {(triggerProps) => (
+@@ -433,7 +429,7 @@ export function MessageComposition(props: Props) {
            props.channel.type === "SavedMessages"
              ? t`Save to your notes`
              : props.channel.type === "DirectMessage"
@@ -5911,10 +6716,10 @@ index a0cef24c..46d273fd 100644
          sendingAllowed={
 diff --git a/packages/client/src/interface/channels/text/FilesSidebar.tsx b/packages/client/src/interface/channels/text/FilesSidebar.tsx
 new file mode 100644
-index 00000000..2596d51c
+index 00000000..f0afde7f
 --- /dev/null
 +++ b/packages/client/src/interface/channels/text/FilesSidebar.tsx
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,289 @@
 +import {
 +  For,
 +  Match,
@@ -5932,6 +6737,7 @@ index 00000000..2596d51c
 +import { styled } from "styled-system/jsx";
 +
 +import { useClient } from "@revolt/client";
++import { isSticker } from "@revolt/common";
 +import { useNavigate } from "@revolt/routing";
 +import {
 +  Attachment,
@@ -5988,7 +6794,9 @@ index 00000000..2596d51c
 +    messages()
 +      .filter((message) => message.author?.relationship !== "Blocked")
 +      .flatMap((message) =>
-+        (message.attachments ?? []).map((file) => ({ message, file })),
++        (message.attachments ?? [])
++          .filter((file) => !isSticker(file))
++          .map((file) => ({ message, file })),
 +      )
 +      .filter(
 +        ({ file }) => kind() === "all" || isMedia(file) === (kind() === "media"),

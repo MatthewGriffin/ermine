@@ -240,7 +240,6 @@
     <string name="settings_appearance_colour_overrides_import_error">Этот файл не является допустимым файлом переопределения цветов.</string>
     <string name="badge_platform_moderation_alt">Модерация платформы</string>
     <string name="pick_emoji_alt">Выбрать эмодзи</string>
-    <string name="about_brought_to_you_by">Создано с ❤️ командой Stoat.</string>
     <string name="emoji_category_smileys">Смайлики и эмоции</string>
     <string name="emoji_category_people">Люди и тела</string>
     <string name="emoji_category_animals">Животные и природа</string>

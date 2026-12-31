@@ -57,7 +57,6 @@ import chat.stoat.platform.show
 import chat.stoat.settings.dsl.SettingsPage
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.about
-import chat.stoat.shared.resources.about_brought_to_you_by
 import chat.stoat.shared.resources.about_section_debug_information
 import chat.stoat.shared.resources.about_section_debug_information_copy_as_json
 import chat.stoat.shared.resources.about_section_debug_information_description
@@ -296,17 +295,6 @@ fun AboutScreen(navigator: Navigator, viewModel: AboutViewModel = koinViewModel(
                     )
                 }
             }
-
-            Text(
-                text = stringResource(Res.string.about_brought_to_you_by),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Light
-                ),
-                color = LocalContentColor.current.copy(
-                    alpha = 0.5f
-                ),
-                textAlign = TextAlign.Center
-            )
         }
     }
 }

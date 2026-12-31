@@ -205,7 +205,6 @@
     <string name="report_user">Îți mulțumim pentru timpul acordat reclamării acestui utilizator. Te rugăm să precizezi motivul reclamației acestui utilizator.</string>
     <string name="report_reason_content_promotes_harm">Promovează vătămarea</string>
     <string name="report_reason_content_spam_abuse">Spam sau abuz de platformă similar</string>
-    <string name="about_brought_to_you_by">Oferit cu ❤️ de către echipa Revolt.</string>
     <string name="system_message_user_added">%1$s a adăugat %2$s</string>
     <string name="spark_early_access">Folosești o versiune veche</string>
     <string name="spark_early_access_description_1">Aplicația noastră mobilă este încă în lucru, așa că s-ar putea să întâmpini erori, funcționalități lipsă sau aspecte nefinisate.</string>
