@@ -1005,6 +1005,7 @@
     <string name="settings_sessions_this_device_unavailable">The session of this device is unavailable. Please **log in again** to view your current session.</string>
     <string name="settings_sessions_other_sessions">Other Active Sessions</string>
     <string name="settings_sessions_first_seen">First seen %1$s</string>
+    <string name="settings_sessions_log_out_failed">Couldn't log out. Please try again.</string>
     <string name="settings_sessions_log_out_other">Log out other sessions</string>
     <string name="settings_sessions_log_out_other_description">This device will stay logged in.</string>
     <string name="settings_sessions_log_out_other_confirm">Log out all other sessions?</string>

@@ -45,6 +45,8 @@ import chat.stoat.api.routes.auth.fetchAllSessions
 import chat.stoat.api.routes.auth.logoutAllSessions
 import chat.stoat.api.routes.auth.logoutSessionById
 import chat.stoat.composables.markdown.prose.UIMarkdown
+import chat.stoat.composables.mfa.MfaPromptSheet
+import chat.stoat.composables.mfa.MfaPromptState
 import chat.stoat.composables.settings.sessions.SessionItem
 import chat.stoat.core.designsystem.components.ListHeader
 import chat.stoat.core.designsystem.components.StoatButtonDefaults
@@ -53,10 +55,13 @@ import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.schemas.Session
 import chat.stoat.navigation.LocalDetailBesideList
 import chat.stoat.navigation.Navigator
+import chat.stoat.platform.LocalToaster
+import chat.stoat.platform.ToastDuration
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.back
 import chat.stoat.shared.resources.logout
 import chat.stoat.shared.resources.settings_sessions
+import chat.stoat.shared.resources.settings_sessions_log_out_failed
 import chat.stoat.shared.resources.settings_sessions_log_out_other
 import chat.stoat.shared.resources.settings_sessions_log_out_other_confirm
 import chat.stoat.shared.resources.settings_sessions_log_out_other_confirm_no
@@ -66,6 +71,7 @@ import chat.stoat.shared.resources.settings_sessions_other_sessions
 import chat.stoat.shared.resources.settings_sessions_this_device
 import chat.stoat.shared.resources.settings_sessions_this_device_unavailable
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -75,6 +81,8 @@ class SessionSettingsScreenViewModel : ViewModel() {
     val sessions = mutableStateListOf<Session>()
     var currentSession by mutableStateOf<Session?>(null)
     var showLogoutOtherConfirmation by mutableStateOf(false)
+    val mfaPrompt = MfaPromptState()
+    var failed by mutableStateOf(false)
 
     fun fetchSessions() {
         viewModelScope.launch {
@@ -87,18 +95,24 @@ class SessionSettingsScreenViewModel : ViewModel() {
         }
     }
 
-    fun logoutSession(id: String) {
-        viewModelScope.launch {
-            logoutSessionById(id)
-            sessions.removeAll { it.id == id }
-        }
-    }
+    fun logoutSession(id: String) = logout(gone = { it.id == id }) { logoutSessionById(id, it) }
 
-    fun logoutOtherSessions() {
+    fun logoutOtherSessions() =
+        logout(gone = { it.id != StoatAPI.sessionId }) { logoutAllSessions(it, includingSelf = false) }
+
+    /** The server only does it for someone who has just entered their password or code. */
+    private fun logout(gone: (Session) -> Boolean, request: suspend (mfaTicket: String) -> Unit) {
         viewModelScope.launch {
-            logoutAllSessions(includingSelf = false)
-            sessions.clear()
-            sessions.addAll(fetchAllSessions())
+            try {
+                val ticket = mfaPrompt.request() ?: return@launch
+                request(ticket.token)
+                sessions.removeAll(gone)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("SessionSettingsScreen").w("Couldn't log out", e)
+                failed = true
+            }
         }
     }
 }
@@ -111,6 +125,17 @@ fun SessionSettingsScreen(
 ) {
     LaunchedEffect(Unit) {
         viewModel.fetchSessions()
+    }
+
+    MfaPromptSheet(viewModel.mfaPrompt)
+
+    val toaster = LocalToaster.current
+    val failedText = stringResource(Res.string.settings_sessions_log_out_failed)
+    LaunchedEffect(viewModel.failed) {
+        if (viewModel.failed) {
+            toaster.show(failedText, ToastDuration.Long)
+            viewModel.failed = false
+        }
     }
 
     if (viewModel.showLogoutOtherConfirmation) {

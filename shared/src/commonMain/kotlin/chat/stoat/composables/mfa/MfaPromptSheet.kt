@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -51,6 +53,7 @@ import chat.stoat.core.designsystem.components.rememberSubmit
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
+import chat.stoat.internals.Platform
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.cancel
 import chat.stoat.shared.resources.mfa_error_disallowed_method
@@ -289,7 +292,13 @@ private fun MfaPromptForm(session: MfaPromptSession) {
 
 @Composable
 private fun MfaMethodInput(session: MfaPromptSession, method: MfaMethod) {
+    val focus = remember { FocusRequester() }
+    // It's disabled while the password is checked, which takes the focus away when it was wrong
+    LaunchedEffect(session.busy, method) {
+        if (Platform.usesMouseAndKeyboard() && !session.busy) focus.requestFocus()
+    }
     val inputModifier = Modifier
+        .focusRequester(focus)
         .fillMaxWidth()
         .semantics { method.autofillContentType?.let { contentType = it } }
     val submit = rememberSubmit { session.submit() }

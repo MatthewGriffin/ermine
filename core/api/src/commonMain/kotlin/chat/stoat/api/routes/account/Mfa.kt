@@ -34,7 +34,7 @@ data class MfaTicket(
 @Serializable
 private data class TotpSecretResponse(val secret: String)
 
-private suspend fun HttpResponse.ensureSuccess(what: String) {
+internal suspend fun HttpResponse.ensureSuccess(what: String) {
     if (status.isSuccess()) return
 
     val body = bodyAsText()
