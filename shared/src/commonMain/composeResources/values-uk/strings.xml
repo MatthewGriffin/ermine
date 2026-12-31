@@ -1363,7 +1363,7 @@
     <string name="markdown_link_blocked">Посилання такого типу не можна відкрити з файлу</string>
     <string name="about_full_name_android">Ermine для Android</string>
     <string name="about_full_name_ios">Stoat для iOS</string>
-    <string name="about_full_name_generic">Stoat для мобільних пристроїв (мультиплатформна версія)</string>
+    <string name="about_full_name_generic">Ermine</string>
     <string name="channel_settings_permissions_description">Вибери роль, щоб налаштувати її дозволи в цьому каналі.</string>
     <string name="channel_settings_permissions_everyone_description">Дозволи, доступні без жодної ролі</string>
     <string name="channel_settings_permissions_role_description">Вибери, чи цей канал дозволяє, успадковує або забороняє кожен дозвіл.</string>

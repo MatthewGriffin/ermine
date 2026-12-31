@@ -1313,6 +1313,6 @@
     <string name="markdown_link_blocked">Bu tür bir bağlantı bir dosyadan açılamaz</string>
     <string name="about_full_name_android">Android için Ermine</string>
     <string name="about_full_name_ios">iOS için Stoat</string>
-    <string name="about_full_name_generic">Mobil için Stoat (Çoklu Platform)</string>
+    <string name="about_full_name_generic">Ermine</string>
     <string name="message_embed_special_twitch_switch_alt">Twitch'ten video izlemek için tıkla</string>
 </resources>

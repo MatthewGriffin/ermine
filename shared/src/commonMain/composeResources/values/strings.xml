@@ -121,7 +121,7 @@
     <string name="about">About</string>
     <string name="about_full_name_android">Ermine</string>
     <string name="about_full_name_ios">Stoat for iOS</string>
-    <string name="about_full_name_generic">Stoat for Mobile (Multiplatform)</string>
+    <string name="about_full_name_generic">Ermine</string>
     <string name="about_section_debug_information">Debug Information</string>
     <string name="about_section_debug_information_description">If you're experiencing issues with the app, this information may be helpful to include when contacting support or submitting a bug report.</string>
     <string name="about_section_debug_information_copy_as_json">Copy as JSON</string>

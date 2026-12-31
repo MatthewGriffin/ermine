@@ -20,6 +20,9 @@ plugins {
 
 val appVersion = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
+/** What the app calls itself. Tests of one version all have the same number, which says nothing about which one it is. */
+val appLabel = System.getenv("APP_LABEL")?.takeIf { it.isNotBlank() } ?: appVersion
+
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -102,7 +105,7 @@ compose.desktop {
         System.getenv("PACKAGING_JDK")?.let { javaHome = it }
 
         // Tells the app that it's a real build, see Main.kt
-        jvmArgs("-Dermine.version=$appVersion", "--enable-native-access=ALL-UNNAMED")
+        jvmArgs("-Dermine.version=$appLabel", "--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
             packageName = "Ermine"

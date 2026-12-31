@@ -1252,7 +1252,7 @@
     <string name="markdown_link_confirm_open">Ouvrir</string>
     <string name="about_full_name_android">Ermine pour Android</string>
     <string name="about_full_name_ios">Stoat pour iOS</string>
-    <string name="about_full_name_generic">Stoat pour mobile (multiplateforme)</string>
+    <string name="about_full_name_generic">Ermine</string>
     <string name="share_profile_sheet_title">Partagez votre profil</string>
     <string name="share_profile_sheet_description">Tes amis peuvent scanner ce code pour t'ajouter.</string>
     <string name="share_profile_sheet_qr_description">Code QR de votre profil</string>

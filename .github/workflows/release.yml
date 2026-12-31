@@ -24,6 +24,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
+      label: ${{ steps.version.outputs.label }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,12 +48,14 @@ jobs:
           scripts/release-notes.sh "$tag"
           echo "tag=v$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag%-test*}" >> "$GITHUB_OUTPUT"
+          echo "label=$tag" >> "$GITHUB_OUTPUT"
 
   desktop:
     needs: version
     uses: ./.github/workflows/desktop.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      label: ${{ needs.version.outputs.label }}
 
   android:
     needs: version
@@ -143,6 +146,10 @@ jobs:
           for file in arm64-v8a.apk x86_64.apk windows-x64.msi linux-x64.{AppImage,flatpak,rpm,tar.gz}; do
             test -s "Ermine-$VERSION-$file" || { echo "::error::$file is missing"; exit 1; }
           done
+          # Otherwise the files of every test have the same name
+          if [ "v$VERSION" != "$TAG" ]; then
+            for file in Ermine-"$VERSION"-*; do mv "$file" "Ermine-${TAG#v}-${file#Ermine-"$VERSION"-}"; done
+          fi
           sha256sum -- Ermine-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
           # The app shows what is above the marker when it offers the update
