@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.sqldelight.sqlite.driver)
     implementation(libs.android.datastore.preferences.core)
     implementation(libs.filekit.dialogs.compose)
+    testImplementation(libs.junit4)
 }
 
 compose.desktop {

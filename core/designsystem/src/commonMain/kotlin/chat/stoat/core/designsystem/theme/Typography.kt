@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.Font
 
 /** Every weight comes out of one file. [opticalSize] is 14 for text, and 32 for the finer shapes of large titles. */
 @OptIn(ExperimentalTextApi::class)
+// Our Inter files lack its ❤, ☀, ⚠ and a few more, which desktop would draw instead of the emoji.
 @Composable
 private fun interFamily(opticalSize: Float) = FontFamily(
     listOf(FontStyle.Normal, FontStyle.Italic).flatMap { style ->

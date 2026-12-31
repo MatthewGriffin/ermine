@@ -19,12 +19,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Work out the version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${REQUESTED#v}"
+          if ! [[ "$tag" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}(-test[0-9]+)?$ ]]; then
+            echo "::error::'$REQUESTED' is not a version like 1.0.1 or 1.0.1-test1"
+            exit 1
+          fi
+          if gh release view "v$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::v$tag is already released"
+            exit 1
+          fi
+          echo "tag=v$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag%-test*}" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: version
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  android:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write # to create the release
     env:
+      APP_VERSION: ${{ needs.version.outputs.version }}
       # Updates only install over builds signed with this key, so nothing else may be published.
       EXPECTED_SIGNER: 18bc8b4d8016e26569545ebba289b93dbe0dbddb1a927d0cf98e1aab5f2b216c
       RVX_INSTANCE_HOST: ${{ vars.INSTANCE_HOST }}
@@ -34,22 +64,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Work out the version
-        env:
-          REQUESTED: ${{ inputs.version || github.ref_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${REQUESTED#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
-            echo "::error::'$REQUESTED' is not a version like 1.0.1"
-            exit 1
-          fi
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::v$version is already released"
-            exit 1
-          fi
-          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -89,13 +103,51 @@ jobs:
             fi
             cp "$apk" "out/Ermine-$APP_VERSION-$abi.apk"
           done
-          (cd out && sha256sum -- *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Ermine-Android
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: [version, android, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: Ermine-*
+          path: out
+          merge-multiple: true
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "v$APP_VERSION" out/*
-          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "Ermine $APP_VERSION" --generate-notes
-          --notes "Most phones need the **arm64-v8a** file."
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cd out
+          # Phones take their update from the latest release, so it must always have everything
+          for file in arm64-v8a.apk x86_64.apk windows-x64.msi linux-x64.tar.gz; do
+            test -s "Ermine-$VERSION-$file" || { echo "::error::$file is missing"; exit 1; }
+          done
+          sha256sum -- Ermine-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat > ../notes.md <<'NOTES'
+          | For | File |
+          |---|---|
+          | Most Android phones | `arm64-v8a.apk` |
+          | Windows | `windows-x64.msi` |
+          | Linux | `linux-x64.tar.gz`: unpack it and run `Ermine/bin/Ermine` |
+
+          The Windows and Linux apps are new: calls, notifications and updates don't work in them yet.
+          Windows may warn about an unknown publisher, as the installer isn't signed.
+          NOTES
+          # Test releases are never offered to installed apps
+          kind=--latest
+          [[ "$TAG" == *-test* ]] && kind=--prerelease
+          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Ermine ${TAG#v}" --generate-notes --notes-file ../notes.md "$kind"
