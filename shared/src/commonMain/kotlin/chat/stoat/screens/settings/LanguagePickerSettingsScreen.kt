@@ -51,6 +51,9 @@ class LanguagePickerSettingsScreenViewModel(
     fun select(tag: String?) {
         appLanguages.select(tag)
         currentTag = tag
+        // Their names are in the chosen language too
+        languages.clear()
+        languages.addAll(appLanguages.supported())
     }
 }
 

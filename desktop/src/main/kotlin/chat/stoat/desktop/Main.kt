@@ -93,6 +93,8 @@ private fun isOnlyInstance(): Boolean {
 
 private val kvStorage by lazy { KVStorage(File(dataDirectory, "kv.preferences_pb")) }
 
+private val languages by lazy { DesktopLanguages(kvStorage) }
+
 private object DesktopAPIStorage : StoatAPIStorage {
     override val sqlDriver: SqlDriver by lazy { createDatabaseDriver(File(dataDirectory, "ermine.db")) }
     override val kvStorage: KVStorage get() = chat.stoat.desktop.kvStorage
@@ -116,7 +118,7 @@ private val desktopModule = module {
     single<InviteLinks> { DesktopInviteLinks() }
     single<PushNotifications> { DesktopPushNotifications() }
     single<DebugTools> { DesktopDebugTools() }
-    single<AppLanguages> { DesktopAppLanguages() }
+    single<AppLanguages> { languages }
     single<AttributionSource> { DesktopAttributionSource() }
 }
 
@@ -144,6 +146,7 @@ fun main() {
     runBlocking {
         InstanceStore.restore(kvStorage)
         SettingsCache.restore(kvStorage)
+        languages.restore()
     }
     startKoin { modules(desktopModule, sharedViewModelModule) }
     StoatAPI.hydrateFromPersistentCache()
@@ -172,15 +175,17 @@ fun main() {
                 }
             }
             UseBundledEmoji()
-            StoatAppTheme {
+            languages.Provide { StoatAppTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     TitleBar(windowState, onClose = ::exitApplication)
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))
+                        languages.ProvideDirection {
+                            StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))
+                        }
                         DesktopSnackbar()
                     }
                 }
-            }
+            } }
         }
     }
 }

@@ -58,7 +58,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "Chat and voice for Stoat communities"
             vendor = "Ermine"
-            modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.security.auth", "jdk.unsupported")
+            modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.localedata", "jdk.security.auth", "jdk.unsupported")
             targetFormats(TargetFormat.Msi)
             linux { iconFile = project.file("icons/ermine.png") }
             windows {
@@ -103,3 +103,20 @@ if (System.getProperty("os.name") == "Linux") {
         }
     }
 }
+
+// The same list as on Android, see GenerateLocaleConfig in app/build.gradle.kts
+val listLanguages = tasks.register("listLanguages") {
+    val folders = rootProject.layout.projectDirectory.dir("shared/src/commonMain/composeResources").asFileTree
+        .matching { include("values-*/strings.xml") }
+    val output = layout.buildDirectory.dir("generated/languages")
+    inputs.files(folders)
+    outputs.dir(output)
+    doLast {
+        val tags = folders.files.map { file ->
+            val name = file.parentFile.name.removePrefix("values-")
+            if (name.startsWith("b+")) name.removePrefix("b+").replace('+', '-') else name.replace("-r", "-")
+        }
+        output.get().file("languages.txt").asFile.writeText((listOf("en-GB") + tags.sorted()).joinToString("\n"))
+    }
+}
+sourceSets.main { resources.srcDir(listLanguages) }

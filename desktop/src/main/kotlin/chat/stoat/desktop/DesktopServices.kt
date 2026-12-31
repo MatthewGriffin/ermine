@@ -8,8 +8,6 @@ import chat.stoat.internals.toStoatWebLinkOrNull
 import chat.stoat.internals.toNavigationAction
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
-import chat.stoat.platform.AppLanguage
-import chat.stoat.platform.AppLanguages
 import chat.stoat.platform.DebugTools
 import chat.stoat.platform.ErrorReporter
 import chat.stoat.platform.InviteLinks
@@ -78,12 +76,6 @@ class DesktopPushNotifications : PushNotifications {
 class DesktopDebugTools : DebugTools {
     @Composable
     override fun rememberNetworkInspectorOpener(): () -> Unit = remember { {} }
-}
-
-class DesktopAppLanguages : AppLanguages {
-    override fun supported(): List<AppLanguage> = emptyList()
-    override fun currentTag(): String? = null
-    override fun select(tag: String?) = Unit
 }
 
 class DesktopAttributionSource : AttributionSource {
