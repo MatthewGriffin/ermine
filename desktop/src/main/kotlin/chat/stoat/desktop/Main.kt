@@ -154,15 +154,13 @@ fun main() {
             undecorated = true,
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
-            val emojiReady = rememberBundledEmoji()
+            UseBundledEmoji()
             StoatAppTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     TitleBar(windowState, onClose = ::exitApplication)
-                    if (emojiReady) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))
-                            DesktopSnackbar()
-                        }
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))
+                        DesktopSnackbar()
                     }
                 }
             }
