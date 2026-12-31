@@ -14,11 +14,13 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.cash.sqldelight.db.SqlDriver
@@ -54,6 +56,7 @@ import io.github.vinceglb.filekit.FileKit
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
@@ -145,7 +148,12 @@ fun main() {
     StoatAPI.hydrateFromPersistentCache()
 
     application {
-        val windowState = rememberWindowState(size = DpSize(1200.dp, 800.dp))
+        // Without the taskbar, as laptops can have less room than this
+        val room = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
+        val windowState = rememberWindowState(
+            position = WindowPosition(Alignment.Center),
+            size = DpSize(minOf(1200, room.width).dp, minOf(800, room.height).dp),
+        )
         Window(
             onCloseRequest = ::exitApplication,
             state = windowState,
