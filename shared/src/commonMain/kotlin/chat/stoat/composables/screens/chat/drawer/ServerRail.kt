@@ -1,5 +1,6 @@
 package chat.stoat.composables.screens.chat.drawer
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -84,6 +85,9 @@ import chat.stoat.shared.resources.voice_screen_sharing
 import chat.stoat.ui.colour.parseSolidColour
 import org.jetbrains.compose.resources.stringResource
 
+/** Servers are rounded squares so they are not mistaken for people, who are circles. */
+internal val ServerIconShape = RoundedCornerShape(15.dp)
+
 private val ServerVoiceBadgeSize = 16.dp
 private val ServerVoiceBadgeIconSize = 12.dp
 
@@ -130,7 +134,7 @@ private fun RailIndicatorBox(
                 .padding(6.dp)
                 .then(
                     if (ring) {
-                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(17.dp))
                     } else {
                         Modifier
                     }
@@ -223,7 +227,7 @@ fun ServerIconImage(server: Server, modifier: Modifier = Modifier) {
             url = icon,
             allowAnimation = false,
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(ServerIconShape)
                 .then(modifier),
             description = server.name ?: stringResource(Res.string.unknown)
         )
@@ -231,7 +235,7 @@ fun ServerIconImage(server: Server, modifier: Modifier = Modifier) {
         IconPlaceholder(
             name = server.name ?: stringResource(Res.string.unknown),
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(ServerIconShape)
                 .then(modifier)
         )
     }
@@ -369,7 +373,7 @@ fun FolderIcon(entry: ServerSidebarEntry.Folder, modifier: Modifier = Modifier) 
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(48.dp)
-            .clip(CircleShape)
+            .clip(ServerIconShape)
             .background(
                 if (collapsed) {
                     colour?.copy(alpha = 0.3f) ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -404,7 +408,7 @@ private fun FolderPreview(servers: List<Server>) {
                 row.forEach { server ->
                     val modifier = Modifier
                         .size(iconSize)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(6.dp))
                     val icon = server.iconUrl
                     if (icon != null) {
                         RemoteImage(

@@ -1,5 +1,11 @@
 package chat.stoat
 
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
+import chat.stoat.api.settings.LoadedSettings
+import chat.stoat.platform.PushNotifications
+import chat.stoat.platform.PushSubscription
+import chat.stoat.core.model.data.ActiveInstance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chat.stoat.api.HitRateLimitException
@@ -27,6 +33,7 @@ import org.jetbrains.compose.resources.getString
 class AppEntrypointViewModel(
     private val kvStorage: KVStorage,
     private val networkStatus: NetworkStatus,
+    private val pushNotifications: PushNotifications,
 ) : ViewModel() {
     val nextDestination = MutableStateFlow<Route?>(null)
     var isConnected = MutableStateFlow(false)
@@ -59,10 +66,13 @@ class AppEntrypointViewModel(
         viewModelScope.launch {
             Logger.withTag("AppEntrypoint").d("Hydrating Experiments from KV")
             Experiments.hydrateWithKv()
-            Logger.withTag("AppEntrypoint").d("Performing health check")
-            doHealthCheck()
-            Logger.withTag("AppEntrypoint").d("Performing update geo state")
-            updateGeoState()
+            // These services describe the official deployment and know nothing about other servers.
+            if (ActiveInstance.current.official) {
+                Logger.withTag("AppEntrypoint").d("Performing health check")
+                doHealthCheck()
+                Logger.withTag("AppEntrypoint").d("Performing update geo state")
+                updateGeoState()
+            }
         }
     }
 
@@ -93,14 +103,21 @@ class AppEntrypointViewModel(
 
             Logger.withTag("AppEntrypoint").d("We have a session token, checking if it's valid and if we can still reach Stoat")
 
-            val canReachStoat = canReachStoat()
+            // Every request retries for about half a minute, so without a limit an unreachable server
+            // would leave people looking at the loading screen for minutes.
+            val canReachStoat = withTimeoutOrNull(12.seconds) { canReachStoat() } ?: false
+            if (!canReachStoat) {
+                Logger.withTag("AppEntrypoint").d("Server did not answer")
+                couldNotLogIn.emit(true)
+                return@launch
+            }
             val valid = try {
                 StoatAPI.checkSessionToken(token)
             } catch (e: Throwable) {
                 false
             }
 
-            if (canReachStoat && !valid) {
+            if (!valid) {
                 Logger.withTag("AppEntrypoint").d("Session token is invalid, could not log in")
                 couldNotLogIn.emit(true)
             } else {
@@ -140,11 +157,14 @@ class AppEntrypointViewModel(
 
     fun logOut() {
         viewModelScope.launch {
+            pushNotifications.unregister()
             kvStorage.remove("sessionToken")
+            kvStorage.remove(PushSubscription.KV_KEY)
             kvStorage.remove("sessionId")
             kvStorage.remove("selfId")
             kvStorage.remove("selfName")
             kvStorage.remove("selfAvatarUrl")
+            LoadedSettings.reset()
             startWithDestination(Route.Login.Greeting)
         }
     }

@@ -1,5 +1,6 @@
 package chat.stoat.composables.emoji
 
+import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,7 +42,8 @@ fun ComposerPicker(
     restrictToServer: String? = null,
     currentServer: String? = null,
 ) {
-    if (onGifSelected == null) {
+    // Gifbox accounts are tied to the official deployment.
+    if (onGifSelected == null || !ActiveInstance.current.official) {
         EmojiPicker(
             onEmojiSelected = onEmojiSelected,
             bottomInset = bottomInset,

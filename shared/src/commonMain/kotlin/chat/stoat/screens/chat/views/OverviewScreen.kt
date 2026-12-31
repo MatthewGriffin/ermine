@@ -1,5 +1,6 @@
 package chat.stoat.screens.chat.views
 
+import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -251,7 +252,7 @@ fun OverviewScreen(
                                     if (hasUnreads) navigator.navigate(Route.CatchUp)
                                 },
                                 clickable = hasUnreads,
-                                backgroundColour = if (hasUnreads) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                backgroundColour = if (hasUnreads) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 foregroundColour = if (hasUnreads) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                 title = {
                                     Row(
@@ -261,6 +262,7 @@ fun OverviewScreen(
                                         Icon(
                                             painter = if (hasUnreads) StoatIcons.CatchUpAvailable.painter() else StoatIcons.CatchUp.painter(),
                                             contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(22.dp)
                                         )
                                         Text(
@@ -296,8 +298,6 @@ fun OverviewScreen(
                             onClick = {
                                 navigator.navigate(Route.Settings.Home)
                             },
-                            backgroundColour = MaterialTheme.colorScheme.primaryContainer,
-                            foregroundColour = MaterialTheme.colorScheme.onPrimaryContainer,
                             title = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -306,6 +306,7 @@ fun OverviewScreen(
                                     Icon(
                                         painter = StoatIcons.Settings.painter(),
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Text(stringResource(Res.string.overview_screen_settings))
@@ -320,8 +321,6 @@ fun OverviewScreen(
                             onClick = {
                                 showShareProfileSheet = true
                             },
-                            backgroundColour = MaterialTheme.colorScheme.tertiaryContainer,
-                            foregroundColour = MaterialTheme.colorScheme.onTertiaryContainer,
                             title = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -330,6 +329,7 @@ fun OverviewScreen(
                                     Icon(
                                         painter = StoatIcons.ShareProfile.painter(),
                                         contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Text(stringResource(Res.string.overview_screen_share_profile))
@@ -339,50 +339,50 @@ fun OverviewScreen(
                         )
                     }
 
-                    item(key = "changelog") {
-                        OverviewScreenLink(
-                            onClick = {
-                                navigator.navigate(Route.Changelog("latest"))
-                            },
-                            backgroundColour = MaterialTheme.colorScheme.errorContainer,
-                            foregroundColour = MaterialTheme.colorScheme.onErrorContainer,
-                            title = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        painter = StoatIcons.Changelog.painter(),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(stringResource(Res.string.overview_screen_changelog))
-                                }
-                            },
-                            body = { Text(stringResource(Res.string.overview_screen_changelog_description)) }
-                        )
-                    }
+                    if (ActiveInstance.current.official) {
+                        item(key = "changelog") {
+                            OverviewScreenLink(
+                                onClick = {
+                                    navigator.navigate(Route.Changelog("latest"))
+                                },
+                                title = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            painter = StoatIcons.Changelog.painter(),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Text(stringResource(Res.string.overview_screen_changelog))
+                                    }
+                                },
+                                body = { Text(stringResource(Res.string.overview_screen_changelog_description)) }
+                            )
+                        }
 
-                    item(key = "join-lounge") {
-                        OverviewScreenLink(
-                            onClick = { openInvite("https://stt.gg/Testers") },
-                            backgroundColour = MaterialTheme.colorScheme.primary,
-                            foregroundColour = MaterialTheme.colorScheme.onPrimary,
-                            title = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        painter = StoatIcons.JoinLounge.painter(),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(stringResource(Res.string.overview_screen_join_lounge))
-                                }
-                            },
-                            body = { Text(stringResource(Res.string.overview_screen_join_lounge_description)) }
-                        )
+                        item(key = "join-lounge") {
+                            OverviewScreenLink(
+                                onClick = { openInvite("https://stt.gg/Testers") },
+                                title = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            painter = StoatIcons.JoinLounge.painter(),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Text(stringResource(Res.string.overview_screen_join_lounge))
+                                    }
+                                },
+                                body = { Text(stringResource(Res.string.overview_screen_join_lounge_description)) }
+                            )
+                        }
                     }
                 }
             }
@@ -393,8 +393,8 @@ fun OverviewScreen(
 @Composable
 fun OverviewScreenLink(
     onClick: () -> Unit,
-    backgroundColour: Color,
-    foregroundColour: Color,
+    backgroundColour: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    foregroundColour: Color = MaterialTheme.colorScheme.onSurface,
     clickable: Boolean = true,
     title: @Composable () -> Unit,
     body: @Composable () -> Unit,
@@ -404,19 +404,21 @@ fun OverviewScreenLink(
             .clip(MaterialTheme.shapes.extraLarge)
             .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
             .background(backgroundColour)
-            .padding(vertical = 32.dp)
+            .padding(vertical = 20.dp)
             .fillMaxWidth()
     ) {
         CompositionLocalProvider(LocalContentColor provides foregroundColour) {
             Column(
                 horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 24.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp)
             ) {
-                ProvideTextStyle(MaterialTheme.typography.titleLarge) {
+                ProvideTextStyle(MaterialTheme.typography.titleMedium) {
                     title()
                 }
-                ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                ProvideTextStyle(
+                    MaterialTheme.typography.bodyMedium.copy(color = foregroundColour.copy(alpha = 0.75f))
+                ) {
                     body()
                 }
             }

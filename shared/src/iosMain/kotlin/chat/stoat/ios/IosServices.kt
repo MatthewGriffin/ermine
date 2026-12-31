@@ -1,5 +1,6 @@
 package chat.stoat.ios
 
+import chat.stoat.platform.PushSubscription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -85,7 +86,7 @@ internal class IosErrorReporter : ErrorReporter {
 internal class IosPushNotifications : PushNotifications {
     override fun areNotificationsEnabled() = false
     override fun isPushServiceAvailable() = false
-    override suspend fun fetchToken(): String? = null
+    override suspend fun fetchSubscription(): PushSubscription? = null
 }
 
 internal class IosDebugTools : DebugTools {

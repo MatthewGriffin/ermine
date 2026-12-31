@@ -1,5 +1,6 @@
 package chat.stoat.screens.main
 
+import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -130,7 +131,9 @@ private fun NoCommunities(onAddServer: () -> Unit, onDiscover: () -> Unit, modif
             actions = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onAddServer) { Text(stringResource(Res.string.server_plus_alt)) }
-                    FilledTonalButton(onClick = onDiscover) { Text(stringResource(Res.string.discover_alt)) }
+                    if (ActiveInstance.current.official) {
+                        FilledTonalButton(onClick = onDiscover) { Text(stringResource(Res.string.discover_alt)) }
+                    }
                 }
             },
         )

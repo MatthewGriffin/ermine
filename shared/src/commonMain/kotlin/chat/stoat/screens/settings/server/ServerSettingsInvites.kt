@@ -1,5 +1,6 @@
 package chat.stoat.screens.settings.server
 
+import chat.stoat.internals.extensions.inviteDisplayPrefix
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -102,7 +103,6 @@ import chat.stoat.shared.resources.server_settings_invites_no_channels
 import chat.stoat.shared.resources.server_settings_invites_retry
 import chat.stoat.shared.resources.server_settings_invites_unknown_channel
 import chat.stoat.shared.resources.server_settings_invites_unknown_user
-import io.ktor.http.Url
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -115,7 +115,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 internal fun inviteLink(code: String, compact: Boolean = false): String =
-    if (compact) "${Url(STOAT_INVITES).host}/$code"
+    if (compact) "$inviteDisplayPrefix$code"
     else "$STOAT_INVITES/$code"
 
 

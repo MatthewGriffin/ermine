@@ -1,5 +1,6 @@
 package chat.stoat.screens.about
 
+import chat.stoat.shared.resources.about_fork_notice
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -124,16 +125,6 @@ fun AboutScreen(navigator: Navigator, viewModel: AboutViewModel = koinViewModel(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Image(
-                    painter = painterResource(Res.drawable.stoat_logo_white),
-                    contentDescription = stringResource(aboutFullName),
-                    colorFilter = ColorFilter.tint(LocalContentColor.current),
-                    modifier = Modifier
-                        .width(250.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -150,6 +141,14 @@ fun AboutScreen(navigator: Navigator, viewModel: AboutViewModel = koinViewModel(
                             fontWeight = FontWeight.Normal
                         ),
                         textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = stringResource(Res.string.about_fork_notice),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 12.dp, start = 24.dp, end = 24.dp)
                     )
                 }
             }

@@ -393,10 +393,10 @@
     <string name="server_context_sheet_actions_report">Пожаловаться</string>
     <string name="share_target_select_channel">Выберите канал, в котором хотите поделиться.</string>
     <string name="invite_dialog_description">Отправьте эту ссылку, чтобы пригласить людей к этому каналу.</string>
-    <string name="share_target_heading">Поделиться на Stoat</string>
-    <string name="share_target_login_first">Пожалуйста, войдите в аккаунт, чтобы поделиться в Stoat.</string>
+    <string name="share_target_heading">Поделиться на Ermine</string>
+    <string name="share_target_login_first">Пожалуйста, войдите в аккаунт, чтобы поделиться в Ermine.</string>
     <string name="share_target_invalid_intent">Это недействительное намерение.</string>
-    <string name="share_target_attachment_too_large">Это вложение слишком большое для Stoat (макс. $1$s).</string>
+    <string name="share_target_attachment_too_large">Это вложение слишком большое для Ermine (макс. $1$s).</string>
     <string name="share_target_search_channels">Поиск каналов</string>
     <string name="channel_age_gate_dob_section">Дата рождения</string>
     <string name="channel_age_gate_dob_day">День</string>

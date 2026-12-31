@@ -1,5 +1,12 @@
 package chat.stoat.screens.settings
 
+import chat.stoat.shared.resources.settings_appearance_accent_description
+import chat.stoat.shared.resources.settings_appearance_accent
+import chat.stoat.core.designsystem.theme.withAccent
+import chat.stoat.core.designsystem.theme.Colour
+import chat.stoat.composables.settings.AccentPicker
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.remember
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -142,6 +149,14 @@ class AppearanceSettingsScreenViewModel : ViewModel() {
                     themeLight = light.name,
                 )
             )
+        }
+    }
+
+    var accentPickerVisible by mutableStateOf(false)
+
+    fun saveNewAccent(accent: Int?) {
+        viewModelScope.launch {
+            SyncedSettings.updateAndroid(SyncedSettings.android.copy(accentColour = accent))
         }
     }
 
@@ -332,6 +347,37 @@ fun AppearanceSettingsScreen(
         }
     }
 
+    if (viewModel.accentPickerVisible) {
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
+        val close: () -> Unit = {
+            scope.launch {
+                sheetState.hide()
+                viewModel.accentPickerVisible = false
+            }
+        }
+
+        ModalBottomSheet(
+            sheetState = sheetState,
+            onDismissRequest = { viewModel.accentPickerVisible = false }
+        ) {
+            ColourPickerSheet(
+                initialValue = SyncedSettings.android.accentColour ?: Colour.Seed.toArgb(),
+                onColourSelected = {
+                    viewModel.saveNewAccent(it)
+                    close()
+                },
+                onUseDefaultColour = {
+                    viewModel.saveNewAccent(null)
+                    close()
+                },
+                onDismiss = close
+            )
+        }
+    }
+
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -392,6 +438,23 @@ fun AppearanceSettingsScreen(
                             settingsAppearanceThemeM3dynamicUnsupportedToastText
                         )
                     },
+                )
+
+                ListHeader {
+                    Text(stringResource(Res.string.settings_appearance_accent))
+                }
+
+                Text(
+                    stringResource(Res.string.settings_appearance_accent_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                AccentPicker(
+                    selected = SyncedSettings.android.accentColour,
+                    onSelect = viewModel::saveNewAccent,
+                    onCustom = { viewModel.accentPickerVisible = true },
                 )
 
                 ListHeader {
@@ -601,23 +664,27 @@ private fun ThemeModeRow(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp),
     )
+    val accent = SyncedSettings.android.accentColour
+    val dark = remember(accent) { accent?.let { DarkColorScheme.withAccent(Color(it), true) } ?: DarkColorScheme }
+    val light = remember(accent) { accent?.let { LightColorScheme.withAccent(Color(it), false) } ?: LightColorScheme }
+    val amoled = remember(accent) { accent?.let { AmoledColorScheme.withAccent(Color(it), true) } ?: AmoledColorScheme }
     ThemePreviewRow {
         ThemePreview(
-            scheme = DarkColorScheme,
+            scheme = dark,
             selected = selected == Theme.Default,
             label = stringResource(Res.string.settings_appearance_theme_default),
             onClick = { onSelect(Theme.Default) },
             modifier = Modifier.testTag(if (forDarkMode) "set_dark_theme_default" else "set_light_theme_default"),
         )
         ThemePreview(
-            scheme = LightColorScheme,
+            scheme = light,
             selected = selected == Theme.Light,
             label = stringResource(Res.string.settings_appearance_theme_light),
             onClick = { onSelect(Theme.Light) },
             modifier = Modifier.testTag(if (forDarkMode) "set_dark_theme_light" else "set_light_theme_light"),
         )
         ThemePreview(
-            scheme = AmoledColorScheme,
+            scheme = amoled,
             selected = selected == Theme.Amoled,
             label = stringResource(Res.string.settings_appearance_theme_amoled),
             onClick = { onSelect(Theme.Amoled) },
@@ -633,7 +700,7 @@ private fun ThemeModeRow(
             )
         } else {
             ThemePreview(
-                scheme = if (forDarkMode) DarkColorScheme else LightColorScheme,
+                scheme = if (forDarkMode) dark else light,
                 selected = false,
                 enabled = false,
                 label = stringResource(Res.string.settings_appearance_theme_m3dynamic_unsupported),

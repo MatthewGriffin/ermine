@@ -1,20 +1,18 @@
 package chat.stoat.internals.extensions
 
+import chat.stoat.api.instance.segmentsBelow
 import chat.stoat.core.model.data.STOAT_INVITES
 import chat.stoat.core.model.data.STOAT_WEB_APP
-import io.ktor.http.Url
 
-fun String.isInviteUri(): Boolean {
-    val url = runCatching { Url(this) }.getOrNull() ?: return false
-    val segments = url.segments
-    val firstPathSegmentIsInvite = segments.firstOrNull() == "invite"
-    val isStoatChat = url.host == Url(STOAT_WEB_APP).host
-    val matchSttGG = url.host == Url(STOAT_INVITES).host
+/** The invite code in a link belonging to the current instance, or null if it is not one. */
+fun String.inviteCodeOrNull(): String? =
+    segmentsBelow(this, STOAT_INVITES)?.singleOrNull()
+        ?: segmentsBelow(this, STOAT_WEB_APP)
+            ?.takeIf { it.size == 2 && it[0] == "invite" }
+            ?.get(1)
 
-    val matchApp = isStoatChat && firstPathSegmentIsInvite
+fun String.isInviteUri(): Boolean = inviteCodeOrNull() != null
 
-    val hasEnoughSegments =
-        if (matchApp) segments.size == 2 else segments.size == 1
-
-    return (matchApp || matchSttGG) && hasEnoughSegments
-}
+/** [STOAT_INVITES] without the scheme, for display. */
+val inviteDisplayPrefix: String
+    get() = STOAT_INVITES.substringAfter("://") + "/"

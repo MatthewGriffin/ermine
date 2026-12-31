@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import chat.stoat.core.designsystem.components.fieldColours
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
@@ -208,18 +210,17 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
             Text(
                 text = stringResource(Res.string.login_heading),
                 style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center
+                    fontWeight = FontWeight.Bold,
                 ),
                 modifier = Modifier
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                    .widthIn(max = 480.dp)
                     .fillMaxWidth()
             )
 
             Column(
                 modifier = Modifier
-                    .width(270.dp),
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -230,7 +231,8 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
                     action = ImeAction.Next,
                     onChange = viewModel::setEmail,
                     modifier = Modifier
-                        .padding(vertical = 25.dp)
+                        .fillMaxWidth()
+                        .padding(top = 24.dp, bottom = 12.dp)
                         .semantics {
                             contentType = ContentType.EmailAddress
                         }
@@ -267,7 +269,9 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
                             }
                         }
                     },
-                    modifier = Modifier.semantics {
+                    shape = MaterialTheme.shapes.medium,
+                    colors = fieldColours(),
+                    modifier = Modifier.fillMaxWidth().semantics {
                         contentType = ContentType.Password
                     }
                 )

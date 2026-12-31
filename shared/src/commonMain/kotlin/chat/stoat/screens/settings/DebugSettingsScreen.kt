@@ -108,7 +108,7 @@ fun DebugSettingsScreen(
     val askNotificationsPermission = rememberNotificationPermissionRequest { isGranted ->
         if (isGranted) {
             scope.launch {
-                pushNotifications.fetchToken()?.let { subscribePush(auth = it) }
+                pushNotifications.fetchSubscription()?.let { subscribePush(it.endpoint, it.auth, it.p256dh) }
             }
         }
     }
@@ -230,8 +230,8 @@ fun DebugSettingsScreen(
                     ElevatedButton(onClick = {
                         playServicesAvailable = pushNotifications.isPushServiceAvailable()
                         scope.launch {
-                            fcmToken = pushNotifications.fetchToken()
-                                ?: "Fetching FCM registration token failed!"
+                            fcmToken = pushNotifications.fetchSubscription()?.endpoint
+                                ?: "Registering for push failed!"
                             showC2dmDataDialogue = true
                         }
                     }) {

@@ -27,6 +27,7 @@ fun installAppAPIHost(app: StoatApplication) {
             applicationId = BuildConfig.APPLICATION_ID,
             isDebug = BuildConfig.DEBUG,
             flavourId = BuildConfig.FLAVOUR_ID,
+            allowHttp = BuildConfig.ALLOW_HTTP,
         ),
         storage = AppAPIStorage(app),
         platform = AppAPIPlatform(app),

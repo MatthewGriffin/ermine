@@ -30,3 +30,8 @@ copilot.data.migration*xml
 xcuserdata/
 *.xcworkspace/xcuserdata/
 /iosApp/build/
+
+# Local builds and signing keys
+/dist/
+*.jks
+*.keystore

@@ -1,5 +1,7 @@
 package chat.stoat.screens.chat
 
+import chat.stoat.platform.PushSubscription
+import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -145,7 +147,8 @@ class ChatRouterViewModel(
             val seenEarlyAccess = kvStorage.getBoolean("spark/earlyAccess/dismissed")
             val seenSwipeToReply = kvStorage.getBoolean("spark/swipeToReply/dismissed")
             if (seenEarlyAccess == null) {
-                showEarlyAccessSpark = true
+                // That prompt asks for feedback to the official team, about the official app.
+                kvStorage.set("spark/earlyAccess/dismissed", true)
                 // we don't show swipe to reply to new users,
                 // as they would expect it to be working already
                 kvStorage.set("spark/swipeToReply/dismissed", true)
@@ -159,6 +162,13 @@ class ChatRouterViewModel(
             val rejectedPush = kvStorage.getBoolean("pushNotificationsRejected") == true
             if (!hasNotificationPermission && !rejectedPush) {
                 showNotificationRationale = true
+            } else if (
+                hasNotificationPermission && !rejectedPush &&
+                kvStorage.get(PushSubscription.KV_KEY) == null
+            ) {
+                // Allowed already, as on Android 12 and older or after signing in again, so there
+                // is no question to ask. Also retries if registering failed last time.
+                setRegisterForNotifications()
             }
 
             NotificationDeepLink.pendingNavigation.collect { navigation ->
@@ -209,9 +219,10 @@ class ChatRouterViewModel(
     fun setRegisterForNotifications() {
         showNotificationRationale = false
         viewModelScope.launch {
-            val token = pushNotifications.fetchToken() ?: return@launch
-            kvStorage.set("fcmToken", token)
-            subscribePush(auth = token)
+            val subscription = pushNotifications.fetchSubscription() ?: return@launch
+            runCatching {
+                subscribePush(subscription.endpoint, subscription.auth, subscription.p256dh)
+            }.onSuccess { kvStorage.set(PushSubscription.KV_KEY, subscription.endpoint) }
         }
     }
 
@@ -254,6 +265,8 @@ class ChatRouterViewModel(
     fun maybeShowChangelog() {
         if (changelogCheckDone) return
         changelogCheckDone = true
+        // Release notes are published for the official app and deployment.
+        if (!ActiveInstance.current.official) return
 
         viewModelScope.launch {
             val latestChangelog = runCatching { getLatestChangelog() }
@@ -738,10 +751,12 @@ fun ChatRouterScreen(
     if (viewModel.showNotificationRationale) {
         NotificationRationaleDialog(
             onDismiss = {
-                viewModel.markNotificationsRejected()
+                // Also called after either button, which has already hidden the dialog by then.
+                if (viewModel.showNotificationRationale) viewModel.markNotificationsRejected()
             },
             onSelected = { accepted ->
                 if (accepted) {
+                    viewModel.showNotificationRationale = false
                     askNotificationsPermission()
                 } else {
                     viewModel.markNotificationsRejected()

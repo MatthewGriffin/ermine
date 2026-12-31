@@ -1,5 +1,6 @@
 package chat.stoat.screens.settings
 
+import chat.stoat.platform.PushNotifications
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -72,7 +73,10 @@ internal enum class AccountRemovalAction(
 internal fun ownedAccountServers(selfId: String?, servers: Collection<Server>): List<Server> =
     if (selfId == null) emptyList() else servers.filter { it.owner == selfId }
 
-class AccountRemovalViewModel(private val kvStorage: KVStorage) : ViewModel() {
+class AccountRemovalViewModel(
+    private val kvStorage: KVStorage,
+    private val pushNotifications: PushNotifications,
+) : ViewModel() {
     val mfaPrompt = MfaPromptState()
     internal var selectedAction by mutableStateOf<AccountRemovalAction?>(null)
     internal var completedAction by mutableStateOf<AccountRemovalAction?>(null)
@@ -111,7 +115,7 @@ class AccountRemovalViewModel(private val kvStorage: KVStorage) : ViewModel() {
                     AccountRemovalAction.Delete -> deleteAccount(ticket.token)
                     AccountRemovalAction.Disable -> disableAccount(ticket.token)
                 }
-                clearCurrentSession(kvStorage)
+                clearCurrentSession(kvStorage, pushNotifications)
                 completedAction = action
             } catch (e: CancellationException) {
                 throw e

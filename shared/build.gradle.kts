@@ -110,6 +110,10 @@ kotlin {
             }
         }
 
+        getByName("androidHostTest").dependencies {
+            implementation(libs.junit4)
+        }
+
         androidMain.dependencies {
             implementation(libs.android.core.ktx)
             implementation(libs.android.browser)

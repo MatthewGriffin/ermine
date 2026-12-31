@@ -1,5 +1,6 @@
 package chat.stoat.screens.settings
 
+import chat.stoat.platform.PushSubscription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -56,7 +57,7 @@ class NotificationsSettingsScreenViewModel(
 
     private suspend fun checkPushEnabled(): Boolean {
         val hasPermission = pushNotifications.areNotificationsEnabled()
-        val hasToken = kvStorage.get("fcmToken") != null
+        val hasToken = kvStorage.get(PushSubscription.KV_KEY) != null
         return hasPermission && hasToken
     }
 
@@ -68,16 +69,16 @@ class NotificationsSettingsScreenViewModel(
         if (isUpdating) return
         isUpdating = true
         viewModelScope.launch {
-            val newToken = pushNotifications.fetchToken()
-            if (newToken == null) {
+            val subscription = pushNotifications.fetchSubscription()
+            if (subscription == null) {
                 isUpdating = false
                 return@launch
             }
             try {
-                val existingToken = kvStorage.get("fcmToken")
-                if (existingToken != newToken) {
-                    subscribePush(auth = newToken)
-                    kvStorage.set("fcmToken", newToken)
+                val existingToken = kvStorage.get(PushSubscription.KV_KEY)
+                if (existingToken != subscription.endpoint) {
+                    subscribePush(subscription.endpoint, subscription.auth, subscription.p256dh)
+                    kvStorage.set(PushSubscription.KV_KEY, subscription.endpoint)
                 }
                 kvStorage.remove("pushNotificationsRejected")
                 isPushEnabled = checkPushEnabled()
@@ -94,10 +95,11 @@ class NotificationsSettingsScreenViewModel(
         isUpdating = true
         viewModelScope.launch {
             try {
-                val token = kvStorage.get("fcmToken")
+                val token = kvStorage.get(PushSubscription.KV_KEY)
                 if (token != null) {
                     runCatching { unsubscribePush() }
-                    kvStorage.remove("fcmToken")
+                    pushNotifications.unregister()
+                    kvStorage.remove(PushSubscription.KV_KEY)
                 }
                 kvStorage.set("pushNotificationsRejected", true)
                 isPushEnabled = false

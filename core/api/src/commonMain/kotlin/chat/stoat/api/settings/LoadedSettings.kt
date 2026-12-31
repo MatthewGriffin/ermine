@@ -65,6 +65,8 @@ object LoadedSettings {
         specialEmbedSettings = SpecialEmbedSettings()
         poorlyFormedSettingsKeys = emptySet()
         font = StoatAPIHost.platform.defaultFont
+        // Otherwise the next account to sign in would start with, and save, the last one's settings.
+        SyncedSettings.loadAndroid(null)
     }
 }
 

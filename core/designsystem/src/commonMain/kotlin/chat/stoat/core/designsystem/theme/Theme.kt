@@ -1,5 +1,6 @@
 package chat.stoat.core.designsystem.theme
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -132,12 +133,13 @@ val AmoledColorScheme = DarkColorScheme.copy(
 @Composable
 fun getColorScheme(
     requestedTheme: Theme,
-    colourOverrides: OverridableColourScheme? = null
+    colourOverrides: OverridableColourScheme? = null,
+    accent: Color? = null,
 ): ColorScheme {
     val systemInDarkTheme = isSystemInDarkTheme()
     val m3Supported = systemSupportsDynamicColors()
 
-    val colorScheme = when {
+    val baseScheme = when {
         m3Supported && requestedTheme == Theme.M3Dynamic -> dynamicColorScheme(systemInDarkTheme)
 
         requestedTheme == Theme.Default -> DarkColorScheme
@@ -158,6 +160,13 @@ fun getColorScheme(
         else -> true
     }
 
+    // Wallpaper colours replace the accent, since choosing them is itself a choice of colour.
+    val usesWallpaper = m3Supported && requestedTheme == Theme.M3Dynamic
+    val accented = remember(accent, requestedTheme, colorSchemeIsDark) {
+        accent?.takeUnless { usesWallpaper }?.let { baseScheme.withAccent(it, colorSchemeIsDark) }
+    }
+    val colorScheme = accented ?: baseScheme
+
     SystemBarAppearance(isDark = colorSchemeIsDark)
 
     if (colourOverrides == null) return colorScheme
@@ -172,9 +181,10 @@ fun StoatTheme(
     requestedTheme: Theme,
     requestedUserInterfaceFont: UserInterfaceFont,
     colourOverrides: OverridableColourScheme? = null,
+    accent: Color? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = getColorScheme(requestedTheme, colourOverrides)
+    val colorScheme = getColorScheme(requestedTheme, colourOverrides, accent)
     val typography = when (requestedUserInterfaceFont) {
         UserInterfaceFont.Default -> StoatTypography
         UserInterfaceFont.GoogleSansFlex -> GoogleTypography
@@ -183,18 +193,15 @@ fun StoatTheme(
     CompositionLocalProvider(LocalThemeIsDark provides isThemeDark(requestedTheme)) {
         MaterialTheme(
             colorScheme = colorScheme,
+            shapes = StoatShapes,
             typography = typography,
             content = content
         )
     }
 }
 
-fun getDefaultTheme(): Theme {
-    return when {
-        systemSupportsDynamicColors() -> Theme.M3Dynamic
-        else -> Theme.Default
-    }
-}
+/** Follows the system light or dark setting with the app's own colours. */
+fun getDefaultTheme(): Theme = Theme.None
 
 fun isThemeDark(theme: Theme, systemIsDark: Boolean): Boolean {
     return when (theme) {

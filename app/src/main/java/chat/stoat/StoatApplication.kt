@@ -1,5 +1,9 @@
 package chat.stoat
 
+import chat.stoat.api.settings.SettingsCache
+import kotlinx.coroutines.runBlocking
+import chat.stoat.api.instance.InstanceStore
+import chat.stoat.api.StoatAPIHost
 import android.app.Application
 import android.content.Context
 import android.os.Build
@@ -36,6 +40,13 @@ class StoatApplication : Application(), SingletonImageLoader.Factory {
 
         if (BuildConfig.DEBUG) {
             LiveKit.loggingLevel = LoggingLevel.DEBUG
+        }
+
+        // Receivers and share targets can start the process without the main screen, so this cannot
+        // wait for it. It reads one small local file.
+        runBlocking {
+            InstanceStore.restore(StoatAPIHost.storage.kvStorage)
+            SettingsCache.restore(StoatAPIHost.storage.kvStorage)
         }
 
         startKoin {

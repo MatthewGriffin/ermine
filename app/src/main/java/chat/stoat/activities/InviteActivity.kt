@@ -1,5 +1,6 @@
 package chat.stoat.activities
 
+import chat.stoat.internals.extensions.inviteCodeOrNull
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -80,7 +81,7 @@ class InviteActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val inviteCode = intent.data?.lastPathSegment
+        val inviteCode = intent.dataString?.inviteCodeOrNull()
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.Transparent.toArgb()

@@ -1,7 +1,7 @@
 package chat.stoat.api.internals
 
 import chat.stoat.api.StoatCbor
-import chat.stoat.core.model.data.STOAT_MARKETING
+import chat.stoat.core.model.data.STOAT_WEB_APP
 import chat.stoat.core.model.schemas.User
 import io.ktor.http.Url
 import io.ktor.http.decodeURLQueryComponent
@@ -23,7 +23,7 @@ data class UserQRContents(
 object UserQR {
     @OptIn(ExperimentalSerializationApi::class, ExperimentalEncodingApi::class)
     fun contents(user: User): String {
-        return "$STOAT_MARKETING/qr?" + Base64.encode(
+        return "$STOAT_WEB_APP/qr?" + Base64.encode(
             StoatCbor.encodeToByteArray(
                 UserQRContents.serializer(),
                 UserQRContents(

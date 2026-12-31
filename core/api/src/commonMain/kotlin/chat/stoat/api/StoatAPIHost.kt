@@ -12,6 +12,8 @@ data class StoatAPIConfig(
     val applicationId: String,
     val isDebug: Boolean,
     val flavourId: String,
+    /** Whether servers without HTTPS may be used. Passwords would travel unprotected. */
+    val allowHttp: Boolean = false,
 )
 
 interface StoatAPIStorage {

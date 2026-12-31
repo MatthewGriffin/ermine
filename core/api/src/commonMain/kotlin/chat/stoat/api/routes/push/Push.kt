@@ -9,13 +9,13 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 
 suspend fun subscribePush(
-    endpoint: String = "fcm",
+    endpoint: String,
     auth: String,
-    p256diffieHellman: String? = null,
+    p256diffieHellman: String,
 ) {
     val data = WebPushData(
         endpoint = endpoint,
-        p256diffieHellman = p256diffieHellman ?: "",
+        p256diffieHellman = p256diffieHellman,
         auth = auth
     )
 

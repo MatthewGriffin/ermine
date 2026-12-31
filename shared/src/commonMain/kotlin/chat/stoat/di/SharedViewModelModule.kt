@@ -1,5 +1,6 @@
 package chat.stoat.di
 
+import chat.stoat.screens.login.InstancePickerViewModel
 import chat.stoat.AppEntrypointViewModel
 import chat.stoat.screens.about.AboutViewModel
 import chat.stoat.screens.attachments.TextAttachmentViewModel
@@ -43,11 +44,12 @@ import org.koin.dsl.module
 
 val sharedViewModelModule = module {
     viewModelOf(::AppEntrypointViewModel)
+    viewModelOf(::InstancePickerViewModel)
     viewModelOf(::ChatRouterViewModel)
     viewModelOf(::MemberListSheetViewModel)
     viewModel { ChannelScreenViewModel(get()) }
     viewModel { MfaScreenViewModel(get()) }
-    viewModel { SettingsScreenViewModel(get()) }
+    viewModel { SettingsScreenViewModel(get(), get()) }
     viewModel { DebugSettingsScreenViewModel(get()) }
     viewModelOf(::NotificationsSettingsScreenViewModel)
     viewModel { LoginViewModel(get()) }

@@ -1,5 +1,6 @@
 package chat.stoat.c2dm
 
+import chat.stoat.push.NotificationID
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent

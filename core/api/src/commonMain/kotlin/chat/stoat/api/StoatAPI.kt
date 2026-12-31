@@ -1,5 +1,6 @@
 package chat.stoat.api
 
+import chat.stoat.api.instance.mayReceiveSessionToken
 import androidx.compose.runtime.mutableStateMapOf
 import chat.stoat.api.StoatAPI.initialize
 import chat.stoat.api.internals.ActiveSlowmode
@@ -89,7 +90,11 @@ val StoatCbor = Cbor {
 
 private val SessionTokenHeader = createClientPlugin("SessionTokenHeader") {
     onRequest { request, _ ->
-        if (!request.headers.contains(StoatAPI.TOKEN_HEADER_NAME)) {
+        if (
+            !request.headers.contains(StoatAPI.TOKEN_HEADER_NAME) &&
+            StoatAPI.sessionToken.isNotEmpty() &&
+            mayReceiveSessionToken(request.url.buildString())
+        ) {
             request.header(StoatAPI.TOKEN_HEADER_NAME, StoatAPI.sessionToken)
         }
     }

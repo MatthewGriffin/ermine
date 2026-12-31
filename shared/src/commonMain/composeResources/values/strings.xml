@@ -15,8 +15,8 @@
     <string name="privacy_policy">Privacy Policy</string>
     <string name="community_guidelines">Community Guidelines</string>
 
-    <string name="login_onboarding_heading">Find your community, connect with the world.</string>
-    <string name="login_onboarding_body">Stoat is one of the best ways to stay connected with your friends and community, anywhere, anytime.</string>
+    <string name="login_onboarding_heading">Your people, your server.</string>
+    <string name="login_onboarding_body">Chat and voice for Stoat communities, wherever they are hosted.</string>
 
     <string name="email">Email</string>
     <string name="password">Password</string>
@@ -26,6 +26,21 @@
 
     <string name="login">Log In</string>
     <string name="signup">Sign Up</string>
+    <string name="register_invite_code">Invite code</string>
+    <string name="notification_unreadable">There is something new for you</string>
+    <string name="about_fork_notice">An independent app for Stoat servers, based on Stoat for Android. Not made or endorsed by the Stoat team. Licensed under AGPL-3.0.</string>
+    <string name="instance_label">Server</string>
+    <string name="instance_change">Change server</string>
+    <string name="instance_title">Which server are you on?</string>
+    <string name="instance_body">Type the address you use to open Stoat in a browser. The app finds everything else.</string>
+    <string name="instance_address">Server address</string>
+    <string name="instance_address_placeholder">chat.example.com</string>
+    <string name="instance_connect">Connect</string>
+    <string name="instance_official">Use the official stoat.chat server</string>
+    <string name="instance_error_invalid">That does not look like a server address. Try something like chat.example.com.</string>
+    <string name="instance_error_insecure">This server only offers an unencrypted connection, so your password would not be safe. Ask its owner to set up HTTPS.</string>
+    <string name="instance_error_unreachable">No answer from %1$s. Check the spelling and your connection.</string>
+    <string name="instance_error_not_stoat">%1$s answered, but it is not a Stoat server.</string>
     <string name="resend">Resend</string>
     <string name="send_email">Send email</string>
 
@@ -35,7 +50,7 @@
     <string name="service_health_alert_actions_dismiss">Dismiss</string>
 
     <string name="could_not_log_in_heading">There was a problem logging you in</string>
-    <string name="could_not_log_in_body">You might have logged out from another device, or your internet connection might be down.</string>
+    <string name="could_not_log_in_body">The server or your internet connection might be down, or you might have been logged out from another device.</string>
     <string name="could_not_log_in_cta_try_again">Try again</string>
     <string name="could_not_log_in_cta_logout">Log out</string>
 
@@ -46,11 +61,11 @@
     <string name="password_forgot_heading">Forgot your password?</string>
     <string name="password_forgot_instructions">Enter your email and we'll send you instructions on how to reset your password.</string>
 
-    <string name="register_heading">Welcome to Stoat</string>
-    <string name="register_image_alt">Use Stoat to chat about stuff.</string>
-    <string name="register_instructions">It's like a place to hang out, get together, and talk about stuff. Best part, it's on the internet.</string>
+    <string name="register_heading">Join your community</string>
+    <string name="register_image_alt">People chatting</string>
+    <string name="register_instructions">Make an account to join servers, chat with friends and hop into voice.</string>
     <string name="register_form_heading">Let's get you set up.</string>
-    <string name="register_data">Your data is safe with us. We don't sell it, and neither do we use it to show you ads.</string>
+    <string name="register_data_host">Your account will be created on %1$s. Whoever runs that server looks after your data.</string>
     <string name="register_email">Email</string>
     <string name="register_email_verification_hint">We'll send you a verification email to confirm your account.</string>
     <string name="register_password">Password</string>
@@ -104,7 +119,7 @@
     <string name="mfa_error_generic">Something went wrong (%1$s).</string>
 
     <string name="about">About</string>
-    <string name="about_full_name_android">Stoat for Android</string>
+    <string name="about_full_name_android">Ermine</string>
     <string name="about_full_name_ios">Stoat for iOS</string>
     <string name="about_full_name_generic">Stoat for Mobile (Multiplatform)</string>
     <string name="about_brought_to_you_by">Brought to you with ❤️ by the Stoat team.</string>
@@ -846,7 +861,7 @@
     <string name="spark_notifications_rationale_dismiss">Not now</string>
 
     <string name="spark_keyboard_shortcuts">Using a keyboard?</string>
-    <string name="spark_keyboard_shortcuts_description">Stoat has keyboard shortcuts! Press %1$s to see them.</string>
+    <string name="spark_keyboard_shortcuts_description">There are keyboard shortcuts! Press %1$s to see them.</string>
     <string name="spark_keyboard_shortcuts_cta">Open shortcuts</string>
     <string name="spark_keyboard_shortcuts_dismiss">Alright</string>
 
@@ -873,7 +888,7 @@
     <string name="settings_category_account">Account</string>
     <string name="settings_category_general">General</string>
     <string name="settings_category_miscellaneous">Miscellaneous</string>
-    <string name="settings_category_last" translatable="false">Stoat v%1$s</string>
+    <string name="settings_category_last" translatable="false">Ermine v%1$s</string>
 
     <string name="settings_account">Login &amp; Security</string>
     <string name="settings_account_username">Username</string>
@@ -993,6 +1008,29 @@
     <string name="settings_appearance_typeface">Font</string>
     <string name="settings_appearance_typeface_default">Default</string>
     <string name="settings_appearance_typeface_google_sans_flex" translatable="false">Google Sans Flex</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_available_body">The app closes for a moment while it is installed. You stay logged in.</string>
+    <string name="update_whats_new">See what changed</string>
+    <string name="update_install">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_downloading">Downloading version %1$s</string>
+    <string name="update_none">You have the latest version</string>
+    <string name="update_failed">The update could not be installed. Please try again later.</string>
+    <string name="settings_appearance_accent">Accent colour</string>
+    <string name="settings_appearance_accent_description">Used for buttons, links and highlights. The Material You theme takes its colours from your wallpaper instead.</string>
+    <string name="accent_default">Blue grey (default)</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_yellow">Yellow</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_grey">Grey</string>
+    <string name="accent_custom">Pick your own</string>
     <string name="settings_appearance_visual_effects">Visual Effects</string>
     <string name="settings_appearance_message_composer_blur">Blur effects in chat</string>
 
@@ -1110,10 +1148,10 @@
     <string name="channel_settings_delete_confirm_yes">Delete</string>
     <string name="channel_settings_delete_confirm_no">Keep</string>
 
-    <string name="share_target_heading">Share to Stoat</string>
-    <string name="share_target_login_first">Please log in before sharing to Stoat.</string>
+    <string name="share_target_heading">Share to Ermine</string>
+    <string name="share_target_login_first">Please log in to Ermine before sharing.</string>
     <string name="share_target_invalid_intent">This is not a valid share intent.</string>
-    <string name="share_target_attachment_too_large">This attachment is too large for Stoat (max. $1$s).</string>
+    <string name="share_target_attachment_too_large">This attachment is too large for Ermine (max. $1$s).</string>
     <string name="share_target_search_channels">Search channels</string>
     <string name="share_target_select_channel">Select a channel to share to.</string>
 

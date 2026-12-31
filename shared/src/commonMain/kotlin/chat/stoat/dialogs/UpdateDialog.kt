@@ -1,0 +1,89 @@
+package chat.stoat.dialogs
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
+import chat.stoat.platform.AppUpdates
+import chat.stoat.platform.LocalToaster
+import chat.stoat.platform.UpdateState
+import chat.stoat.platform.show
+import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.update_available
+import chat.stoat.shared.resources.update_available_body
+import chat.stoat.shared.resources.update_cancel
+import chat.stoat.shared.resources.update_downloading
+import chat.stoat.shared.resources.update_failed
+import chat.stoat.shared.resources.update_install
+import chat.stoat.shared.resources.update_later
+import chat.stoat.shared.resources.update_none
+import chat.stoat.shared.resources.update_whats_new
+import org.jetbrains.compose.resources.stringResource
+
+/** Shows whatever [updates] is doing, over any screen. */
+@Composable
+fun UpdateDialog(updates: AppUpdates) {
+    val state by updates.state.collectAsState()
+    val toaster = LocalToaster.current
+    val uriHandler = LocalUriHandler.current
+    val upToDate = stringResource(Res.string.update_none)
+    val failed = stringResource(Res.string.update_failed)
+
+    LaunchedEffect(Unit) { updates.checkQuietly() }
+
+    LaunchedEffect(state) {
+        when (state) {
+            UpdateState.UpToDate -> toaster.show(upToDate)
+            UpdateState.Failed -> toaster.show(failed)
+            else -> return@LaunchedEffect
+        }
+        updates.dismiss()
+    }
+
+    when (val current = state) {
+        is UpdateState.Available -> AlertDialog(
+            onDismissRequest = updates::dismiss,
+            title = { Text(stringResource(Res.string.update_available, current.version)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(Res.string.update_available_body))
+                    TextButton(onClick = { uriHandler.openUri(current.notesUrl) }) {
+                        Text(stringResource(Res.string.update_whats_new))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = updates::install) { Text(stringResource(Res.string.update_install)) }
+            },
+            dismissButton = {
+                TextButton(onClick = updates::dismiss) { Text(stringResource(Res.string.update_later)) }
+            },
+        )
+
+        is UpdateState.Downloading -> AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(Res.string.update_downloading, current.version)) },
+            text = {
+                LinearProgressIndicator(
+                    progress = { current.percent / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = updates::dismiss) { Text(stringResource(Res.string.update_cancel)) }
+            },
+        )
+
+        else -> {}
+    }
+}

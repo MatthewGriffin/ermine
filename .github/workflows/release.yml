@@ -1,0 +1,101 @@
+name: Release
+
+# Push a tag such as v1.0.1, or start this by hand and type the version.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example 1.0.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # to create the release
+    env:
+      # Updates only install over builds signed with this key, so nothing else may be published.
+      EXPECTED_SIGNER: 18bc8b4d8016e26569545ebba289b93dbe0dbddb1a927d0cf98e1aab5f2b216c
+      RVX_INSTANCE_HOST: ${{ vars.INSTANCE_HOST }}
+      # Installed copies look for updates in the repository that built them.
+      RVX_UPDATE_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Work out the version
+        env:
+          REQUESTED: ${{ inputs.version || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${REQUESTED#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
+            echo "::error::'$REQUESTED' is not a version like 1.0.1"
+            exit 1
+          fi
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::v$version is already released"
+            exit 1
+          fi
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Test
+        run: >
+          ./gradlew --console=plain --continue
+          :core:api:testAndroidHostTest :shared:testAndroidHostTest :app:testDebugUnitTest
+
+      - name: Build
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "::error::The signing key is missing. Run scripts/upload-signing-key.sh once."
+            exit 1
+          fi
+          export SIGNING_STORE_FILE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$SIGNING_STORE_FILE"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$SIGNING_STORE_FILE"
+          ./gradlew --console=plain :app:assembleRelease
+
+      - name: Check and name the APKs
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          mkdir -p out
+          for abi in arm64-v8a x86_64; do
+            apk="app/build/outputs/apk/release/app-$abi-release.apk"
+            signer=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+            if [ "$signer" != "$EXPECTED_SIGNER" ]; then
+              echo "::error::$apk is signed with the wrong key, so it could not update installed copies"
+              exit 1
+            fi
+            cp "$apk" "out/Ermine-$APP_VERSION-$abi.apk"
+          done
+          (cd out && sha256sum -- *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v$APP_VERSION" out/*
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "Ermine $APP_VERSION" --generate-notes
+          --notes "Most phones need the **arm64-v8a** file."

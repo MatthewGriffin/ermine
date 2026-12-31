@@ -1,5 +1,8 @@
 package chat.stoat
 
+import org.koin.compose.getKoin
+import chat.stoat.platform.AppUpdates
+import chat.stoat.dialogs.UpdateDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -202,6 +205,8 @@ fun AppEntrypoint(
 
     StoatAppTheme {
         val toaster = LocalToaster.current
+        rememberAppUpdates()?.let { UpdateDialog(it) }
+
         LaunchedEffect(toasts) {
             toasts.collect { toaster.show(it) }
         }
@@ -564,3 +569,9 @@ private fun conversationExit() =
             fadeOut(StoatTweenFloat)
 
 private enum class PaneScene { Main, Settings, ChannelSettings, ServerSettings }
+
+@Composable
+internal fun rememberAppUpdates(): AppUpdates? {
+    val koin = getKoin()
+    return remember(koin) { koin.getOrNull<AppUpdates>()?.takeIf { it.isSupported } }
+}

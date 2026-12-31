@@ -9,8 +9,19 @@ interface PushNotifications {
     /** Whether the push service this platform relies on is available, e.g. Google Play Services. */
     fun isPushServiceAvailable(): Boolean
 
-    /** This device's push token, or null if it couldn't be fetched. */
-    suspend fun fetchToken(): String?
+    /** Registers this device for push, or returns null if that failed. */
+    suspend fun fetchSubscription(): PushSubscription?
+
+    /** Stops push messages from reaching this device. */
+    fun unregister() {}
+}
+
+/** A Web Push subscription in the form the server wants it. */
+data class PushSubscription(val endpoint: String, val p256dh: String, val auth: String) {
+    companion object {
+        /** Holds the endpoint the current session is subscribed with. */
+        const val KV_KEY = "pushEndpoint"
+    }
 }
 
 /** Asks for permission to show notifications where the platform requires it. */

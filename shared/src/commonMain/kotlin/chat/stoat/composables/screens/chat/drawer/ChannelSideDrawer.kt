@@ -1,5 +1,6 @@
 package chat.stoat.composables.screens.chat.drawer
 
+import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -670,22 +671,24 @@ fun ChannelSideDrawer(
                     }
                 }
 
-                item(key = "discover") {
-                    Box(
-                        Modifier
-                            .padding(bottom = RailItemGap)
-                            .padding(8.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                topNav.navigate(Route.Discover)
-                            }
-                            .size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = StoatIcons.Discover.painter(),
-                            contentDescription = stringResource(Res.string.discover_alt)
-                        )
+                if (ActiveInstance.current.official) {
+                    item(key = "discover") {
+                        Box(
+                            Modifier
+                                .padding(bottom = RailItemGap)
+                                .padding(8.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    topNav.navigate(Route.Discover)
+                                }
+                                .size(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = StoatIcons.Discover.painter(),
+                                contentDescription = stringResource(Res.string.discover_alt)
+                            )
+                        }
                     }
                 }
 
@@ -1237,7 +1240,7 @@ fun ChannelItem(
 ) {
     CompositionLocalProvider(
         LocalContentColor provides if (isCurrent) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            MaterialTheme.colorScheme.onSurface
         } else {
             if (hasUnread || mentionCount > 0) {
                 MaterialTheme.colorScheme.onSurface
@@ -1252,9 +1255,7 @@ fun ChannelItem(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
                 modifier = Modifier
                     .padding(start = 8.dp, end = 8.dp)
-                    .clip(
-                        CircleShape
-                    )
+                    .clip(MaterialTheme.shapes.small)
                     .combinedClickable(
                         onLongClickLabel = stringResource(Res.string.channel_context_sheet_open),
                         onLongClick = {
@@ -1273,7 +1274,7 @@ fun ChannelItem(
                     )
                     .then(
                         if (isCurrent) {
-                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         } else {
                             Modifier
                         }
@@ -1285,7 +1286,7 @@ fun ChannelItem(
                             Modifier
                         }
                     )
-                    .padding(16.dp)
+                    .padding(12.dp)
                     .fillMaxWidth()) {
                 when (iconType) {
                     is ChannelItemIconType.Channel -> {
@@ -1317,7 +1318,8 @@ fun ChannelItem(
                     } else {
                         ""
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrent || hasUnread || mentionCount > 0) FontWeight.SemiBold else null,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)

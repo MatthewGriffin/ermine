@@ -8,7 +8,6 @@ kotlin = "2.4.21"
 kotlin-serialization = "1.10.0"
 ksp = "2.3.6"
 agp = "9.5.1"
-google-services = "4.4.4"
 sentry = "8.41.0" # This is separate from the gradle plugin version which is defined ad hoc below
 sqldelight = "2.3.2"
 compose-bom = "2026.09.00"
@@ -125,8 +124,8 @@ sqldelight-native-driver = { module = "app.cash.sqldelight:native-driver", versi
 kotlin-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version = "1.11.0" }
 jetbrains-markdown = { module = "org.jetbrains:markdown", version = "0.7.3" }
 highlights = { module = "dev.snipme:highlights", version = "1.0.0" }
-firebase-bom = { module = "com.google.firebase:firebase-bom", version = "33.15.0" }
-firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version = "3.3.6" }
+unifiedpush-embedded-fcm = { module = "org.unifiedpush.android:embedded-fcm-distributor", version = "3.1.0" }
 shimmer = { module = "com.valentinilk.shimmer:compose-shimmer", version = "1.5.0" }
 chucker = { module = "com.github.chuckerteam.chucker:library", version.ref = "chucker" }
 chucker-noop = { module = "com.github.chuckerteam.chucker:library-no-op", version.ref = "chucker" }
@@ -161,6 +160,5 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }
 aboutlibraries-android = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibraries" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
 sentry-android = { id = "io.sentry.android.gradle", version = "6.5.0" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }

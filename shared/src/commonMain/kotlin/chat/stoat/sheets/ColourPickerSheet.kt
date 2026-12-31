@@ -62,7 +62,6 @@ import chat.stoat.shared.resources.colour_picker_apply
 import chat.stoat.shared.resources.colour_picker_cancel
 import chat.stoat.shared.resources.colour_picker_hex
 import chat.stoat.shared.resources.colour_picker_hex_template
-import chat.stoat.shared.resources.colour_picker_hex_use
 import chat.stoat.shared.resources.colour_picker_hue
 import chat.stoat.shared.resources.colour_picker_hue_value_fmt
 import chat.stoat.shared.resources.colour_picker_mode_palette
@@ -595,9 +594,7 @@ fun ColumnScope.ColourPickerSheet(
                 }
 
                 ColourPickerMode.Hex -> {
-                    var hex by remember(color) {
-                        mutableStateOf(color.asHexString())
-                    }
+                    var digits by remember { mutableStateOf(color.asHexString().removePrefix("#")) }
                     var isFocused by remember { mutableStateOf(false) }
                     val focusManager = LocalFocusManager.current
 
@@ -607,14 +604,17 @@ fun ColumnScope.ColourPickerSheet(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            value = hex,
-                            onValueChange = {
-                                hex = if (it.isNotEmpty() && it[0] == '#') {
-                                    it
-                                } else {
-                                    "#$it"
+                            value = digits,
+                            onValueChange = { typed ->
+                                digits = typed
+                                    .filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+                                    .take(8)
+                                if (digits.length == 6 || digits.length == 8) {
+                                    parseHexColour("#$digits")?.let { color = it }
                                 }
                             },
+                            prefix = { Text("#") },
+                            singleLine = true,
                             label = { Text(stringResource(Res.string.colour_picker_hex_template)) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -622,16 +622,6 @@ fun ColumnScope.ColourPickerSheet(
                                     isFocused = it.isFocused
                                 },
                         )
-
-                        TextButton(
-                            onClick = { parseHexColour(hex)?.let { color = it } },
-                            enabled = (hex.length == 9 || hex.length == 7) && hex[0] == '#' && hex.substring(
-                                1
-                            ).all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(Res.string.colour_picker_hex_use))
-                        }
                     }
                 }
             }

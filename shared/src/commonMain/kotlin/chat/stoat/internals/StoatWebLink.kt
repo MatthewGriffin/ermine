@@ -1,10 +1,11 @@
 package chat.stoat.internals
 
+import chat.stoat.core.model.data.ActiveInstance
+import chat.stoat.api.instance.segmentsBelow
 import chat.stoat.api.internals.isUlid
 import chat.stoat.callbacks.Action
 import chat.stoat.core.model.data.STOAT_BETA_WEB_APP
 import chat.stoat.core.model.data.STOAT_WEB_APP
-import io.ktor.http.Url
 
 sealed interface StoatWebLink {
     data class Server(val serverId: String) : StoatWebLink
@@ -13,16 +14,9 @@ sealed interface StoatWebLink {
 }
 
 fun String.toStoatWebLinkOrNull(): StoatWebLink? {
-    val url = runCatching { Url(this) }.getOrNull() ?: return null
-    if (url.protocol.name != "https") return null
-
-    val validHosts = setOf(
-        Url(STOAT_WEB_APP).host,
-        Url(STOAT_BETA_WEB_APP).host,
-    )
-    if (url.host !in validHosts) return null
-
-    val segments = url.segments
+    val segments = segmentsBelow(this, STOAT_WEB_APP)
+        ?: segmentsBelow(this, STOAT_BETA_WEB_APP).takeIf { ActiveInstance.current.official }
+        ?: return null
 
     @Suppress("IntroduceWhenSubject") // in case we need more complex logic later
     return when {

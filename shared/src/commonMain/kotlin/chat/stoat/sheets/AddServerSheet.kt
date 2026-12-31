@@ -1,5 +1,6 @@
 package chat.stoat.sheets
 
+import chat.stoat.core.model.data.STOAT_INVITES
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -56,7 +57,6 @@ import chat.stoat.composables.vectorassets.NewServer
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
-import chat.stoat.core.model.data.STOAT_WEB_APP
 import chat.stoat.material.EasingTokens
 import chat.stoat.platform.InviteLinks
 import chat.stoat.screens.chat.ChatRouterDestination
@@ -330,7 +330,7 @@ fun AddServerSheet(onDismiss: () -> Unit) {
                                     if (inviteState.text.startsWith("https://")) {
                                         inviteState.text.toString()
                                     } else {
-                                        "https://$STOAT_WEB_APP/invite/${inviteState.text}"
+                                        "$STOAT_INVITES/${inviteState.text.trim()}"
                                     }
                                 )
 

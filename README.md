@@ -1,52 +1,68 @@
-<div align="center">
-    <h1>Stoat for Android</h1>
-    <p>Official <a href="https://stoat.chat">Stoat</a> Android app.</p>
-    <br/><br/>
-    <div>
-        <a href="https://play.google.com/store/apps/details?id=chat.revolt"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" width="200"></a>
-        <br/>
-    </div>
-    <small>Google Play is a trademark of Google LLC.</small>
-    <br/><br/><br/>
-</div>
+# Ermine
 
-## Description
+A native Android app for [Stoat](https://stoat.chat) chat servers, including ones you host yourself.
+It is a fork of [Stoat for Android](https://github.com/stoatchat/for-android) 2.0.4, written in Kotlin
+with Jetpack Compose. It is not made or endorsed by the Stoat team.
 
-The codebase includes the app itself, as well as an internal library for interacting with the Stoat
-API. The app is written in Kotlin, and wholly
-uses [Jetpack Compose](https://developer.android.com/jetpack/compose).
+## What is different from Stoat for Android
 
-## Stack
+- **Pick your server.** Type its domain on the first screen. The app reads
+  `https://<domain>/.well-known/stoat`, falls back to `https://<domain>/api`, and takes the addresses
+  for files, live updates and voice from the server's answer. One server is active at a time.
+- **Notifications without Firebase.** They use standard Web Push (UnifiedPush), which self-hosted
+  servers support out of the box. Google Play services deliver them. Phones without those can use a
+  UnifiedPush app such as ntfy, but then servers up to 0.16.6 only produce a generic "something new"
+  notice, because the message text is encrypted in a format ntfy cannot pass on.
+- **Updates itself** from the GitHub releases of the repository that built it.
+- **Your login stays with your server.** The session token is only sent to the server that issued it.
+- **Its own look**, in light and dark, with an accent colour everyone can change under
+  Settings > Appearance.
+- Features that only exist on the official deployment (Gifbox GIFs, Discover, release notes, region
+  checks) are hidden on other servers.
 
-- [Kotlin](https://kotlinlang.org/)
-- [Jetpack Compose](https://developer.android.com/jetpack/compose)
-    - For some Material components, the View-based
-      [Material Components Android](https://github.com/material-components/material-components-android)
-      (MDC-Android) library is used.
-- [Ktor](https://ktor.io/)
-- [Dagger](https://dagger.dev/) with [Hilt](https://dagger.dev/hilt/)
+## Building
 
-## Resources
+You need the Android SDK and a JDK. Copying `stoatbuild.properties.example` to
+`stoatbuild.properties` is optional and lets you change the settings below.
 
-### Stoat for Android
+    ./gradlew :app:assembleRelease
+    ./gradlew :core:api:testAndroidHostTest :shared:testAndroidHostTest :app:testDebugUnitTest
 
-- [Roadmap](https://op.revolt.wtf/projects/revolt-for-android/work_packages)
-- [Stoat for Android Technical Documentation](https://revoltchat.github.io/android/)
-- [Android-specific Contribution Guide](https://revoltchat.github.io/android/contributing/guidelines/)
-  &mdash;**read carefully before contributing!**
+APKs end up in `app/build/outputs/apk/`. Phones need the `arm64-v8a` one.
 
-### Stoat
+| Setting in `stoatbuild.properties` | Purpose |
+|---|---|
+| `instance.host` | Domain whose links open in the app. The server must also serve `/.well-known/assetlinks.json`. |
+| `update.repo` | `OWNER/REPO` whose releases the app updates from. GitHub Actions fills this in. |
+| `build.allow_http` | `true` allows servers without HTTPS. Passwords then travel unprotected. |
 
-- [Stoat Project Board](https://github.com/revoltchat/revolt/discussions) (Submit feature requests
-  here)
-- [Stoat Development Server](https://app.revolt.chat/invite/API)
-- [Stoat Server](https://app.revolt.chat/invite/Testers)
-- [General Stoat Contribution Guide](https://developers.revolt.chat/contrib.html)
+Release builds are signed when `keystore.local.properties` exists, with `storeFile`, `keyAlias` and
+`storePassword`. Keep that key: updates only install over builds signed with the same one.
 
-## Quick Start
+## Releasing an update
 
-Open the project in Android Studio. You can then run the app on an emulator or a physical device by
-running the `app` module.
+GitHub Actions tests, builds, signs and publishes each release. Either push a tag:
 
-In-depth setup instructions can be found
-at [Setting up your Development Environment](https://revoltchat.github.io/android/contributing/setup/)
+    git tag v1.0.1
+    git push origin v1.0.1
+
+or, with the GitHub CLI, `gh workflow run release.yml -f version=1.0.1`. The APKs appear under
+Releases, and installed copies offer the update within about 12 hours, or straight away under
+Settings > Check for updates. This needs a public repository. Every version must be higher than the
+last, or phones refuse the update.
+
+One-time setup: run `scripts/upload-signing-key.sh OWNER/REPO` on the computer that has the signing
+key. To make links to your server open in the app, also add a repository variable named
+`INSTANCE_HOST` with its domain.
+
+## Updating from Stoat for Android
+
+    git fetch upstream
+    git merge upstream/dev
+
+The `chat.stoat` package names are unchanged to keep merges small.
+
+## Licence
+
+AGPL-3.0, like the original; see `LICENCE`. If you give somebody the app, you must also offer them
+its source code, including your changes.

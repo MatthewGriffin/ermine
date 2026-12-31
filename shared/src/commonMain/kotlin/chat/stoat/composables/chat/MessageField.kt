@@ -544,12 +544,11 @@ fun MessageField(
         )
     }
 
-    val messageFieldShape = RoundedCornerShape(28.dp)
+    val messageFieldShape = MaterialTheme.shapes.large
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(8.dp)
-            .shadow(4.dp, messageFieldShape, clip = false)
             .clip(messageFieldShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(containerModifier),

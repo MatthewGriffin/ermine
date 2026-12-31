@@ -70,6 +70,10 @@ kotlin {
             }
         }
 
+        getByName("androidHostTest").dependencies {
+            implementation(kotlin("test"))
+        }
+
         androidMain.dependencies {
             implementation(libs.sentry.kotlin.multiplatform)
             implementation(libs.ktor.client.okhttp)

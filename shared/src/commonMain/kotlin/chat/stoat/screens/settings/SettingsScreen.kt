@@ -1,5 +1,10 @@
 package chat.stoat.screens.settings
 
+import chat.stoat.shared.resources.update_check
+import chat.stoat.rememberAppUpdates
+import chat.stoat.platform.PushNotifications
+import chat.stoat.core.model.data.ActiveInstance
+import chat.stoat.platform.PushSubscription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,8 +65,11 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
+internal suspend fun clearCurrentSession(kvStorage: KVStorage, pushNotifications: PushNotifications) {
+    // Otherwise the next person to sign in here could be shown messages meant for this one.
+    pushNotifications.unregister()
     kvStorage.remove("sessionToken")
+    kvStorage.remove(PushSubscription.KV_KEY)
     kvStorage.remove("selfId")
     kvStorage.remove("selfName")
     kvStorage.remove("selfAvatarUrl")
@@ -70,10 +78,11 @@ internal suspend fun clearCurrentSession(kvStorage: KVStorage) {
 }
 
 class SettingsScreenViewModel(
-    private val kvStorage: KVStorage
+    private val kvStorage: KVStorage,
+    private val pushNotifications: PushNotifications,
 ) : ViewModel() {
     fun logout() {
-        runBlocking { clearCurrentSession(kvStorage) }
+        runBlocking { clearCurrentSession(kvStorage, pushNotifications) }
     }
 }
 
@@ -323,39 +332,61 @@ fun SettingsScreen(
                         )
                     }
 
+                    val updates = rememberAppUpdates()
+                    if (updates != null) {
+                        SettingsListItem(
+                            first = true,
+                            headlineContent = { Text(text = stringResource(Res.string.update_check)) },
+                            leadingContent = {
+                                SettingsIcon {
+                                    Icon(
+                                        painter = StoatIcons.SaveToDevice.painter(),
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .testTag("settings_check_updates")
+                                .clickable { updates.check() }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                    }
+                    if (ActiveInstance.current.official) {
+                        SettingsListItem(
+                            first = updates == null,
+                            headlineContent = { Text(text = stringResource(Res.string.settings_changelog)) },
+                            leadingContent = {
+                                SettingsIcon {
+                                    Icon(
+                                        painter = StoatIcons.Changelog.painter(),
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .testTag("settings_view_changelog")
+                                .clickable { navigator.navigate(Route.Changelog("latest")) }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        SettingsListItem(
+                            headlineContent = { Text(text = stringResource(Res.string.settings_feedback)) },
+                            supportingContent = { Text(text = stringResource(Res.string.settings_feedback_description)) },
+                            leadingContent = {
+                                SettingsIcon {
+                                    Icon(
+                                        painter = StoatIcons.Feedback.painter(),
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .testTag("settings_view_feedback")
+                                .clickable { openInvite("https://stt.gg/Testers") }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                    }
                     SettingsListItem(
-                        first = true,
-                        headlineContent = { Text(text = stringResource(Res.string.settings_changelog)) },
-                        leadingContent = {
-                            SettingsIcon {
-                                Icon(
-                                    painter = StoatIcons.Changelog.painter(),
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .testTag("settings_view_changelog")
-                            .clickable { navigator.navigate(Route.Changelog("latest")) }
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    SettingsListItem(
-                        headlineContent = { Text(text = stringResource(Res.string.settings_feedback)) },
-                        supportingContent = { Text(text = stringResource(Res.string.settings_feedback_description)) },
-                        leadingContent = {
-                            SettingsIcon {
-                                Icon(
-                                    painter = StoatIcons.Feedback.painter(),
-                                    contentDescription = null,
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .testTag("settings_view_feedback")
-                            .clickable { openInvite("https://stt.gg/Testers") }
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    SettingsListItem(
+                        first = !ActiveInstance.current.official && updates == null,
                         last = true,
                         headlineContent = {
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {

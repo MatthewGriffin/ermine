@@ -12,7 +12,6 @@ plugins {
     alias(libs.plugins.aboutlibraries.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.sentry.android)
-    alias(libs.plugins.google.services)
     id("kotlin-parcelize")
 }
 
@@ -54,6 +53,20 @@ fun buildproperty(propertyName: String, fallbackEnv: String? = null): String? {
     return property("stoatbuild.properties", propertyName, fallbackEnv)
 }
 
+// The Release workflow sets APP_VERSION from the version being released.
+val appVersion = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() }
+    ?: providers.gradleProperty("app.version").get()
+val appVersionCode = appVersion.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor < 100 && patch < 100) { "Minor and patch versions must be below 100" }
+    major * 10_000 + minor * 100 + patch
+}
+
+// Where the app looks for updates. The Release workflow fills in the repository it runs in.
+val updateFeed = buildproperty("update.feed", "RVX_UPDATE_FEED")?.takeIf { it.isNotBlank() }
+    ?: buildproperty("update.repo", "RVX_UPDATE_REPO")?.takeIf { it.isNotBlank() }
+        ?.let { "https://api.github.com/repos/$it/releases/latest" }
+    ?: ""
+
 android {
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) {
@@ -63,11 +76,16 @@ android {
     namespace = "chat.stoat"
 
     defaultConfig {
-        applicationId = "chat.revolt"
+        applicationId = "io.github.erminechat"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2000004
-        versionName = "2.0.4"
+        versionCode = appVersionCode
+        versionName = appVersion
+
+        // Links to this host open in the app. It must also serve /.well-known/assetlinks.json.
+        manifestPlaceholders["instanceHost"] =
+            buildproperty("instance.host", "RVX_INSTANCE_HOST")?.takeIf { it.isNotBlank() }
+                ?: "instance.invalid"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -75,8 +93,35 @@ android {
         }
     }
 
+    fun com.android.build.api.dsl.ApplicationBuildType.allowHttp(allow: Boolean) {
+        buildConfigField("boolean", "ALLOW_HTTP", allow.toString())
+        manifestPlaceholders["networkSecurityConfig"] =
+            if (allow) "@xml/network_security_config_http" else "@xml/network_security_config"
+    }
+
+    // Kept out of git. Updates only install over builds signed with the same key.
+    fun signing(name: String, env: String) = property("keystore.local.properties", name, env)
+    signing("storeFile", "SIGNING_STORE_FILE")?.let { path ->
+        signingConfigs.create("release") {
+            storeFile = file(path)
+            storePassword = signing("storePassword", "SIGNING_STORE_PASSWORD")
+            keyAlias = signing("keyAlias", "SIGNING_KEY_ALIAS")
+            keyPassword = storePassword
+        }
+    }
+
+    splits.abi {
+        isEnable = true
+        reset()
+        include("arm64-v8a", "x86_64")
+        isUniversalApk = false
+    }
+
     buildTypes {
         release {
+            buildConfigField("String", "UPDATE_FEED", "\"$updateFeed\"")
+            allowHttp(buildproperty("build.allow_http", "RVX_ALLOW_HTTP") == "true")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -86,35 +131,39 @@ android {
             buildConfigField(
                 "String",
                 "SENTRY_DSN",
-                "\"${buildproperty("sentry.dsn", "RVX_SENTRY_DSN")}\""
+                "\"${buildproperty("sentry.dsn", "RVX_SENTRY_DSN").orEmpty()}\""
             )
             buildConfigField(
                 "String",
                 "FLAVOUR_ID",
-                "\"${buildproperty("build.flavour_id", "RVX_BUILD_FLAVOUR_ID")}\""
+                "\"${buildproperty("build.flavour_id", "RVX_BUILD_FLAVOUR_ID") ?: "ZZUU"}\""
             )
         }
 
         debug {
             isPseudoLocalesEnabled = true
+            // Installs beside the released app, so it cannot be updated to it.
+            buildConfigField("String", "UPDATE_FEED", "\"\"")
+            allowHttp(true)
 
             applicationIdSuffix = ".debug"
             versionNameSuffix = "+debug"
             resValue(
                 "string",
                 "app_name",
-                buildproperty("build.debug.app_name", "RVX_DEBUG_APP_NAME")!!
+                buildproperty("build.debug.app_name", "RVX_DEBUG_APP_NAME")
+                    ?.takeIf { it.isNotBlank() } ?: "Ermine Debug"
             )
 
             buildConfigField(
                 "String",
                 "SENTRY_DSN",
-                "\"${buildproperty("sentry.dsn", "RVX_SENTRY_DSN")}\""
+                "\"${buildproperty("sentry.dsn", "RVX_SENTRY_DSN").orEmpty()}\""
             )
             buildConfigField(
                 "String",
                 "FLAVOUR_ID",
-                "\"${buildproperty("build.flavour_id", "RVX_BUILD_FLAVOUR_ID")}\""
+                "\"${buildproperty("build.flavour_id", "RVX_BUILD_FLAVOUR_ID") ?: "ZZUU"}\""
             )
         }
     }
@@ -250,8 +299,12 @@ dependencies {
     implementation(libs.livekit.android.camerax)
     implementation(libs.livekit.android.compose)
 
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.messaging)
+    implementation(libs.unifiedpush.connector) {
+        // Only its default key manager needs Tink, whose protobuf clashes with LiveKit's. PushKeys
+        // replaces that key manager.
+        exclude(group = "com.google.crypto.tink")
+    }
+    implementation(libs.unifiedpush.embedded.fcm)
 
     implementation(libs.shimmer)
 

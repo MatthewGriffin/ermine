@@ -1,5 +1,7 @@
 package chat.stoat.screens.register
 
+import chat.stoat.core.model.data.ActiveInstance
+import chat.stoat.shared.resources.register_invite_code
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +42,7 @@ import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.back
-import chat.stoat.shared.resources.register_data
+import chat.stoat.shared.resources.register_data_host
 import chat.stoat.shared.resources.register_email
 import chat.stoat.shared.resources.register_email_verification_hint
 import chat.stoat.shared.resources.register_form_heading
@@ -56,8 +58,22 @@ import org.koin.compose.viewmodel.koinViewModel
 class RegisterDetailsScreenViewModel : ViewModel() {
     var email by mutableStateOf("")
     var password by mutableStateOf("")
+    var inviteCode by mutableStateOf("")
+    var inviteRequired by mutableStateOf(false)
+        private set
+    var emailVerification by mutableStateOf(true)
+        private set
     var error by mutableStateOf<String?>(null)
     private var captchaToken by mutableStateOf<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            runCatching { getRootRoute().features }.onSuccess {
+                inviteRequired = it.inviteOnly
+                emailVerification = it.email
+            }
+        }
+    }
 
     fun initCaptcha(solver: CaptchaSolver, onSuccess: () -> Unit) {
         viewModelScope.launch {
@@ -90,6 +106,7 @@ class RegisterDetailsScreenViewModel : ViewModel() {
         val body = RegistrationBody(
             email = email,
             password = password,
+            invite = inviteCode.trim().takeIf { inviteRequired },
             captcha = captchaToken ?: ""
         )
 
@@ -97,7 +114,12 @@ class RegisterDetailsScreenViewModel : ViewModel() {
             val result = register(body)
 
             if (result.ok) {
-                navigator.navigate(Route.Register.Verify(email))
+                if (emailVerification) {
+                    navigator.navigate(Route.Register.Verify(email))
+                } else {
+                    // Nothing to verify, the account can be used straight away.
+                    navigator.navigate(Route.Login.Credentials)
+                }
             } else {
                 error = result.unwrapError().type
             }
@@ -142,7 +164,7 @@ fun RegisterDetailsScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = stringResource(Res.string.register_data),
+                text = stringResource(Res.string.register_data_host, ActiveInstance.current.displayName),
                 color = MaterialTheme.colorScheme.onBackground.copy(
                     alpha = 0.5f
                 ),
@@ -171,14 +193,16 @@ fun RegisterDetailsScreen(
                     action = ImeAction.Next,
                     modifier = Modifier.semantics { contentType = ContentType.EmailAddress }
                 )
-                Text(
-                    text = stringResource(Res.string.register_email_verification_hint),
-                    color = MaterialTheme.colorScheme.onBackground.copy(
-                        alpha = 0.5f
-                    ),
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 40.dp, vertical = 10.dp)
-                )
+                if (viewModel.emailVerification) {
+                    Text(
+                        text = stringResource(Res.string.register_email_verification_hint),
+                        color = MaterialTheme.colorScheme.onBackground.copy(
+                            alpha = 0.5f
+                        ),
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 40.dp, vertical = 10.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -198,6 +222,17 @@ fun RegisterDetailsScreen(
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 40.dp, vertical = 10.dp)
                 )
+
+                if (viewModel.inviteRequired) {
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    FormTextField(
+                        value = viewModel.inviteCode,
+                        onChange = { viewModel.inviteCode = it },
+                        label = stringResource(Res.string.register_invite_code),
+                        action = ImeAction.Done,
+                    )
+                }
 
                 if (!viewModel.error.isNullOrBlank()) {
                     Text(
@@ -225,7 +260,8 @@ fun RegisterDetailsScreen(
                         viewModel.doRegistration(navigator)
                     }
                 },
-                enabled = viewModel.email.isNotBlank() && viewModel.password.isNotBlank()
+                enabled = viewModel.email.isNotBlank() && viewModel.password.isNotBlank() &&
+                        (!viewModel.inviteRequired || viewModel.inviteCode.isNotBlank())
             ) {
                 Text(text = stringResource(Res.string.signup))
             }

@@ -151,6 +151,10 @@ data class AndroidSpecificSettings(
      */
     var colourOverrides: OverridableColourScheme? = null,
     /**
+     * Accent colour as an ARGB integer, or null for the app's own.
+     */
+    var accentColour: Int? = null,
+    /**
      * Message reply style.
      * Can be one of `{ None, SwipeFromEnd, DoubleTap }`
      */

@@ -52,6 +52,7 @@ kotlin {
             implementation(libs.compose.multiplatform.ui)
             implementation(libs.compose.multiplatform.material3)
             implementation(libs.compose.multiplatform.resources)
+            implementation(libs.materialkolor)
             implementation(libs.compose.multiplatform.ui.tooling.preview)
         }
 

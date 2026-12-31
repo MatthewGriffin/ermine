@@ -1,5 +1,9 @@
 package chat.stoat.platform
 
+import chat.stoat.api.settings.SettingsCache
+import chat.stoat.api.StoatAPIHost
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,10 +15,14 @@ import chat.stoat.core.designsystem.theme.StoatTheme
 
 @Composable
 fun StoatAppTheme(content: @Composable () -> Unit) {
+    val synced = SyncedSettings.android
+    LaunchedEffect(synced) { SettingsCache.save(StoatAPIHost.storage.kvStorage, synced) }
+
     StoatTheme(
         requestedTheme = LoadedSettings.themeFor(isSystemInDarkTheme()),
         requestedUserInterfaceFont = LoadedSettings.font,
-        colourOverrides = SyncedSettings.android.colourOverrides
+        colourOverrides = synced.colourOverrides,
+        accent = synced.accentColour?.let { Color(it) }
     ) {
         CompositionLocalProvider(
             LocalToaster provides rememberPlatformToaster(),

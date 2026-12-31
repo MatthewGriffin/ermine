@@ -240,6 +240,16 @@ object SyncedSettings {
         write("ordering", StoatJson.encodeToString(OrderingSettings.serializer(), default))
     }
 
+    /** Loads [value] on this device only, without sending it to the server. */
+    internal fun loadAndroid(value: AndroidSpecificSettings?) {
+        _android.value = value ?: AndroidSpecificSettings(
+            theme = "None",
+            font = "Default",
+            colourOverrides = null,
+            messageReplyStyle = "None"
+        )
+    }
+
     suspend fun resetAndroid() {
         val default = AndroidSpecificSettings(
             theme = "None",

@@ -1,5 +1,7 @@
 package chat.stoat.di
 
+import chat.stoat.update.ReleaseUpdates
+import chat.stoat.platform.AppUpdates
 import chat.stoat.composables.chat.AppAttachmentViewer
 import chat.stoat.composables.chat.AttachmentViewer
 import chat.stoat.composables.markdown.prose.ChatMarkdownActions
@@ -12,7 +14,7 @@ import chat.stoat.platform.AppLanguages
 import chat.stoat.platform.ChuckerDebugTools
 import chat.stoat.platform.DebugTools
 import chat.stoat.platform.ErrorReporter
-import chat.stoat.platform.FirebasePushNotifications
+import chat.stoat.push.UnifiedPushNotifications
 import chat.stoat.platform.InviteLinks
 import chat.stoat.platform.NetworkStatus
 import chat.stoat.platform.PushNotifications
@@ -33,7 +35,8 @@ val appModule = module {
     single<VoiceCalls> { AppVoiceCalls() }
     single<ErrorReporter> { SentryErrorReporter() }
     single<InviteLinks> { AppInviteLinks() }
-    single<PushNotifications> { FirebasePushNotifications(androidContext()) }
+    single<PushNotifications> { UnifiedPushNotifications(androidContext()) }
+    single<AppUpdates> { ReleaseUpdates(androidContext(), get()) }
     single<DebugTools> { ChuckerDebugTools() }
     single<AppLanguages> { AndroidAppLanguages(androidContext()) }
     single<AttributionSource> { AppAttributionSource(androidContext()) }

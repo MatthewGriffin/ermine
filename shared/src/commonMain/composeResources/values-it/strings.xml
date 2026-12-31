@@ -406,9 +406,9 @@
     <string name="settings_appearance_colour_overrides_import_error">Il file non ha una sostituzione del colore valido.</string>
     <string name="share_target_select_channel">Seleziona un canale in cui condividere.</string>
     <string name="share_target_search_channels">Cerca canali</string>
-    <string name="share_target_attachment_too_large">Questo allegato è troppo grande per Stoat (massimo $1$s).</string>
-    <string name="share_target_heading">Condividi su Stoat</string>
-    <string name="share_target_login_first">Per favore effettua l'accesso prima di condividere su Stoat.</string>
+    <string name="share_target_attachment_too_large">Questo allegato è troppo grande per Ermine (massimo $1$s).</string>
+    <string name="share_target_heading">Condividi su Ermine</string>
+    <string name="share_target_login_first">Per favore effettua l'accesso prima di condividere su Ermine.</string>
     <string name="share_target_invalid_intent">Questa non è una funzione valida per la condivisione.</string>
     <string name="settings_feedback_description">Entra nel server di Stoat per dare dei feedback, suggerimenti o segnalare dei bug.</string>
     <string name="create_group">Crea un nuovo gruppo</string>

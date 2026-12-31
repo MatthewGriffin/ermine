@@ -110,3 +110,6 @@
 }
 
 -keep class chat.stoat.ndk.AstNode { *; }
+
+# Left out on purpose, see the UnifiedPush dependency.
+-dontwarn com.google.crypto.tink.**
