@@ -27,21 +27,21 @@ function Picture($name) {
     $picture.Save("$Pictures/$name.png")
 }
 function Button($flags) { [Win.Api]::mouse_event($flags, 0, 0, 0, [UIntPtr]::Zero) }
-function Move($x, $y) {
+function MoveMouse($x, $y) {
     [Win.Api]::SetCursorPos($x, $y) | Out-Null
     Button 1 # so that the system sees a mouse that moved
     Start-Sleep -Milliseconds 25
 }
 function Click($x, $y, $times = 1) {
-    Move $x $y; Start-Sleep -Milliseconds 300
+    MoveMouse $x $y; Start-Sleep -Milliseconds 300
     for ($i = 0; $i -lt $times; $i++) { Button 2; Start-Sleep -Milliseconds 40; Button 4; Start-Sleep -Milliseconds 60 }
     Start-Sleep -Milliseconds 1500
 }
 function Drag($toX, $toY) {
     $r = Rect
     $x = [Math]::Max($r.Left, 0) + 200; $y = [Math]::Max($r.Top, 0) + 18
-    Move $x $y; Start-Sleep -Milliseconds 300; Button 2; Start-Sleep -Milliseconds 100
-    for ($i = 1; $i -le 30; $i++) { Move ([int]($x + ($toX - $x) * $i / 30)) ([int]($y + ($toY - $y) * $i / 30)) }
+    MoveMouse $x $y; Start-Sleep -Milliseconds 300; Button 2; Start-Sleep -Milliseconds 100
+    for ($i = 1; $i -le 30; $i++) { MoveMouse ([int]($x + ($toX - $x) * $i / 30)) ([int]($y + ($toY - $y) * $i / 30)) }
     Start-Sleep -Milliseconds 700; Button 4; Start-Sleep -Milliseconds 1500
 }
 function Check($what, [scriptblock]$ok) {
