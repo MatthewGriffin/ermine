@@ -1,6 +1,7 @@
 package chat.stoat.core.model.schemas
 
 import chat.stoat.core.model.data.OverridableColourScheme
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
@@ -69,13 +70,21 @@ data class EmojiUsage(
 @Serializable
 data class NotificationSettings(
     val channel: Map<String, String> = emptyMap(),
-    val server: Map<String, String> = emptyMap()
+    val server: Map<String, String> = emptyMap(),
+    @SerialName("server_mutes") val serverMutes: Map<String, NotificationMute> = emptyMap(),
+    @SerialName("channel_mutes") val channelMutes: Map<String, NotificationMute> = emptyMap(),
 )
+
+/** Set by the web app. Without [until], in milliseconds since 1970, it lasts for good. */
+@Serializable
+data class NotificationMute(val until: Double? = null)
 
 @Serializable
 data class _NotificationSettingsToParse( // quirk
     val channel: Map<String, JsonElement?> = emptyMap(),
-    val server: Map<String, JsonElement?> = emptyMap()
+    val server: Map<String, JsonElement?> = emptyMap(),
+    @SerialName("server_mutes") val serverMutes: Map<String, JsonElement?> = emptyMap(),
+    @SerialName("channel_mutes") val channelMutes: Map<String, JsonElement?> = emptyMap(),
 )
 
 @Serializable

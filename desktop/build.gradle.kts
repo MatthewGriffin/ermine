@@ -33,6 +33,9 @@ dependencies {
     implementation(libs.kotlin.coroutines.swing)
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.jbr.api)
+    implementation(libs.compose.multiplatform.resources)
+    implementation(libs.dbus.java)
+    implementation(libs.dbus.java.unixsocket)
     implementation(libs.kermit)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
@@ -55,7 +58,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "Chat and voice for Stoat communities"
             vendor = "Ermine"
-            modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.unsupported")
+            modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.security.auth", "jdk.unsupported")
             targetFormats(TargetFormat.Msi)
             linux { iconFile = project.file("icons/ermine.png") }
             windows {

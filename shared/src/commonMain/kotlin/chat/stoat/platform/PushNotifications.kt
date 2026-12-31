@@ -7,6 +7,9 @@ interface PushNotifications {
     /** Whether this app can show notifications at all, and so whether to ask for permission. */
     val isSupported: Boolean get() = true
 
+    /** Whether the app shows notifications itself while it runs, so there's no push service to register with. */
+    val showsLocally: Boolean get() = false
+
     fun areNotificationsEnabled(): Boolean
 
     /** Whether the push service this platform relies on is available, e.g. Google Play Services. */
@@ -26,6 +29,9 @@ data class PushSubscription(val endpoint: String, val p256dh: String, val auth: 
         const val KV_KEY = "pushEndpoint"
     }
 }
+
+/** Whether notifications that the app shows itself are on. They are unless someone turned them off. */
+const val LOCAL_NOTIFICATIONS_KEY = "localNotifications"
 
 /** Asks for permission to show notifications where the platform requires it. */
 @Composable

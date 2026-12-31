@@ -1117,6 +1117,8 @@
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_push">Push Notifications</string>
     <string name="settings_notifications_push_description">Receive notifications for new messages, mentions, and other updates, even when you're not actively using the app.</string>
+    <string name="settings_notifications_local">Desktop Notifications</string>
+    <string name="settings_notifications_local_description">Shows new direct messages and mentions while Ermine is open, also when it's minimised. Channels you've muted stay quiet.</string>
     <string name="settings_notifications_system">System Settings</string>
     <string name="settings_notifications_system_description">Manage notification permissions and preferences from your device's system settings.</string>
 

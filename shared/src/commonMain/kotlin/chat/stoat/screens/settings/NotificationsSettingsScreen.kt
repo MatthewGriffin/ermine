@@ -1,6 +1,5 @@
 package chat.stoat.screens.settings
 
-import chat.stoat.platform.PushSubscription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -25,12 +24,16 @@ import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.dialogs.NotificationRationaleDialog
 import chat.stoat.navigation.Navigator
 import chat.stoat.persistence.KVStorage
+import chat.stoat.platform.LOCAL_NOTIFICATIONS_KEY
 import chat.stoat.platform.PushNotifications
+import chat.stoat.platform.PushSubscription
 import chat.stoat.platform.rememberNotificationPermissionRequest
 import chat.stoat.platform.rememberNotificationSettingsOpener
 import chat.stoat.settings.dsl.SettingsPage
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.settings_notifications
+import chat.stoat.shared.resources.settings_notifications_local
+import chat.stoat.shared.resources.settings_notifications_local_description
 import chat.stoat.shared.resources.settings_notifications_push
 import chat.stoat.shared.resources.settings_notifications_push_description
 import chat.stoat.shared.resources.settings_notifications_system
@@ -55,7 +58,16 @@ class NotificationsSettingsScreenViewModel(
         }
     }
 
+    val showsLocally get() = pushNotifications.showsLocally
+
+    fun toggleLocal() {
+        val enabled = !isPushEnabled
+        isPushEnabled = enabled
+        viewModelScope.launch { kvStorage.set(LOCAL_NOTIFICATIONS_KEY, enabled) }
+    }
+
     private suspend fun checkPushEnabled(): Boolean {
+        if (showsLocally) return kvStorage.getBoolean(LOCAL_NOTIFICATIONS_KEY) != false
         val hasPermission = pushNotifications.areNotificationsEnabled()
         val hasToken = kvStorage.get(PushSubscription.KV_KEY) != null
         return hasPermission && hasToken
@@ -134,8 +146,20 @@ fun NotificationsSettingsScreen(
         title = { Text(stringResource(Res.string.settings_notifications)) }
     ) {
         CenteredListItem(
-            headlineContent = { Text(stringResource(Res.string.settings_notifications_push)) },
-            supportingContent = { Text(stringResource(Res.string.settings_notifications_push_description)) },
+            headlineContent = { Text(
+                    stringResource(
+                        if (viewModel.showsLocally) Res.string.settings_notifications_local
+                        else Res.string.settings_notifications_push
+                    )
+                )
+            },
+            supportingContent = { Text(
+                    stringResource(
+                        if (viewModel.showsLocally) Res.string.settings_notifications_local_description
+                        else Res.string.settings_notifications_push_description
+                    )
+                )
+            },
             trailingContent = {
                 Switch(
                     checked = viewModel.isPushEnabled,
@@ -146,11 +170,12 @@ fun NotificationsSettingsScreen(
             modifier = Modifier
                 .semantics { role = Role.Switch }
                 .clickable(enabled = !viewModel.isUpdating) {
-                    if (viewModel.isPushEnabled) viewModel.disablePush()
+                    if (viewModel.showsLocally) viewModel.toggleLocal()
+                    else if (viewModel.isPushEnabled) viewModel.disablePush()
                     else viewModel.onEnableRequested()
                 }
         )
-        CenteredListItem(
+        if (!viewModel.showsLocally) CenteredListItem(
             headlineContent = { Text(stringResource(Res.string.settings_notifications_system)) },
             supportingContent = { Text(stringResource(Res.string.settings_notifications_system_description)) },
             trailingContent = {

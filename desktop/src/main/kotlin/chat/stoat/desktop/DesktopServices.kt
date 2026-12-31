@@ -67,7 +67,9 @@ class DesktopErrorReporter : ErrorReporter {
 }
 
 class DesktopPushNotifications : PushNotifications {
+    // No permission is needed, see MessageNotifications
     override val isSupported = false
+    override val showsLocally = true
     override fun areNotificationsEnabled() = false
     override fun isPushServiceAvailable() = false
     override suspend fun fetchSubscription(): PushSubscription? = null

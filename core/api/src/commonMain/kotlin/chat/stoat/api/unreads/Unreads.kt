@@ -100,6 +100,9 @@ class Unreads {
         stateLock.withLock { activeChannelId = channelId }
     }
 
+    /** Whether this channel is the one on screen. */
+    fun isActiveChannel(channelId: String): Boolean = stateLock.withLock { activeChannelId == channelId }
+
     fun clearActiveChannel(channelId: String) {
         stateLock.withLock { clearActiveChannelLocked(channelId) }
     }

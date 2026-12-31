@@ -8,20 +8,24 @@ import chat.stoat.api.routes.sync.getKeys
 import chat.stoat.api.routes.sync.setKey
 import chat.stoat.core.model.schemas.AndroidSpecificSettings
 import chat.stoat.core.model.schemas.FavouritesSettings
+import chat.stoat.core.model.schemas.NotificationMute
 import chat.stoat.core.model.schemas.NotificationSettings
 import chat.stoat.core.model.schemas.OrderingSettings
 import chat.stoat.core.model.schemas.ReleaseNotesSettings
 import chat.stoat.core.model.schemas.ServerFoldersSettings
 import chat.stoat.core.model.schemas._NotificationSettingsToParse
 import co.touchlab.kermit.Logger
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Clock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Clock
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /*
  * - Note: When adding a new key -
@@ -172,7 +176,9 @@ object SyncedSettings {
             // Convert the intermediate to a NotificationSettings
             NotificationSettings(
                 server = intermediate.server.mapValues { it.value!!.jsonPrimitive.content },
-                channel = intermediate.channel.mapValues { it.value!!.jsonPrimitive.content }
+                channel = intermediate.channel.mapValues { it.value!!.jsonPrimitive.content },
+                serverMutes = parseMutes(intermediate.serverMutes),
+                channelMutes = parseMutes(intermediate.channelMutes),
             )
         } catch (e: Exception) {
             Logger.e(e) { "Failed to parse notification settings" }
@@ -180,6 +186,11 @@ object SyncedSettings {
             NotificationSettings()
         }
     }
+
+    private fun parseMutes(values: Map<String, JsonElement?>): Map<String, NotificationMute> =
+        values.filterValues { it is JsonObject }.mapValues { (_, value) ->
+            NotificationMute(((value as JsonObject)["until"] as? JsonPrimitive)?.doubleOrNull)
+        }
 
     suspend fun updateOrdering(value: OrderingSettings) {
         _ordering.value = value

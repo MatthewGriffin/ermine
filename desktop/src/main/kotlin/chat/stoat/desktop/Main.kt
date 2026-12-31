@@ -147,6 +147,7 @@ fun main() {
     }
     startKoin { modules(desktopModule, sharedViewModelModule) }
     StoatAPI.hydrateFromPersistentCache()
+    val notifications = MessageNotifications(kvStorage, File(dataDirectory, "icon.png")).apply { start() }
 
     application {
         // Without the taskbar, as laptops can have less room than this
@@ -163,6 +164,13 @@ fun main() {
             undecorated = !hasNativeFrame,
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
+            LaunchedEffect(Unit) {
+                notifications.opened.collect {
+                    windowState.isMinimized = false
+                    window.toFront()
+                    window.requestFocus()
+                }
+            }
             UseBundledEmoji()
             StoatAppTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
