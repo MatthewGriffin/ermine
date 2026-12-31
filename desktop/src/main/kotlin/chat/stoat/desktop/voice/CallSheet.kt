@@ -7,14 +7,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,14 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -40,7 +34,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
-import chat.stoat.api.routes.custom.ServerMedia
 import chat.stoat.api.routes.custom.ServerSound
 import chat.stoat.api.routes.custom.fetchServerMedia
 import chat.stoat.composables.chat.displayNameInChannel
@@ -73,6 +65,8 @@ import chat.stoat.core.designsystem.icons.StoatIcon
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.util.UserVoiceState
+import chat.stoat.composables.voice.MANY_SOUNDS
+import chat.stoat.composables.voice.Soundboard
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.media_viewer_fullscreen
 import chat.stoat.shared.resources.voice_action_deafen
@@ -90,7 +84,6 @@ import chat.stoat.shared.resources.voice_audio_settings_volume_percent
 import chat.stoat.shared.resources.voice_audio_system_default
 import chat.stoat.shared.resources.voice_no_microphone
 import chat.stoat.shared.resources.voice_soundboard
-import chat.stoat.shared.resources.voice_soundboard_muted
 import chat.stoat.shared.resources.voice_status_connecting
 import chat.stoat.shared.resources.voice_status_reconnecting
 import chat.stoat.voice.VoiceAudioSettings
@@ -367,7 +360,11 @@ private fun Controls(calls: DesktopVoiceCalls, onDisconnect: () -> Unit) {
                 onClick = { open = true },
                 modifier = Modifier.fillMaxWidth(),
             )
-            DropdownMenu(open, onDismissRequest = { open = false }) { Soundboard(calls, sounds) }
+            DropdownMenu(open, onDismissRequest = { open = false }) {
+                // A menu needs to know its size before its contents
+                val height = if (sounds.size > MANY_SOUNDS) 440.dp else 200.dp
+                Soundboard(sounds, calls.soundPlaying, !calls.isMuted, calls::toggleSound, Modifier.size(400.dp, height))
+            }
         }
         Box(Modifier.weight(1f)) {
             var open by remember { mutableStateOf(false) }
@@ -410,28 +407,6 @@ private fun CallButton(
         ),
         modifier = modifier.height(56.dp),
     ) { Icon(icon.painter(), description) }
-}
-
-@Composable
-private fun Soundboard(calls: DesktopVoiceCalls, sounds: List<ServerSound>) {
-    Column(Modifier.width(360.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        if (calls.isMuted) {
-            Text(stringResource(Res.string.voice_soundboard_muted), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
-        ) {
-            sounds.forEach { sound ->
-                FilterChip(
-                    selected = calls.soundPlaying == sound.file,
-                    enabled = !calls.isMuted,
-                    onClick = { calls.toggleSound(sound) },
-                    label = { Text(sound.name) },
-                )
-            }
-        }
-    }
 }
 
 /** What the menu for choosing a microphone and speaker shows. */

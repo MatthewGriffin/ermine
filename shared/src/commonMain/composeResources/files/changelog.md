@@ -3,6 +3,7 @@
 - Logging out another device now really logs it out.
 - Logging out during a call now also ends the call.
 - Settings has its own button under your servers.
+- The soundboard has groups you can fold away, and a search once there are many sounds.
 - Link previews are smaller, so they no longer fill the chat.
 - Replies and copied messages show people's names instead of long IDs.
 - Muting a server or channel in the web app now mutes it here too.
