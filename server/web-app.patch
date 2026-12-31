@@ -6468,11 +6468,11 @@ index 75a409fb..0434a07d 100644
   */
 diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
 new file mode 100644
-index 00000000..8d10c495
+index 00000000..415c3b4a
 --- /dev/null
 +++ b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
-@@ -0,0 +1,187 @@
-+import { For, Show, createMemo, createSignal } from "solid-js";
+@@ -0,0 +1,305 @@
++import { For, type JSX, Show, createMemo, createSignal } from "solid-js";
 +
 +import { Trans, useLingui } from "@lingui/solid/macro";
 +import { styled } from "styled-system/jsx";
@@ -6484,7 +6484,9 @@ index 00000000..8d10c495
 +  useDevice,
 +  useStickers,
 +} from "@revolt/common";
++import { useState } from "@revolt/state";
 +import { Text, TextField } from "@revolt/ui/components/design";
++import { Symbol } from "@revolt/ui/components/utils/Symbol";
 +
 +/**
 + * Pick one of your own stickers, or one that everyone has
@@ -6494,6 +6496,7 @@ index 00000000..8d10c495
 +}) {
 +  const { t } = useLingui();
 +  const { isMobile } = useDevice();
++  const state = useState();
 +  const all = useStickers(useClient());
 +  const [filter, setFilter] = createSignal("");
 +
@@ -6518,27 +6521,76 @@ index 00000000..8d10c495
 +  const own = createMemo(() => packs(true));
 +  const shared = createMemo(() => packs(false));
 +
-+  const Packs = (list: { packs: [string, ServerSticker[]][] }) => (
++  const count = (packs: [string, ServerSticker[]][]) =>
++    packs.reduce((total, [, inPack]) => total + inPack.length, 0);
++
++  /** A part that can be folded away, which this device remembers */
++  const Fold = (part: {
++    id: string;
++    title: JSX.Element;
++    count: number;
++    pack?: boolean;
++    children: JSX.Element;
++  }) => {
++    const id = () => `stickers:${part.id}`;
++    // Searching looks in the folded ones too
++    const searching = () => !!filter().trim();
++    const open = () => searching() || state.layout.getSectionState(id(), true);
++
++    return (
++      <div>
++        <Heading
++          type="button"
++          pack={part.pack}
++          aria-expanded={open()}
++          disabled={searching()}
++          onClick={() => state.layout.toggleSectionState(id(), true)}
++        >
++          <Arrow open={open()} aria-hidden="true">
++            <Symbol size={20}>keyboard_arrow_down</Symbol>
++          </Arrow>
++          <Title>{part.title}</Title>
++          <Count>{part.count}</Count>
++        </Heading>
++        <Folding open={open()}>
++          <div>{part.children}</div>
++        </Folding>
++      </div>
++    );
++  };
++
++  const Packs = (list: { of: string; packs: [string, ServerSticker[]][] }) => (
 +    <For each={list.packs}>
-+      {([pack, inPack]) => (
-+        <>
-+          <Show when={pack}>
-+            <PackName>{pack}</PackName>
-+          </Show>
-+          <For each={inPack}>
-+            {(sticker) => (
-+              <Item
-+                type="button"
-+                title={sticker.name}
-+                aria-label={sticker.name}
-+                onClick={() => props.onSticker(sticker)}
-+              >
-+                <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
-+              </Item>
-+            )}
-+          </For>
-+        </>
-+      )}
++      {([pack, inPack]) => {
++        const stickers = (
++          <Grid>
++            <For each={inPack}>
++              {(sticker) => (
++                <Item
++                  type="button"
++                  title={sticker.name}
++                  aria-label={sticker.name}
++                  onClick={() => props.onSticker(sticker)}
++                >
++                  <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
++                </Item>
++              )}
++            </For>
++          </Grid>
++        );
++        return pack ? (
++          <Fold
++            pack
++            id={`${list.of}/${pack}`}
++            title={pack}
++            count={inPack.length}
++          >
++            {stickers}
++          </Fold>
++        ) : (
++          stickers
++        );
++      }}
 +    </For>
 +  );
 +
@@ -6553,22 +6605,27 @@ index 00000000..8d10c495
 +          onInput={(e) => setFilter(e.currentTarget.value)}
 +        />
 +      </Search>
-+      <Grid>
++      <Scroll>
 +        <Show when={own().length}>
-+          <Whose>
-+            <Trans>Only you</Trans>
-+          </Whose>
-+          <Packs packs={own()} />
++          <Fold id="own" title={<Trans>Only you</Trans>} count={count(own())}>
++            <Packs of="own" packs={own()} />
++          </Fold>
 +        </Show>
 +        <Show when={shared().length}>
-+          <Show when={own().length}>
-+            <Whose>
-+              <Trans>Everyone</Trans>
-+            </Whose>
++          <Show
++            when={own().length}
++            fallback={<Packs of="everyone" packs={shared()} />}
++          >
++            <Fold
++              id="everyone"
++              title={<Trans>Everyone</Trans>}
++              count={count(shared())}
++            >
++              <Packs of="everyone" packs={shared()} />
++            </Fold>
 +          </Show>
-+          <Packs packs={shared()} />
 +        </Show>
-+      </Grid>
++      </Scroll>
 +      <Show when={!stickers().length}>
 +        <Empty>
 +          <Text class="body">
@@ -6599,7 +6656,7 @@ index 00000000..8d10c495
 +});
 +
 +// Directives such as use:scrollable do nothing on styled components
-+const Grid = styled("div", {
++const Scroll = styled("div", {
 +  base: {
 +    minHeight: 0,
 +    flexShrink: 1,
@@ -6607,30 +6664,91 @@ index 00000000..8d10c495
 +    overflowY: "auto",
 +    overscrollBehavior: "contain",
 +    scrollbarColor: "var(--md-sys-color-primary) transparent",
-+    alignContent: "start",
-+    display: "grid",
-+    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
-+    gap: "var(--gap-sm)",
 +    padding: "0 var(--gap-md)",
 +  },
 +});
 +
-+const PackName = styled("h3", {
++const Grid = styled("div", {
 +  base: {
-+    gridColumn: "1 / -1",
-+    padding: "var(--gap-md) var(--gap-sm) 0",
-+    fontSize: "0.875rem",
-+    fontWeight: 600,
++    display: "grid",
++    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
++    gap: "var(--gap-sm)",
++  },
++});
++
++const Heading = styled("button", {
++  base: {
++    width: "100%",
++    display: "flex",
++    alignItems: "center",
++    gap: "var(--gap-sm)",
++    padding: "var(--gap-md) var(--gap-sm)",
++    borderRadius: "var(--borderRadius-md)",
++    textAlign: "start",
++    fontSize: "1rem",
++    fontWeight: 700,
++    cursor: "pointer",
++    transition: "background .15s",
++    "&:hover:enabled, &:focus-visible": {
++      background: "var(--md-sys-color-surface-container-highest)",
++    },
++    "&:disabled": { cursor: "default" },
++  },
++  variants: {
++    pack: {
++      true: {
++        fontSize: "0.875rem",
++        fontWeight: 600,
++        color: "var(--md-sys-color-on-surface-variant)",
++      },
++    },
++  },
++});
++
++const Arrow = styled("span", {
++  base: {
++    display: "flex",
++    flexShrink: 0,
++    transition: "rotate .22s cubic-bezier(.2, 0, 0, 1)",
++    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
++  },
++  variants: {
++    open: { true: { rotate: "0deg" }, false: { rotate: "-90deg" } },
++  },
++});
++
++const Title = styled("span", {
++  base: {
++    minWidth: 0,
++    overflow: "hidden",
++    textOverflow: "ellipsis",
++    whiteSpace: "nowrap",
++  },
++});
++
++const Count = styled("span", {
++  base: {
++    marginInlineStart: "auto",
++    fontSize: "0.75rem",
++    fontWeight: 400,
 +    color: "var(--md-sys-color-on-surface-variant)",
 +  },
 +});
 +
-+const Whose = styled("h2", {
++// Hidden as well, so that the keyboard skips what's folded away
++const Folding = styled("div", {
 +  base: {
-+    gridColumn: "1 / -1",
-+    padding: "var(--gap-md) var(--gap-sm) 0",
-+    fontSize: "1rem",
-+    fontWeight: 700,
++    display: "grid",
++    transition:
++      "grid-template-rows .22s cubic-bezier(.2, 0, 0, 1), visibility .22s",
++    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
++    "& > div": { minHeight: 0, minWidth: 0, overflow: "hidden" },
++  },
++  variants: {
++    open: {
++      true: { gridTemplateRows: "1fr", visibility: "visible" },
++      false: { gridTemplateRows: "0fr", visibility: "hidden" },
++    },
 +  },
 +});
 +

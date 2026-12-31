@@ -1557,6 +1557,8 @@
     <string name="composer_picker_tab_stickers">Stickers</string>
     <string name="sticker_picker_only_you">Only you</string>
     <string name="sticker_picker_everyone">Everyone</string>
+    <string name="sticker_picker_fold">Fold stickers</string>
+    <string name="sticker_picker_unfold">Show stickers</string>
     <string name="sticker_send_failed">Couldn't send that sticker</string>
     <string name="gif_picker_search_placeholder">Search for GIFs…</string>
     <string name="gif_picker_back_to_categories">Back to categories</string>

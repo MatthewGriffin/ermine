@@ -27,7 +27,7 @@ FOLDER = Path(os.environ.get("MEDIA_DIR", "/media"))
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 MAX_INPUT = 20_000_000
 MAX_COUNT = {"stickers": 1000, "sounds": 300}
-MAX_OWN = 300  # stickers for each person
+MAX_OWN = 500  # stickers for each person
 MAX_OWN_BYTES = 100_000_000
 OWN_FILE = re.compile(r"own/[0-9a-f]{32}\.webp")
 
