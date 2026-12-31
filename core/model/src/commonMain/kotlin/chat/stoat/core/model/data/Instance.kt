@@ -30,8 +30,10 @@ data class Instance(
         get() = webApp.substringAfter("://").trimEnd('/')
 
     /** The server's own way to Gifbox, or to something like it. It's always here, and not in what the server says about itself. */
-    val gifs: String
+    val gifs: String?
         get() = "${webApp.trimEnd('/')}/gifbox"
+            // It gets the session, which a secure server must never send over an unencrypted connection
+            .takeIf { it.startsWith("https://") || api.startsWith("http://") }
 
     companion object {
         val Official = Instance(

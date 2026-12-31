@@ -10,9 +10,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InstanceUrlsTest {
-    private fun root(ws: String = "wss://chat.example.com/ws", files: String = "https://chat.example.com/autumn") =
+    private fun root(
+        ws: String = "wss://chat.example.com/ws",
+        files: String = "https://chat.example.com/autumn",
+        app: String = "https://chat.example.com/",
+    ) =
         StoatJson.decodeFromString<InstanceRoot>(
-            """{"revolt":"0.16.5","ws":"$ws","app":"https://chat.example.com/","vapid":"key","unknown":1,
+            """{"revolt":"0.16.5","ws":"$ws","app":"$app","vapid":"key","unknown":1,
             "features":{"autumn":{"enabled":true,"url":"$files"},
             "january":{"enabled":true,"url":"https://chat.example.com/january"},"legal_links":{}}}"""
         )
@@ -43,6 +47,19 @@ class InstanceUrlsTest {
     fun refusesDowngradeToUnencryptedServices() {
         assertNull(root(ws = "ws://chat.example.com/ws").toInstance("https://chat.example.com/api"))
         assertNull(root(files = "http://chat.example.com/autumn").toInstance("https://chat.example.com/api"))
+    }
+
+    @Test
+    fun unencryptedWebAppNeverGetsTheToken() {
+        val api = "https://chat.example.com/api"
+        val instance = assertNotNull(root(app = "http://chat.example.com").toInstance(api))
+        assertNull(instance.gifs)
+        assertFalse(mayReceiveSessionToken("http://chat.example.com/gifbox/search", instance))
+        assertFalse(mayReceiveSessionToken("https://chat.example.com/gifbox/search", instance))
+        assertNull(root(app = "http://chat.example.com", files = "").toInstance(api))
+
+        assertEquals("https://chat.example.com/gifbox", selfHosted.gifs)
+        assertFalse(mayReceiveSessionToken("http://chat.example.com/gifbox/search", selfHosted))
     }
 
     @Test

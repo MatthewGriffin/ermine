@@ -157,6 +157,8 @@ object GifboxLinks {
         return listOf("gif_high", "gif_low").map { "$GIFBOX_RPC/media/post/$id/$it" }
     }
 
+    fun videoUrl(id: String) = "$GIFBOX_RPC/media/post/$id/webm"
+
     fun posterUrl(videoUrl: String): String? = idFromUrl(videoUrl)?.let { "$GIFBOX_RPC/media/post/$it/poster" }
 
     private const val ID_LENGTH = 21

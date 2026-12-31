@@ -78,11 +78,13 @@ internal fun InstanceRoot.toInstance(api: String): Instance? {
         if (!ws.startsWith("wss://")) return null
         if (listOf(features.autumn, features.january).any { it.url.startsWith("http://") }) return null
     }
+    val files = http(features.autumn.url) ?: "$webApp/autumn"
+    if (api.startsWith("https://") && !files.startsWith("https://")) return null
     return Instance(
         api = api,
         webApp = webApp,
         websocket = ws,
-        files = http(features.autumn.url) ?: "$webApp/autumn",
+        files = files,
         proxy = http(features.january.url) ?: "$webApp/january",
         invites = "$webApp/invite",
         terms = legal(features.legalLinks?.terms),

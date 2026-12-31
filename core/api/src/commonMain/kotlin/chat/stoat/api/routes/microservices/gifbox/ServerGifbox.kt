@@ -24,6 +24,7 @@ internal object ServerGifbox {
     suspend fun isAvailable(): Boolean {
         val server = ActiveInstance.current
         if (server.official || !StoatAPIHost.config.offersServerGifs) return false
+        if (server.gifs == null) return false
         if (workingOn == server.gifs) return true
         return try {
             categories()
@@ -55,7 +56,8 @@ internal object ServerGifbox {
     }.toGifbox()
 
     private suspend inline fun <reified T> get(path: String, request: HttpRequestBuilder.() -> Unit = {}): T {
-        val response = StoatHttp.get("${ActiveInstance.current.gifs}/$path") {
+        val base = ActiveInstance.current.gifs ?: throw GifboxException(0, null, null)
+        val response = StoatHttp.get("$base/$path") {
             // Without a key it fails every time, and retrying takes half a minute
             retry { noRetry() }
             parameter("locale", "en_US")
@@ -79,11 +81,18 @@ internal object ServerGifbox {
         val url: String,
         @SerialName("media_formats") val formats: Map<String, Media> = emptyMap(),
     ) {
-        fun toGifbox() = GifboxGif(
-            id = GifboxLinks.idFromUrl(url) ?: id,
-            url = url,
-            media = GifboxMediaSet(webm = (formats["tinywebm"] ?: formats["webm"])?.toGifbox()),
-        )
+        fun toGifbox(): GifboxGif {
+            val gifboxId = GifboxLinks.idFromUrl(url)
+            val video = (formats["tinywebm"] ?: formats["webm"])?.toGifbox()
+            return GifboxGif(
+                id = gifboxId ?: id,
+                url = url,
+                // The app has to recognise the video to find the pictures that go with it
+                media = GifboxMediaSet(
+                    webm = if (gifboxId == null) video else (video ?: GifboxMedia("")).copy(url = GifboxLinks.videoUrl(gifboxId)),
+                ),
+            )
+        }
     }
 
     @Serializable

@@ -35,4 +35,4 @@ fun mayReceiveSessionToken(url: String, instance: Instance = ActiveInstance.curr
     isUrlUnder(url, instance.api) ||
             isUrlUnder(url, instance.files) ||
             // Gifbox signs people in with their official Stoat session. Other servers have their own way to it.
-            isUrlUnder(url, if (instance.official) GIFBOX_RPC else instance.gifs)
+            (if (instance.official) GIFBOX_RPC else instance.gifs)?.let { isUrlUnder(url, it) } == true
