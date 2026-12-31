@@ -126,8 +126,9 @@ fun StickerPicker(
     }
 }
 
+/** The name of a part that can be folded away, see [FoldedStickersProvider]. */
 @Composable
-private fun FoldHeading(
+fun FoldHeading(
     text: String,
     count: Int,
     style: TextStyle,

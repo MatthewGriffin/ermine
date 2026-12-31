@@ -844,6 +844,8 @@
     <string name="voice_action_flip_camera">Flip camera</string>
     <string name="voice_soundboard">Soundboard</string>
     <string name="voice_soundboard_muted">Unmute to play sounds</string>
+    <string name="voice_soundboard_search">Search for sounds</string>
+    <string name="voice_soundboard_none">No sounds found</string>
 
     <string name="voice_audio_output">Audio output</string>
     <string name="voice_audio_output_speaker">Speaker</string>
@@ -1565,8 +1567,8 @@
     <string name="composer_picker_tab_stickers">Stickers</string>
     <string name="sticker_picker_only_you">Only you</string>
     <string name="sticker_picker_everyone">Everyone</string>
-    <string name="sticker_picker_fold">Fold stickers</string>
-    <string name="sticker_picker_unfold">Show stickers</string>
+    <string name="sticker_picker_fold">Fold</string>
+    <string name="sticker_picker_unfold">Unfold</string>
     <string name="sticker_send_failed">Couldn't send that sticker</string>
     <string name="gif_picker_search_placeholder">Search for GIFs…</string>
     <string name="gif_picker_back_to_categories">Back to categories</string>
