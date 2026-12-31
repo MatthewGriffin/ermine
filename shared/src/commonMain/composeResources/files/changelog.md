@@ -1,5 +1,6 @@
 ## 1.0.9
 
+- In a wide window, a call opens in a column beside your chats, instead of shrinking the app and covering it.
 - Your own picture no longer shows you as offline while you're online. Other people always saw you correctly.
 - Change your status by clicking your own picture, or on the You page. It now also works if you never had one.
 

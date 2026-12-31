@@ -286,7 +286,8 @@ fun ChannelScreen(
     val toaster = LocalToaster.current
     val density = LocalDensity.current
     val physicalKeyboard = hasHardwareKeyboard()
-    val canCall = koinInject<VoiceCalls>().isSupported
+    val voiceCalls = koinInject<VoiceCalls>()
+    val canCall = voiceCalls.isSupported
     val showKeyboardShortcuts = rememberShowKeyboardShortcuts()
 
     DisposableEffect(Unit) {
@@ -1451,7 +1452,7 @@ fun ChannelScreen(
                                                 StoatAPI.voiceStateCache[channelId]
                                                     ?.participants
                                                     ?.isNotEmpty() == true
-                                    if (canCall && (viewModel.channel?.channelType == ChannelType.VoiceChannel ||
+                                    if (canCall && voiceCalls.activeChannelId != channelId && (viewModel.channel?.channelType == ChannelType.VoiceChannel ||
                                                 viewModel.channel?.voice != null ||
                                                 isDmLikeWithOngoingCall) &&
                                         channelPermissions has PermissionBit.Connect

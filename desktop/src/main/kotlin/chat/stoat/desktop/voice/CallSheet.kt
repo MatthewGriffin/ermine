@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,7 +99,7 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 
-/** The call, as it slides up over the chat. */
+/** The call, either sliding up over the chat or in a column beside it, with its buttons at the bottom. */
 @Composable
 internal fun CallSheet(calls: DesktopVoiceCalls, channelId: String, onDisconnect: () -> Unit) {
     val state = calls.state
@@ -112,7 +113,7 @@ internal fun CallSheet(calls: DesktopVoiceCalls, channelId: String, onDisconnect
         WatchWindow(calls, track.sid, displayNameInChannel(userId, channelId), onClose = { watching = null })
     }
 
-    Column(Modifier.padding(top = 8.dp)) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.SpaceBetween) {
         LazyColumn(Modifier.weight(1f, fill = false)) {
             items(state.people.values.toList(), key = { it.identity }) { person ->
                 Participant(calls, person, channelId, speaking = person.identity in state.speaking)
@@ -121,18 +122,20 @@ internal fun CallSheet(calls: DesktopVoiceCalls, channelId: String, onDisconnect
                 VideoTile(calls, track, userId, channelId, onWatch = { watching = track.sid })
             }
         }
-        val status = when {
-            calls.error != null -> null
-            state.isReconnecting -> Res.string.voice_status_reconnecting
-            !state.isConnected -> Res.string.voice_status_connecting
-            else -> null
+        Column {
+            val status = when {
+                calls.error != null -> null
+                state.isReconnecting -> Res.string.voice_status_reconnecting
+                !state.isConnected -> Res.string.voice_status_connecting
+                else -> null
+            }
+            calls.error?.let { Note(stringResource(it), MaterialTheme.colorScheme.error) }
+            status?.let { Note(stringResource(it), MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (state.isConnected && !calls.isMuted && isWithoutMicrophone(calls)) {
+                Note(stringResource(Res.string.voice_no_microphone), MaterialTheme.colorScheme.error)
+            }
+            Controls(calls, onDisconnect)
         }
-        calls.error?.let { Note(stringResource(it), MaterialTheme.colorScheme.error) }
-        status?.let { Note(stringResource(it), MaterialTheme.colorScheme.onSurfaceVariant) }
-        if (state.isConnected && !calls.isMuted && isWithoutMicrophone(calls)) {
-            Note(stringResource(Res.string.voice_no_microphone), MaterialTheme.colorScheme.error)
-        }
-        Controls(calls, onDisconnect)
     }
 }
 
@@ -408,6 +411,8 @@ private fun CallButton(
             containerColor = if (isOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
             contentColor = if (isOn) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
         ),
+        // In a narrow column there would be no room left for the icon
+        contentPadding = PaddingValues(0.dp),
         modifier = modifier.height(56.dp),
     ) { Icon(icon.painter(), description) }
 }
