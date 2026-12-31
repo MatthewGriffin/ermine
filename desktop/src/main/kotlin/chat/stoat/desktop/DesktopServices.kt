@@ -16,6 +16,8 @@ import chat.stoat.platform.PushSubscription
 import chat.stoat.screens.about.AttributionSource
 import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class DesktopChatMarkdownActions : ChatMarkdownActions {
     override suspend fun openUser(userId: String, serverId: String?) {
@@ -79,5 +81,8 @@ class DesktopDebugTools : DebugTools {
 }
 
 class DesktopAttributionSource : AttributionSource {
-    override suspend fun librariesJson(): String = """{"libraries":[],"licenses":{}}"""
+    /** Made by the build, see build.gradle.kts. */
+    override suspend fun librariesJson(): String = withContext(Dispatchers.IO) {
+        DesktopAttributionSource::class.java.getResource("/licences.json")!!.readText()
+    }
 }

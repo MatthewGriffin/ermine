@@ -1,5 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import java.util.jar.Attributes
 import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
@@ -8,6 +10,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.aboutlibraries)
 }
 
 val appVersion = System.getenv("APP_VERSION")?.takeIf { it.isNotBlank() } ?: "1.0.0"
@@ -43,6 +46,12 @@ dependencies {
     implementation(libs.android.datastore.preferences.core)
     implementation(libs.filekit.dialogs.compose)
     testImplementation(libs.junit4)
+    testImplementation(libs.kotlin.serialization.json)
+}
+
+aboutLibraries {
+    collect { configPath = file("../compliance") }
+    export { outputFile = layout.buildDirectory.file("licences-raw.json") }
 }
 
 compose.desktop {
@@ -120,3 +129,22 @@ val listLanguages = tasks.register("listLanguages") {
     }
 }
 sourceSets.main { resources.srcDir(listLanguages) }
+
+// What the plugin finds, and what comes with the app without being a library
+val listLicences = tasks.register("listLicences") {
+    val found = layout.buildDirectory.file("licences-raw.json")
+    val shipped = layout.projectDirectory.file("compliance/shipped.json")
+    val output = layout.buildDirectory.dir("generated/licences")
+    dependsOn("exportLibraryDefinitions")
+    inputs.files(found, shipped)
+    outputs.dir(output)
+    doLast {
+        val (first, second) = listOf(found.get(), shipped).map { JsonSlurper().parse(it.asFile) as Map<*, *> }
+        val all = mapOf(
+            "libraries" to (first["libraries"] as List<*>) + (second["libraries"] as List<*>),
+            "licenses" to (first["licenses"] as Map<*, *>) + (second["licenses"] as Map<*, *>),
+        )
+        output.get().file("licences.json").asFile.writeText(JsonOutput.toJson(all))
+    }
+}
+sourceSets.main { resources.srcDir(listLicences) }
