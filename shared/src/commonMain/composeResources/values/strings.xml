@@ -1191,6 +1191,13 @@
     <string name="notification_channel_ongoing_call">Ongoing calls</string>
     <string name="notification_channel_ongoing_call_description">Shown persistently while you are connected to a voice channel.</string>
 
+    <string name="settings_shortcuts">Keyboard shortcuts</string>
+    <string name="shortcuts_paste">Paste text or a picture</string>
+    <string name="shortcuts_stop_editing">Stop editing a message</string>
+    <string name="shortcuts_copy">Copy the messages you selected</string>
+    <string name="shortcuts_leave_full_screen">Leave full screen in a call</string>
+    <string name="shortcuts_close">Close a menu or pop-up</string>
+    <string name="shortcuts_elsewhere">Everywhere else</string>
     <string name="keyboard_shortcut_messaging">Messaging</string>
     <string name="keyboard_shortcut_messaging_new_line">New Line</string>
     <string name="keyboard_shortcut_messaging_send_message">Send Message</string>

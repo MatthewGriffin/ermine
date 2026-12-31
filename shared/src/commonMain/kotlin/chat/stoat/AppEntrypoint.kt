@@ -102,6 +102,7 @@ import chat.stoat.screens.settings.ChatSettingsScreen
 import chat.stoat.screens.settings.DebugSettingsScreen
 import chat.stoat.screens.settings.ExperimentsSettingsScreen
 import chat.stoat.screens.settings.LanguagePickerSettingsScreen
+import chat.stoat.screens.settings.ShortcutsSettingsScreen
 import chat.stoat.screens.settings.MfaSettingsScreen
 import chat.stoat.screens.settings.NotificationsSettingsScreen
 import chat.stoat.screens.settings.ProfileSettingsScreen
@@ -407,6 +408,7 @@ fun AppEntrypoint(
                                     nav
                                 )
                             }
+                            detail<Route.Settings.Shortcuts> { _, nav -> ShortcutsSettingsScreen(nav) }
                             detail<Route.Settings.Chat> { _, nav -> ChatSettingsScreen(nav) }
                             detail<Route.Settings.Notifications> { _, nav ->
                                 NotificationsSettingsScreen(

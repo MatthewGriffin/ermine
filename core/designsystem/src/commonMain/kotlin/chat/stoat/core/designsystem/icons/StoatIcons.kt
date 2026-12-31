@@ -86,6 +86,7 @@ import chat.stoat.core.designsystem.resources.ic_ios_share_24dp
 import chat.stoat.core.designsystem.resources.ic_keep_24dp
 import chat.stoat.core.designsystem.resources.ic_keep_off_24dp
 import chat.stoat.core.designsystem.resources.ic_key_24dp
+import chat.stoat.core.designsystem.resources.ic_keyboard_24dp
 import chat.stoat.core.designsystem.resources.ic_keyboard_arrow_down_24dp
 import chat.stoat.core.designsystem.resources.ic_keyboard_arrow_right_24dp
 import chat.stoat.core.designsystem.resources.ic_keyboard_arrow_up_24dp
@@ -287,6 +288,7 @@ object StoatIcons {
     val Invites = StoatIcon(Res.drawable.ic_link_24dp, "link")
     val JoinLounge = StoatIcon(Res.drawable.ic_waving_hand_24dp, "hand.wave")
     val JoinVoice = StoatIcon(Res.drawable.ic_voice_chat_24dp, "waveform")
+    val Keyboard = StoatIcon(Res.drawable.ic_keyboard_24dp, "keyboard")
     val Kick = StoatIcon(Res.drawable.ic_sports_and_outdoors_24dp, "soccerball")
     val Language = StoatIcon(Res.drawable.ic_language_24dp, "globe")
     val Leave = StoatIcon(Res.drawable.ic_door_open_24dp, "door.left.hand.open")

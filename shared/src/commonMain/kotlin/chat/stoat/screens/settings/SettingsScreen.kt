@@ -41,6 +41,7 @@ import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.persistence.KVStorage
 import chat.stoat.platform.InviteLinks
+import chat.stoat.screens.chat.views.channel.hasHardwareKeyboard
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.about
 import chat.stoat.shared.resources.back
@@ -57,6 +58,7 @@ import chat.stoat.shared.resources.settings_chat
 import chat.stoat.shared.resources.settings_feedback
 import chat.stoat.shared.resources.settings_feedback_description
 import chat.stoat.shared.resources.settings_language
+import chat.stoat.shared.resources.settings_shortcuts
 import chat.stoat.shared.resources.settings_notifications
 import chat.stoat.shared.resources.settings_profile
 import chat.stoat.shared.resources.settings_sessions
@@ -237,6 +239,24 @@ fun SettingsScreen(
                             .testTag("settings_view_chat")
                             .clickable { navigator.navigate(Route.Settings.Chat) }
                     )
+                    if (hasHardwareKeyboard()) {
+                        Spacer(Modifier.height(2.dp))
+                        SettingsListItem(
+                            headlineContent = { Text(text = stringResource(Res.string.settings_shortcuts)) },
+                            leadingContent = {
+                                SettingsIcon {
+                                    Icon(
+                                        painter = StoatIcons.Keyboard.painter(),
+                                        contentDescription = null,
+                                    )
+                                }
+                            },
+                            detailRoute = Route.Settings.Shortcuts,
+                            modifier = Modifier
+                                .testTag("settings_view_shortcuts")
+                                .clickable { navigator.navigate(Route.Settings.Shortcuts) }
+                        )
+                    }
                     Spacer(Modifier.height(2.dp))
                     SettingsListItem(
                         last = true,
