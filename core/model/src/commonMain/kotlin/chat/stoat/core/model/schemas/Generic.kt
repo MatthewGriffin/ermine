@@ -46,5 +46,7 @@ data class AutumnId(
 
 @Serializable
 data class AutumnError(
-    val type: String
+    val type: String,
+    /** For `FileTooLarge`: the most this account may send, in bytes */
+    val max: Long? = null,
 )

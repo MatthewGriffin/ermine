@@ -34,7 +34,8 @@ import chat.stoat.api.routes.channel.editMessage
 import chat.stoat.api.routes.channel.fetchMessagesFromChannel
 import chat.stoat.api.routes.channel.sendMessage
 import chat.stoat.api.routes.microservices.autumn.MAX_ATTACHMENTS_PER_MESSAGE
-import chat.stoat.api.routes.microservices.autumn.uploadToAutumn
+import chat.stoat.composables.generic.uploadAttachment
+import chat.stoat.composables.generic.uploadErrorMessage
 import chat.stoat.api.routes.microservices.gifbox.GifboxApi
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
 import chat.stoat.api.routes.server.fetchMember
@@ -63,7 +64,6 @@ import chat.stoat.shared.resources.typing_blank
 import co.touchlab.kermit.Logger
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.parseMarkdownFlow
-import io.github.vinceglb.filekit.readBytes
 import io.ktor.http.ContentType
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -121,6 +121,7 @@ class ChannelScreenViewModel(
     val draftAttachments = mutableStateListOf<FileArgs>()
     val draftReplyTo = mutableStateListOf<SendMessageReply>()
     var attachmentUploadProgress by mutableStateOf(0f)
+    var uploadError by mutableStateOf<String?>(null)
 
     var didInitialChannelFetch by mutableStateOf(false)
     var canLoadOlder by mutableStateOf(false)
@@ -593,11 +594,10 @@ class ChannelScreenViewModel(
 
             takenAttachments.forEachIndexed { index, it ->
                 try {
-                    val id = uploadToAutumn(
-                        it.file.readBytes(),
-                        if (it.spoiler) "SPOILER_${it.filename}" else it.filename,
-                        "attachments",
-                        ContentType.parse(it.contentType),
+                    val id = uploadAttachment(
+                        file = it.file,
+                        name = if (it.spoiler) "SPOILER_${it.filename}" else it.filename,
+                        contentType = it.contentType,
                         onProgress = { current, total ->
                             attachmentUploadProgress =
                                 ((current.toFloat() / total.toFloat()) / totalTaken.toFloat()) + (index.toFloat() / totalTaken.toFloat())
@@ -608,7 +608,8 @@ class ChannelScreenViewModel(
                     Logger.withTag("ChannelScreenViewModel").e("Failed to upload attachment", e)
                     attachmentUploadProgress = 0f
                     isSending = false
-                    // TODO show error message
+                    if (e is CancellationException) throw e
+                    uploadError = uploadErrorMessage(e, it.filename)
                     return@launch
                 }
             }

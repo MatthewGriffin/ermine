@@ -297,6 +297,10 @@ object VoiceCallManager {
         OngoingCallService.stop(context)
     }
 
+    fun setWatchingFullscreen(watching: Boolean) {
+        if (activeChannelId != null) OngoingCallService.updateFullscreen(context, watching)
+    }
+
     fun toggleMicrophone() {
         val room = room ?: return
         val isMicOn = room.localParticipant.isMicrophoneEnabled

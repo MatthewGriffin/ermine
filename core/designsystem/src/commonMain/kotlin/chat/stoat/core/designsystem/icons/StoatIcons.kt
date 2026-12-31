@@ -277,6 +277,7 @@ object StoatIcons {
     val FolderColour = StoatIcon(Res.drawable.ic_palette_24dp, "paintpalette")
     val Friends = StoatIcon(Res.drawable.ic_group_24dp, "person.2")
     val Gif = StoatIcon(Res.drawable.ic_animated_images_24dp, "play.rectangle")
+    val GoToMessage = StoatIcon(Res.drawable.ic_chat_24dp, "text.bubble")
     val GroupChannel = StoatIcon(Res.drawable.ic_account_box_24dp, "person.crop.square")
     val HangUp = StoatIcon(Res.drawable.ic_call_end_24dp__fill, "phone.down.fill")
     val HidePassword = StoatIcon(Res.drawable.ic_visibility_off_24dp, "eye.slash")

@@ -52,7 +52,10 @@ import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ChannelUtils
 import chat.stoat.api.routes.channel.sendMessage
 import chat.stoat.api.routes.microservices.autumn.MAX_ATTACHMENTS_PER_MESSAGE
-import chat.stoat.api.routes.microservices.autumn.uploadToAutumn
+import chat.stoat.composables.generic.uploadAttachment
+import chat.stoat.composables.generic.uploadErrorMessage
+import chat.stoat.platform.ToastDuration
+import kotlinx.coroutines.CancellationException
 import chat.stoat.composables.chat.MessageField
 import chat.stoat.composables.emoji.EmojiPicker
 import chat.stoat.composables.screens.chat.AttachmentManager
@@ -77,9 +80,7 @@ import chat.stoat.shared.resources.share_target_search_channels
 import chat.stoat.shared.resources.share_target_select_channel
 import co.touchlab.kermit.Logger
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.readBytes
 import io.ktor.http.ContentType
-import java.io.File
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -218,7 +219,11 @@ class ShareTargetScreenViewModel(
         apiIsReady = true
     }
 
-    fun send(channelId: String, onFinished: () -> Unit) {
+    private var isSending = false
+
+    fun send(channelId: String, onError: (String) -> Unit, onFinished: () -> Unit) {
+        if (isSending) return
+        isSending = true
         viewModelScope.launch {
             val attachmentIds = arrayListOf<String>()
             val takenAttachments = attachments.take(MAX_ATTACHMENTS_PER_MESSAGE)
@@ -226,11 +231,10 @@ class ShareTargetScreenViewModel(
 
             takenAttachments.forEachIndexed { index, it ->
                 try {
-                    val id = uploadToAutumn(
-                        it.file.readBytes(),
-                        it.filename,
-                        "attachments",
-                        ContentType.parse(it.contentType),
+                    val id = uploadAttachment(
+                        file = it.file,
+                        name = it.filename,
+                        contentType = it.contentType,
                         onProgress = { current, total ->
                             attachmentProgress =
                                 ((current.toFloat() / total.toFloat()) / totalTaken.toFloat()) + (index.toFloat() / totalTaken.toFloat())
@@ -238,6 +242,10 @@ class ShareTargetScreenViewModel(
                     )
                     attachmentIds.add(id)
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    attachmentProgress = 0f
+                    isSending = false
+                    onError(uploadErrorMessage(e, it.filename))
                     return@launch
                 }
             }
@@ -279,16 +287,9 @@ fun ShareTargetScreen(
         LaunchedEffect(Unit) {
             media?.forEach { uri ->
                 DocumentFile.fromSingleUri(context, uri)?.let { file ->
-                    val mFile = File(context.cacheDir, file.name ?: "attachment")
-
-                    mFile.outputStream().use { output ->
-                        @Suppress("Recycle")
-                        context.contentResolver.openInputStream(uri)?.copyTo(output)
-                    }
-
                     viewModel.attachments.add(
                         FileArgs(
-                            file = PlatformFile(mFile),
+                            file = PlatformFile(uri),
                             contentType = file.type ?: "application/octet-stream",
                             filename = file.name ?: "attachment",
                             pickerIdentifier = null
@@ -436,7 +437,7 @@ fun ShareTargetScreen(
                                     toaster.show(getStringBlocking(Res.string.share_target_select_channel))
                                     return@MessageField
                                 } else {
-                                    viewModel.send(selectedChannel!!) {
+                                    viewModel.send(selectedChannel!!, onError = { toaster.show(it, ToastDuration.Long) }) {
                                         onFinished()
                                     }
                                 }

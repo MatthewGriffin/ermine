@@ -6,6 +6,7 @@ import chat.stoat.screens.about.AboutViewModel
 import chat.stoat.screens.attachments.TextAttachmentViewModel
 import chat.stoat.screens.changelogs.ReadChangelogScreenViewModel
 import chat.stoat.screens.chat.AddGroupMembersViewModel
+import chat.stoat.screens.chat.ChannelFilesScreenViewModel
 import chat.stoat.screens.chat.ChannelPinsScreenViewModel
 import chat.stoat.screens.chat.ChannelSearchScreenViewModel
 import chat.stoat.screens.chat.ChatRouterViewModel
@@ -72,6 +73,7 @@ val sharedViewModelModule = module {
     viewModel { (attachmentId: String, isMarkdown: Boolean) -> TextAttachmentViewModel(attachmentId, isMarkdown) }
     viewModelOf(::AboutViewModel)
     viewModelOf(::CatchUpScreenViewModel)
+    viewModelOf(::ChannelFilesScreenViewModel)
     viewModelOf(::ChannelPinsScreenViewModel)
     viewModelOf(::ChannelSearchScreenViewModel)
     viewModelOf(::ChatSettingsScreenViewModel)

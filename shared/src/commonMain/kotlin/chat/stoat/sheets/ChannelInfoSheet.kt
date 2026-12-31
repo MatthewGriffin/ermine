@@ -62,6 +62,7 @@ import chat.stoat.shared.resources.channel_info_sheet_options_invite
 import chat.stoat.shared.resources.channel_info_sheet_options_leave_group
 import chat.stoat.shared.resources.channel_info_sheet_options_members
 import chat.stoat.shared.resources.close_dm
+import chat.stoat.shared.resources.channel_files_view
 import chat.stoat.shared.resources.pinned_messages_view
 import chat.stoat.shared.resources.settings
 import chat.stoat.shared.resources.unknown
@@ -279,6 +280,28 @@ fun ChannelInfoSheet(channelId: String, onHideSheet: suspend () -> Unit) {
             }
             scope.launch {
                 channel.id?.let { ActionChannel.send(Action.TopNavigate(Route.Channel.Pins(it))) }
+            }
+        }
+    )
+
+    SheetButton(
+        headlineContent = {
+            Text(
+                text = stringResource(Res.string.channel_files_view),
+            )
+        },
+        leadingContent = {
+            Icon(
+                painter = StoatIcons.PhotoLibrary.painter(),
+                contentDescription = null
+            )
+        },
+        onClick = {
+            scope.launch {
+                onHideSheet()
+            }
+            scope.launch {
+                channel.id?.let { ActionChannel.send(Action.TopNavigate(Route.Channel.Files(it))) }
             }
         }
     )

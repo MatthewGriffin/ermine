@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
-import chat.stoat.api.StoatHttp
+import chat.stoat.api.routes.microservices.autumn.downloadTo
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.data.STOAT_FILES
@@ -46,8 +46,6 @@ import chat.stoat.shared.resources.media_viewer_share_image
 import chat.stoat.shared.resources.media_viewer_share_url
 import chat.stoat.shared.resources.media_viewer_title_image
 import chat.stoat.shared.resources.share
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.glide.ZoomableGlideImage
@@ -130,8 +128,7 @@ fun ImageViewScreen(
                 )
             }?.let { uri ->
                 context.contentResolver.openOutputStream(uri).use { stream ->
-                    val image = StoatHttp.get(resourceUrl).readRawBytes()
-                    stream?.write(image)
+                    stream?.let { downloadTo(resourceUrl, it) }
 
                     context.applicationContext.let {
                         it.contentResolver.update(

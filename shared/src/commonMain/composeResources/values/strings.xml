@@ -318,6 +318,10 @@
 
     <string name="message_blocked">Blocked message</string>
     <string name="message_failed_to_send">Failed to send, long press for options</string>
+    <string name="upload_failed">Couldn’t send %1$s. Check your connection and try again.</string>
+    <string name="upload_rejected">The server didn’t accept %1$s.</string>
+    <string name="upload_too_large">%1$s is too big for this server.</string>
+    <string name="upload_too_large_limit">%1$s is too big. Your limit is %2$s.</string>
     <string name="message_jump_failed">Couldn’t load that message</string>
 
     <string name="message_not_supported">Message cannot be displayed.</string>
@@ -490,6 +494,17 @@
     <string name="invite_dialog_copy">Copy</string>
     <string name="invite_dialog_close">Close</string>
 
+    <string name="channel_files">Files</string>
+    <string name="channel_files_view">View Files</string>
+    <string name="channel_files_all">All</string>
+    <string name="channel_files_media">Media</string>
+    <string name="channel_files_other">Other</string>
+    <string name="channel_files_more">Look further back</string>
+    <string name="channel_files_empty">No files here yet.</string>
+    <string name="channel_files_error">Couldn’t load files.</string>
+    <string name="channel_files_copy_link">Copy link</string>
+    <string name="channel_files_copied">Copied link to clipboard</string>
+    <string name="channel_files_go_to_message">Go to message</string>
     <string name="pinned_messages">Pinned Messages</string>
     <string name="pinned_messages_view">View Pinned Messages</string>
     <string name="pinned_messages_empty">No pinned messages yet, maybe you should pin one?</string>

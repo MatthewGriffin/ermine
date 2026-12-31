@@ -13,9 +13,13 @@ sealed interface PushPayload {
         val channelId: String,
         val messageId: String,
         val authorId: String,
+        /** The account's username. Servers send this even for people with a display name. */
         val authorName: String,
         val authorIcon: String,
         val body: String,
+        val serverId: String? = null,
+        /** What the sender goes by in this channel, when the server included it. */
+        val displayName: String? = null,
     ) : PushPayload
 
     /** Friend requests, calls and server announcements. */
@@ -33,15 +37,22 @@ sealed interface PushPayload {
             val segments = segmentsBelow(url, instance.webApp) ?: return null
             if (segments.size != 3 || segments[0] != "channel") return null
 
+            fun JsonObject.child(key: String) = this[key] as? JsonObject
+
             val author = json.text("author") ?: return null
+            val message = json.child("message")
             return Message(
                 channelId = segments[1],
                 messageId = segments[2],
                 // Newer servers leave the message object out to save space.
-                authorId = (json["message"] as? JsonObject)?.text("author") ?: author,
+                authorId = message?.text("author") ?: author,
                 authorName = author,
                 authorIcon = json.text("icon").orEmpty(),
                 body = body,
+                serverId = json.child("channel")?.text("server"),
+                displayName = message?.child("masquerade")?.text("name")
+                    ?: message?.child("member")?.text("nickname")
+                    ?: message?.child("user")?.text("display_name"),
             )
         }
     }

@@ -806,6 +806,12 @@ fun ChannelScreen(
         viewModel.consumeScrollRequest(request.requestId)
     }
 
+    LaunchedEffect(viewModel.uploadError) {
+        val message = viewModel.uploadError ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Long)
+        viewModel.uploadError = null
+    }
+
     LaunchedEffect(viewModel.jumpFailure) {
         val failure = viewModel.jumpFailure ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(

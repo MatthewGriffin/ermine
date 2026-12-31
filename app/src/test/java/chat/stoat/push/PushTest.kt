@@ -65,4 +65,24 @@ class PushTest {
         assertEquals(PushPayload.Notice(null, "Ann is calling you"), PushPayload.parse("""{"body":"Ann is calling you"}""", instance))
         assertNull(PushPayload.parse("not json", instance))
     }
+
+    @Test
+    fun prefersTheNameUsedInTheChannel() {
+        val instance = Instance(
+            api = "https://chat.example.com/api", webApp = "https://chat.example.com",
+            websocket = "wss://chat.example.com/ws", files = "", proxy = "", invites = "",
+        )
+        fun parse(message: String) = PushPayload.parse(
+            """{"author":"3f2a","body":"hi","url":"https://chat.example.com/channel/C/M",
+                "message":{"author":"U"$message},"channel":{"server":"S"}}""",
+            instance,
+        ) as PushPayload.Message
+
+        val user = ""","user":{"username":"3f2a","display_name":"Ann"}"""
+        assertNull(parse("").displayName)
+        assertEquals("S", parse("").serverId)
+        assertEquals("Ann", parse(user).displayName)
+        assertEquals("Annie", parse("""$user,"member":{"nickname":"Annie"}""").displayName)
+        assertEquals("Bot", parse("""$user,"masquerade":{"name":"Bot"}""").displayName)
+    }
 }

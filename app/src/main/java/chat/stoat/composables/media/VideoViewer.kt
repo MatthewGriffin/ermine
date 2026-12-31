@@ -104,12 +104,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.state.rememberErrorState
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
-import chat.stoat.api.StoatHttp
+import chat.stoat.api.routes.microservices.autumn.downloadTo
 import chat.stoat.core.designsystem.components.ControlledSlider
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -135,14 +136,15 @@ import chat.stoat.shared.resources.media_viewer_share_video
 import chat.stoat.shared.resources.media_viewer_title_video
 import chat.stoat.shared.resources.retry
 import chat.stoat.shared.resources.share
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+private const val VIDEO_BUFFER_BYTES = 32 * 1024 * 1024
+
+@androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoViewScreen(resource: AutumnResource, onClose: () -> Unit) {
@@ -169,6 +171,13 @@ fun VideoViewScreen(resource: AutumnResource, onClose: () -> Unit) {
         ExoPlayer.Builder(context)
             .setSeekBackIncrementMs(5_000)
             .setSeekForwardIncrementMs(5_000)
+            .setLoadControl(
+                // By default, a big video can take most of the memory an app gets
+                DefaultLoadControl.Builder()
+                    .setTargetBufferBytes(VIDEO_BUFFER_BYTES)
+                    .setPrioritizeTimeOverSizeThresholds(false)
+                    .build()
+            )
             .build().apply {
                 setMediaItem(MediaItem.fromUri(resourceUrl), savedPositionMs)
                 repeatMode = Player.REPEAT_MODE_ONE
@@ -281,8 +290,7 @@ fun VideoViewScreen(resource: AutumnResource, onClose: () -> Unit) {
                 }
             )?.let { uri ->
                 context.contentResolver.openOutputStream(uri).use { stream ->
-                    val video = StoatHttp.get(resourceUrl).readRawBytes()
-                    stream?.write(video)
+                    stream?.let { downloadTo(resourceUrl, it) }
                 }
 
                 context.contentResolver.update(

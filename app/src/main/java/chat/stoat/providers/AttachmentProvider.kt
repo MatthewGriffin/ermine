@@ -5,9 +5,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import chat.stoat.BuildConfig
 import chat.stoat.R
-import chat.stoat.api.StoatHttp
-import io.ktor.client.request.get
-import io.ktor.client.statement.readBytes
+import chat.stoat.api.routes.microservices.autumn.downloadTo
 import java.io.File
 
 class AttachmentProvider : FileProvider(R.xml.file_paths)
@@ -23,9 +21,8 @@ suspend fun getAttachmentContentUri(
         attachmentsDir.mkdir()
     }
 
-    val response = StoatHttp.get(resourceUrl)
     val file = File(attachmentsDir, "$id-$filename")
-    file.writeBytes(response.readBytes())
+    file.outputStream().use { downloadTo(resourceUrl, it) }
 
     return FileProvider.getUriForFile(
         context,

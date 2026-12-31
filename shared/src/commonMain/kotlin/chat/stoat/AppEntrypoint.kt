@@ -79,6 +79,7 @@ import chat.stoat.screens.attachments.TextAttachmentScreen
 import chat.stoat.screens.changelogs.ReadChangelogScreen
 import chat.stoat.screens.chat.AddGroupMembersScreen
 import chat.stoat.screens.chat.ChannelMessageJump
+import chat.stoat.screens.chat.ChannelFilesScreen
 import chat.stoat.screens.chat.ChannelPinsScreen
 import chat.stoat.screens.chat.ChannelSearchScreen
 import chat.stoat.screens.chat.ChatRouterScreen
@@ -494,6 +495,7 @@ fun AppEntrypoint(
                             }
                         }
 
+                        entry<Route.Channel.Files> { ChannelFilesScreen(navigator, it.channelId) }
                         entry<Route.Channel.Pins> { ChannelPinsScreen(navigator, it.channelId) }
                         entry<Route.Channel.Search> { ChannelSearchScreen(navigator, it.channelId) }
                         entry<Route.Channel.AddMembers> { AddGroupMembersScreen(navigator, it.channelId) }

@@ -85,9 +85,7 @@ import chat.stoat.internals.text.stripPUAChars
 import chat.stoat.internals.toNavigationAction
 import chat.stoat.internals.toStoatWebLinkOrNull
 import chat.stoat.media.parseVoiceMessageMetadata
-import chat.stoat.navigation.Route
 import chat.stoat.persistence.KVStorage
-import chat.stoat.screens.attachments.isTextAttachment
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.edited
 import chat.stoat.shared.resources.message_blocked
@@ -99,7 +97,6 @@ import chat.stoat.ui.theme.TeamMemberFlairs
 import com.mikepenz.markdown.model.State
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import chat.stoat.composables.media.rememberAttachmentOpener
 
 @Composable
 fun authorColour(message: MessageSchema): Brush {
@@ -254,7 +251,7 @@ fun Message(
         }
     }
 
-    val openAttachment = rememberAttachmentOpener()
+    val openFile = rememberFileOpener()
 
     val authorIsBlocked = remember(author) { author.relationship == "Blocked" }
 
@@ -506,37 +503,8 @@ fun Message(
                                     waveform = voiceMessageMetadata?.waveform,
                                     waveformDurationMillis =
                                         voiceMessageMetadata?.durationMillis,
-                                ) {
-                                    when (attachment.metadata?.type) {
-                                        "Image" -> openAttachment(attachment, false)
-
-                                        "Video" -> openAttachment(attachment, true)
-
-                                        "Audio" -> {
-                                            /* no-op */
-                                        }
-
-                                        else -> {
-                                            val attachmentId = attachment.id
-                                            if (attachmentId != null && isTextAttachment(attachment.filename, attachment.contentType, attachment.metadata?.type)) {
-                                                scope.launch {
-                                                    ActionChannel.send(
-                                                        Action.TopNavigate(
-                                                            Route.TextAttachment(
-                                                                attachmentId = attachmentId,
-                                                                filename = attachment.filename ?: attachmentId,
-                                                                contentType = attachment.contentType,
-                                                                sizeBytes = attachment.size,
-                                                            )
-                                                        )
-                                                    )
-                                                }
-                                            } else {
-                                                uriHandler.openUri(attachmentUrl(attachment))
-                                            }
-                                        }
-                                    }
-                                }
+                                    onAttachmentClick = openFile,
+                                )
                                 Spacer(modifier = Modifier.height(2.dp))
                             }
                         }

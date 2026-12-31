@@ -89,6 +89,7 @@ sealed interface Route : NavKey {
     sealed interface Channel : Route {
         val channelId: String
 
+        @Serializable data class Files(override val channelId: String) : Channel
         @Serializable data class Pins(override val channelId: String) : Channel
         @Serializable data class Search(override val channelId: String) : Channel
         @Serializable data class AddMembers(override val channelId: String) : Channel

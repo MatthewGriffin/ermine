@@ -42,8 +42,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
@@ -63,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +82,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.util.UserVoiceState
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.media_viewer_fullscreen
 import chat.stoat.shared.resources.unknown
 import chat.stoat.shared.resources.voice_action_deafen
 import chat.stoat.shared.resources.voice_action_disconnect
@@ -167,6 +171,34 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
         val participants by rememberParticipants(room)
         val trackRefs by rememberTracks(passedRoom = room)
         val isDeafened = VoiceCallManager.isDeafened
+
+        var fullscreenSid by rememberSaveable { mutableStateOf<String?>(null) }
+        fullscreenSid?.let { sid ->
+            val trackRef = trackRefs.find { it.publication?.sid == sid }
+            val publication = trackRef?.publication
+            val userId = trackRef?.participant?.identity?.value
+            val isPaused = publication?.let {
+                val muted by it::muted.flow.collectAsState()
+                muted
+            } ?: true
+            if (trackRef == null || userId == null || isPaused) {
+                // The share ended
+                LaunchedEffect(sid) { fullscreenSid = null }
+            } else {
+                ScreenShareFullscreen(
+                    trackRef = trackRef,
+                    room = room,
+                    name = displayNameInChannel(userId, channelId),
+                    onLongClick = {
+                        audioSettingsSheet = ActiveAudioSettingsSheet(
+                            userId = userId,
+                            target = VoiceAudioTarget.STREAM
+                        )
+                    },
+                    onClose = { fullscreenSid = null }
+                )
+            }
+        }
 
         val audioHandler = room.audioSwitchHandler
         var audioDevices by remember {
@@ -273,7 +305,11 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
                                     .then(
                                         if (isRemoteTrack) {
                                             Modifier.combinedClickable(
-                                                onClick = {},
+                                                onClick = {
+                                                    if (isScreenShare) {
+                                                        fullscreenSid = publication.sid
+                                                    }
+                                                },
                                                 onLongClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     audioSettingsSheet = ActiveAudioSettingsSheet(
@@ -294,6 +330,25 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
                                     scaleType = ScaleType.FitInside,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                                if (isRemoteTrack && isScreenShare) {
+                                    FilledIconButton(
+                                        onClick = { fullscreenSid = publication.sid },
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(
+                                                alpha = 0.85f
+                                            ),
+                                            contentColor = MaterialTheme.colorScheme.onSurface
+                                        ),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(4.dp)
+                                    ) {
+                                        Icon(
+                                            painter = StoatIcons.EnterFullscreen.painter(),
+                                            contentDescription = stringResource(Res.string.media_viewer_fullscreen)
+                                        )
+                                    }
+                                }
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer.copy(
                                         alpha = 0.85f

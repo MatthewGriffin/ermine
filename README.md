@@ -66,3 +66,5 @@ The `chat.stoat` package names are unchanged to keep merges small.
 
 AGPL-3.0, like the original; see `LICENCE`. If you give somebody the app, you must also offer them
 its source code, including your changes.
+
+Our own changes to the Stoat server are in [`server`](server).

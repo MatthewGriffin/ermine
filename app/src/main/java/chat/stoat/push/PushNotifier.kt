@@ -30,8 +30,12 @@ import androidx.core.graphics.drawable.IconCompat
 import chat.stoat.BuildConfig
 import chat.stoat.R
 import chat.stoat.activities.MainActivity
+import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ULID
 import chat.stoat.api.routes.channel.fetchSingleChannel
+import chat.stoat.api.routes.channel.fetchSingleMessage
+import chat.stoat.api.routes.server.fetchMember
+import chat.stoat.api.routes.user.getOrFetchUser
 import chat.stoat.c2dm.ChannelRegistrator.Companion.CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES
 import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.internals.extensions.getStringBlocking
@@ -44,7 +48,9 @@ import chat.stoat.shared.resources.message_context_sheet_actions_reply
 import co.touchlab.kermit.Logger
 import com.bumptech.glide.Glide
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val LETTER_ICON_COLORS = intArrayOf(
     0xFF1565C0.toInt(),
@@ -85,8 +91,10 @@ object NotificationID {
 
 /** Shows notifications for push messages. Loads images, so never call it on the main thread. */
 class PushNotifier(context: Context) : ContextWrapper(context.applicationContext) {
+    /** Also signs the app's requests, as nothing has yet when a message is what started it. */
     private val isSignedIn: Boolean
-        get() = runBlocking { KVStorage(this@PushNotifier).get("sessionToken") } != null
+        get() = runBlocking { KVStorage(this@PushNotifier).get("sessionToken") }
+            ?.also(StoatAPI::setSessionHeader) != null
 
     fun show(content: String) {
         if (!isSignedIn) return
@@ -131,12 +139,50 @@ class PushNotifier(context: Context) : ContextWrapper(context.applicationContext
         NotificationManagerCompat.from(this).notify(tag, NotificationID.NEW_MESSAGE, notification)
     }
 
+    /**
+     * What the sender goes by in the channel. The server only sends their username, so this usually
+     * has to ask it for the rest.
+     */
+    private suspend fun senderName(message: PushPayload.Message, serverId: String?): String {
+        message.displayName?.let { return it }
+        val found = withTimeoutOrNull(4.seconds) {
+            runCatching {
+                val authorId = message.authorId.takeIf { it != message.authorName }
+                    ?: fetchSingleMessage(message.channelId, message.messageId).author
+                    ?: return@runCatching null
+                val user = getOrFetchUser(authorId)
+                // Webhooks and the server itself have no account to look up.
+                if (user.username != message.authorName) return@runCatching null
+
+                val nickname = serverId?.let {
+                    runCatching {
+                        (StoatAPI.members.getMember(it, authorId)
+                            ?: fetchMember(it, authorId, pure = true)).nickname
+                    }.getOrNull()
+                }
+                nickname ?: user.displayName
+            }.getOrNull()
+        }
+        return found?.takeIf { it.isNotBlank() } ?: message.authorName
+    }
+
     private fun showMessage(message: PushPayload.Message) {
-        val (channelId, messageId, authorId, authorName, image, body) = message
+        val channelId = message.channelId
+        val messageId = message.messageId
+        val authorId = message.authorId
+        val image = message.authorIcon
+        val body = message.body
 
         val messageTimestamp = ULID.asTimestamp(messageId)
 
         val db = Database(SqlStorage.driver)
+
+        val authorName = runBlocking {
+            senderName(
+                message,
+                message.serverId ?: db.channelQueries.findById(channelId).executeAsOneOrNull()?.server
+            )
+        }
 
         fun serverPrefix(serverId: String?): String? {
             if (serverId == null) return null

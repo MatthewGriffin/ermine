@@ -24,6 +24,7 @@ import chat.stoat.c2dm.ChannelRegistrator
 import chat.stoat.internals.extensions.getStringBlocking
 import chat.stoat.services.OngoingCallService.Companion.hangupEvents
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.voice_action_disconnect
 import chat.stoat.shared.resources.voice_action_mute
 import chat.stoat.shared.resources.voice_action_unmute
 import chat.stoat.shared.resources.voice_notification_fallback_channel_name
@@ -62,6 +63,7 @@ class OngoingCallService : Service() {
         private const val EXTRA_CHANNEL_ID = "channelId"
         private const val EXTRA_CHANNEL_NAME = "channelName"
         private const val EXTRA_MIC_MUTED = "micMuted"
+        private const val EXTRA_FULLSCREEN = "fullscreen"
 
         private const val NOTIFICATION_ID = 67
 
@@ -81,16 +83,26 @@ class OngoingCallService : Service() {
             )
         }
 
-        fun updateMicMuted(context: Context, muted: Boolean) {
+        fun updateMicMuted(context: Context, muted: Boolean) =
+            updateState(context) { putExtra(EXTRA_MIC_MUTED, muted) }
+
+        /**
+         * Android pins the status bar over fullscreen content for as long as a call-style
+         * notification is posted, so an ordinary one takes its place while [fullscreen] is true.
+         */
+        fun updateFullscreen(context: Context, fullscreen: Boolean) =
+            updateState(context) { putExtra(EXTRA_FULLSCREEN, fullscreen) }
+
+        private fun updateState(context: Context, extras: Intent.() -> Unit) {
             try {
                 context.startService(
                     Intent(context, OngoingCallService::class.java)
                         .setAction(ACTION_UPDATE_STATE)
-                        .putExtra(EXTRA_MIC_MUTED, muted)
+                        .apply(extras)
                 )
             } catch (e: IllegalStateException) {
                 Logger.withTag("OngoingCallService").w {
-                    "Could not deliver mic state to call service\n" + e.stackTraceToString()
+                    "Could not deliver state to call service\n" + e.stackTraceToString()
                 }
             }
         }
@@ -113,6 +125,7 @@ class OngoingCallService : Service() {
     private var currentChannelName: String? = null
     private var callStartedAt = 0L
     private var isMicMuted = false
+    private var isFullscreen = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -126,6 +139,7 @@ class OngoingCallService : Service() {
                 currentChannelName = channelName
                 if (registeredChannelId != channelId) {
                     callStartedAt = System.currentTimeMillis()
+                    isFullscreen = false
                 }
 
                 ChannelRegistrator(this).register()
@@ -152,9 +166,11 @@ class OngoingCallService : Service() {
             ACTION_TOGGLE_MUTE -> VoiceCallManager.toggleMicrophone()
 
             ACTION_UPDATE_STATE -> {
-                val muted = intent.getBooleanExtra(EXTRA_MIC_MUTED, false)
-                if (muted != isMicMuted) {
+                val muted = intent.getBooleanExtra(EXTRA_MIC_MUTED, isMicMuted)
+                val fullscreen = intent.getBooleanExtra(EXTRA_FULLSCREEN, isFullscreen)
+                if (muted != isMicMuted || fullscreen != isFullscreen) {
                     isMicMuted = muted
+                    isFullscreen = fullscreen
                     currentChannelName?.let { channelName ->
                         try {
                             NotificationManagerCompat.from(this)
@@ -217,7 +233,13 @@ class OngoingCallService : Service() {
             .setSmallIcon(R.drawable.ic_notification_monochrome)
             .setContentTitle(channelName)
             .setContentText(getStringBlocking(Res.string.voice_notification_ongoing_call))
-            .setStyle(NotificationCompat.CallStyle.forOngoingCall(caller, hangupIntent))
+            .apply {
+                if (isFullscreen) {
+                    addAction(0, getStringBlocking(Res.string.voice_action_disconnect), hangupIntent)
+                } else {
+                    setStyle(NotificationCompat.CallStyle.forOngoingCall(caller, hangupIntent))
+                }
+            }
             .addAction(
                 if (isMicMuted) R.drawable.ic_mic_24dp else R.drawable.ic_mic_off_24dp,
                 getStringBlocking(
@@ -235,7 +257,7 @@ class OngoingCallService : Service() {
             .setUsesChronometer(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
-                if (Build.VERSION.SDK_INT >= 36) {
+                if (Build.VERSION.SDK_INT >= 36 && !isFullscreen) {
                     // TODO update sdk and dont use the literal string value here (lazy solution prevailed)
                     extras.putBoolean("android.requestPromotedOngoing", true)
                 }

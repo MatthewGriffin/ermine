@@ -7,14 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import chat.stoat.api.StoatHttp
+import chat.stoat.api.routes.microservices.autumn.downloadTo
 import chat.stoat.composables.LocalSnackbarHostState
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.media_viewer_saved
-import io.ktor.client.request.get
-import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -45,7 +43,7 @@ actual fun rememberAudioFileActions(
                     ) ?: return@launch
 
                     resolver.openOutputStream(uri).use { stream ->
-                        stream?.write(StoatHttp.get(url).readRawBytes())
+                        stream?.let { downloadTo(url, it) }
                     }
                     resolver.update(
                         uri,
