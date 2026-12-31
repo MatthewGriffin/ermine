@@ -5669,10 +5669,10 @@ index d989b053..c30304d4 100644
  export { insecureUniqueId } from "./lib/unique";
 diff --git a/packages/client/components/common/lib/serverMedia.ts b/packages/client/components/common/lib/serverMedia.ts
 new file mode 100644
-index 00000000..5b4a5e97
+index 00000000..34f792ba
 --- /dev/null
 +++ b/packages/client/components/common/lib/serverMedia.ts
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,120 @@
 +import { createSignal, onMount } from "solid-js";
 +
 +import type { Client } from "stoat.js";
@@ -5691,7 +5691,13 @@ index 00000000..5b4a5e97
 +  own?: boolean;
 +};
 +
-+export type ServerSound = { name: string; file: string; ms: number };
++export type ServerSound = {
++  name: string;
++  file: string;
++  ms: number;
++  /** Sounds that were added together */
++  pack?: string;
++};
 +
 +type ServerMedia = { stickers: ServerSticker[]; sounds: ServerSound[] };
 +
@@ -6466,215 +6472,57 @@ index 75a409fb..0434a07d 100644
  /**
   * Styles for the content container
   */
-diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
+diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/Fold.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/Fold.tsx
 new file mode 100644
-index 00000000..415c3b4a
+index 00000000..f534d8a3
 --- /dev/null
-+++ b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
-@@ -0,0 +1,305 @@
-+import { For, type JSX, Show, createMemo, createSignal } from "solid-js";
++++ b/packages/client/components/ui/components/features/messaging/composition/picker/Fold.tsx
+@@ -0,0 +1,121 @@
++import type { JSX } from "solid-js";
 +
-+import { Trans, useLingui } from "@lingui/solid/macro";
 +import { styled } from "styled-system/jsx";
 +
-+import { useClient } from "@revolt/client";
-+import {
-+  type ServerSticker,
-+  serverMediaUrl,
-+  useDevice,
-+  useStickers,
-+} from "@revolt/common";
 +import { useState } from "@revolt/state";
-+import { Text, TextField } from "@revolt/ui/components/design";
 +import { Symbol } from "@revolt/ui/components/utils/Symbol";
 +
 +/**
-+ * Pick one of your own stickers, or one that everyone has
++ * A part of a list that can be folded away, which this device remembers
 + */
-+export function StickerPicker(props: {
-+  onSticker: (sticker: ServerSticker) => void;
++export function Fold(props: {
++  id: string;
++  title: JSX.Element;
++  count: number;
++  /** Smaller, for a part inside of another one */
++  pack?: boolean;
++  /** Opens everything, as searching looks in the folded ones too */
++  searching: boolean;
++  children: JSX.Element;
 +}) {
-+  const { t } = useLingui();
-+  const { isMobile } = useDevice();
 +  const state = useState();
-+  const all = useStickers(useClient());
-+  const [filter, setFilter] = createSignal("");
-+
-+  const stickers = createMemo(() =>
-+    all().filter((sticker) =>
-+      `${sticker.pack ?? ""}\n${sticker.name}`.includes(
-+        filter().toLowerCase().trim(),
-+      ),
-+    ),
-+  );
-+
-+  /** By pack, with the ones without a pack first */
-+  const packs = (own: boolean) => {
-+    const groups = new Map<string, ServerSticker[]>();
-+    for (const sticker of stickers()) {
-+      if (!!sticker.own !== own) continue;
-+      const pack = sticker.pack ?? "";
-+      groups.set(pack, [...(groups.get(pack) ?? []), sticker]);
-+    }
-+    return [...groups].sort(([a], [b]) => (a < b ? -1 : 1));
-+  };
-+  const own = createMemo(() => packs(true));
-+  const shared = createMemo(() => packs(false));
-+
-+  const count = (packs: [string, ServerSticker[]][]) =>
-+    packs.reduce((total, [, inPack]) => total + inPack.length, 0);
-+
-+  /** A part that can be folded away, which this device remembers */
-+  const Fold = (part: {
-+    id: string;
-+    title: JSX.Element;
-+    count: number;
-+    pack?: boolean;
-+    children: JSX.Element;
-+  }) => {
-+    const id = () => `stickers:${part.id}`;
-+    // Searching looks in the folded ones too
-+    const searching = () => !!filter().trim();
-+    const open = () => searching() || state.layout.getSectionState(id(), true);
-+
-+    return (
-+      <div>
-+        <Heading
-+          type="button"
-+          pack={part.pack}
-+          aria-expanded={open()}
-+          disabled={searching()}
-+          onClick={() => state.layout.toggleSectionState(id(), true)}
-+        >
-+          <Arrow open={open()} aria-hidden="true">
-+            <Symbol size={20}>keyboard_arrow_down</Symbol>
-+          </Arrow>
-+          <Title>{part.title}</Title>
-+          <Count>{part.count}</Count>
-+        </Heading>
-+        <Folding open={open()}>
-+          <div>{part.children}</div>
-+        </Folding>
-+      </div>
-+    );
-+  };
-+
-+  const Packs = (list: { of: string; packs: [string, ServerSticker[]][] }) => (
-+    <For each={list.packs}>
-+      {([pack, inPack]) => {
-+        const stickers = (
-+          <Grid>
-+            <For each={inPack}>
-+              {(sticker) => (
-+                <Item
-+                  type="button"
-+                  title={sticker.name}
-+                  aria-label={sticker.name}
-+                  onClick={() => props.onSticker(sticker)}
-+                >
-+                  <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
-+                </Item>
-+              )}
-+            </For>
-+          </Grid>
-+        );
-+        return pack ? (
-+          <Fold
-+            pack
-+            id={`${list.of}/${pack}`}
-+            title={pack}
-+            count={inPack.length}
-+          >
-+            {stickers}
-+          </Fold>
-+        ) : (
-+          stickers
-+        );
-+      }}
-+    </For>
-+  );
++  const open = () =>
++    props.searching || state.layout.getSectionState(props.id, true);
 +
 +  return (
-+    <Stack>
-+      <Search>
-+        <TextField
-+          autoFocus={!isMobile}
-+          variant="outlined"
-+          placeholder={t`Search for stickers...`}
-+          value={filter()}
-+          onInput={(e) => setFilter(e.currentTarget.value)}
-+        />
-+      </Search>
-+      <Scroll>
-+        <Show when={own().length}>
-+          <Fold id="own" title={<Trans>Only you</Trans>} count={count(own())}>
-+            <Packs of="own" packs={own()} />
-+          </Fold>
-+        </Show>
-+        <Show when={shared().length}>
-+          <Show
-+            when={own().length}
-+            fallback={<Packs of="everyone" packs={shared()} />}
-+          >
-+            <Fold
-+              id="everyone"
-+              title={<Trans>Everyone</Trans>}
-+              count={count(shared())}
-+            >
-+              <Packs of="everyone" packs={shared()} />
-+            </Fold>
-+          </Show>
-+        </Show>
-+      </Scroll>
-+      <Show when={!stickers().length}>
-+        <Empty>
-+          <Text class="body">
-+            <Trans>No stickers found</Trans>
-+          </Text>
-+        </Empty>
-+      </Show>
-+    </Stack>
++    <div>
++      <Heading
++        type="button"
++        pack={props.pack}
++        aria-expanded={open()}
++        disabled={props.searching}
++        onClick={() => state.layout.toggleSectionState(props.id, true)}
++      >
++        <Arrow open={open()} aria-hidden="true">
++          <Symbol size={20}>keyboard_arrow_down</Symbol>
++        </Arrow>
++        <Title>{props.title}</Title>
++        <Count>{props.count}</Count>
++      </Heading>
++      <Folding open={open()}>
++        <div>{props.children}</div>
++      </Folding>
++    </div>
 +  );
 +}
-+
-+const Stack = styled("div", {
-+  base: {
-+    minHeight: 0,
-+    flexGrow: 1,
-+    display: "flex",
-+    flexDirection: "column",
-+    gap: "var(--gap-md)",
-+  },
-+});
-+
-+const Search = styled("div", {
-+  base: {
-+    display: "flex",
-+    flexDirection: "column",
-+    padding: "0 var(--gap-md)",
-+  },
-+});
-+
-+// Directives such as use:scrollable do nothing on styled components
-+const Scroll = styled("div", {
-+  base: {
-+    minHeight: 0,
-+    flexShrink: 1,
-+    overflowX: "hidden",
-+    overflowY: "auto",
-+    overscrollBehavior: "contain",
-+    scrollbarColor: "var(--md-sys-color-primary) transparent",
-+    padding: "0 var(--gap-md)",
-+  },
-+});
-+
-+const Grid = styled("div", {
-+  base: {
-+    display: "grid",
-+    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
-+    gap: "var(--gap-sm)",
-+  },
-+});
 +
 +const Heading = styled("button", {
 +  base: {
@@ -6749,6 +6597,187 @@ index 00000000..415c3b4a
 +      true: { gridTemplateRows: "1fr", visibility: "visible" },
 +      false: { gridTemplateRows: "0fr", visibility: "hidden" },
 +    },
++  },
++});
+diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
+new file mode 100644
+index 00000000..54f2ae12
+--- /dev/null
++++ b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
+@@ -0,0 +1,201 @@
++import { For, Show, createMemo, createSignal } from "solid-js";
++
++import { Trans, useLingui } from "@lingui/solid/macro";
++import { styled } from "styled-system/jsx";
++
++import { useClient } from "@revolt/client";
++import {
++  type ServerSticker,
++  serverMediaUrl,
++  useDevice,
++  useStickers,
++} from "@revolt/common";
++import { Text, TextField } from "@revolt/ui/components/design";
++
++import { Fold } from "./Fold";
++
++/**
++ * Pick one of your own stickers, or one that everyone has
++ */
++export function StickerPicker(props: {
++  onSticker: (sticker: ServerSticker) => void;
++}) {
++  const { t } = useLingui();
++  const { isMobile } = useDevice();
++  const all = useStickers(useClient());
++  const [filter, setFilter] = createSignal("");
++
++  const stickers = createMemo(() =>
++    all().filter((sticker) =>
++      `${sticker.pack ?? ""}\n${sticker.name}`.includes(
++        filter().toLowerCase().trim(),
++      ),
++    ),
++  );
++
++  /** By pack, with the ones without a pack first */
++  const packs = (own: boolean) => {
++    const groups = new Map<string, ServerSticker[]>();
++    for (const sticker of stickers()) {
++      if (!!sticker.own !== own) continue;
++      const pack = sticker.pack ?? "";
++      groups.set(pack, [...(groups.get(pack) ?? []), sticker]);
++    }
++    return [...groups].sort(([a], [b]) => (a < b ? -1 : 1));
++  };
++  const own = createMemo(() => packs(true));
++  const shared = createMemo(() => packs(false));
++
++  const searching = () => !!filter().trim();
++  const count = (packs: [string, ServerSticker[]][]) =>
++    packs.reduce((total, [, inPack]) => total + inPack.length, 0);
++
++  const Packs = (list: { of: string; packs: [string, ServerSticker[]][] }) => (
++    <For each={list.packs}>
++      {([pack, inPack]) => {
++        const stickers = (
++          <Grid>
++            <For each={inPack}>
++              {(sticker) => (
++                <Item
++                  type="button"
++                  title={sticker.name}
++                  aria-label={sticker.name}
++                  onClick={() => props.onSticker(sticker)}
++                >
++                  <img src={serverMediaUrl(sticker)} alt="" loading="lazy" />
++                </Item>
++              )}
++            </For>
++          </Grid>
++        );
++        return pack ? (
++          <Fold
++            pack
++            searching={searching()}
++            id={`stickers:${list.of}/${pack}`}
++            title={pack}
++            count={inPack.length}
++          >
++            {stickers}
++          </Fold>
++        ) : (
++          stickers
++        );
++      }}
++    </For>
++  );
++
++  return (
++    <Stack>
++      <Search>
++        <TextField
++          autoFocus={!isMobile}
++          variant="outlined"
++          placeholder={t`Search for stickers...`}
++          value={filter()}
++          onInput={(e) => setFilter(e.currentTarget.value)}
++        />
++      </Search>
++      <Scroll>
++        <Show when={own().length}>
++          <Fold
++            id="stickers:own"
++            searching={searching()}
++            title={<Trans>Only you</Trans>}
++            count={count(own())}
++          >
++            <Packs of="own" packs={own()} />
++          </Fold>
++        </Show>
++        <Show when={shared().length}>
++          <Show
++            when={own().length}
++            fallback={<Packs of="everyone" packs={shared()} />}
++          >
++            <Fold
++              id="stickers:everyone"
++              searching={searching()}
++              title={<Trans>Everyone</Trans>}
++              count={count(shared())}
++            >
++              <Packs of="everyone" packs={shared()} />
++            </Fold>
++          </Show>
++        </Show>
++      </Scroll>
++      <Show when={!stickers().length}>
++        <Empty>
++          <Text class="body">
++            <Trans>No stickers found</Trans>
++          </Text>
++        </Empty>
++      </Show>
++    </Stack>
++  );
++}
++
++const Stack = styled("div", {
++  base: {
++    minHeight: 0,
++    flexGrow: 1,
++    display: "flex",
++    flexDirection: "column",
++    gap: "var(--gap-md)",
++  },
++});
++
++const Search = styled("div", {
++  base: {
++    display: "flex",
++    flexDirection: "column",
++    padding: "0 var(--gap-md)",
++  },
++});
++
++// Directives such as use:scrollable do nothing on styled components
++const Scroll = styled("div", {
++  base: {
++    minHeight: 0,
++    flexShrink: 1,
++    overflowX: "hidden",
++    overflowY: "auto",
++    overscrollBehavior: "contain",
++    scrollbarColor: "var(--md-sys-color-primary) transparent",
++    padding: "0 var(--gap-md)",
++  },
++});
++
++const Grid = styled("div", {
++  base: {
++    display: "grid",
++    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
++    gap: "var(--gap-sm)",
 +  },
 +});
 +
@@ -6834,22 +6863,31 @@ index 9e66efca..9e1cf918 100644
        <Text class="title">
 diff --git a/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
 new file mode 100644
-index 00000000..a15a2e78
+index 00000000..d0c07fb2
 --- /dev/null
 +++ b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
-@@ -0,0 +1,126 @@
-+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+@@ -0,0 +1,204 @@
++import {
++  For,
++  Show,
++  createMemo,
++  createSignal,
++  onCleanup,
++  onMount,
++} from "solid-js";
 +import { Portal } from "solid-js/web";
 +
 +import { autoUpdate, flip, offset, shift } from "@floating-ui/dom";
-+import { useLingui } from "@lingui/solid/macro";
++import { Trans, useLingui } from "@lingui/solid/macro";
 +import { useFloating } from "solid-floating-ui";
 +import { styled } from "styled-system/jsx";
 +
 +import { type ServerSound, useServerMedia } from "@revolt/common";
 +import { useVoice } from "@revolt/rtc";
-+import { Button, IconButton } from "@revolt/ui/components/design";
++import { Button, IconButton, TextField } from "@revolt/ui/components/design";
 +import { Symbol } from "@revolt/ui/components/utils/Symbol";
++
++import { Fold } from "../../messaging/composition/picker/Fold";
 +
 +/**
 + * Opens the server's own sounds, which play for everyone in the call
@@ -6899,6 +6937,7 @@ index 00000000..a15a2e78
 +  sounds: ServerSound[];
 +  onClose: () => void;
 +}) {
++  const { t } = useLingui();
 +  const voice = useVoice();
 +  const [floating, setFloating] = createSignal<HTMLDivElement>();
 +  const position = useFloating(() => props.anchor, floating, {
@@ -6924,17 +6963,24 @@ index 00000000..a15a2e78
 +    removeEventListener("keydown", onKeyDown);
 +  });
 +
-+  return (
-+    <Panel
-+      ref={setFloating}
-+      use:scrollable
-+      style={{
-+        position: position.strategy,
-+        top: `${position.y ?? 0}px`,
-+        left: `${position.x ?? 0}px`,
-+      }}
-+    >
-+      <For each={props.sounds}>
++  const [filter, setFilter] = createSignal("");
++  const searching = () => !!filter().trim();
++
++  /** By pack, with the ones without a pack first */
++  const packs = createMemo(() => {
++    const wanted = filter().toLowerCase().trim();
++    const groups = new Map<string, ServerSound[]>();
++    for (const sound of props.sounds) {
++      const pack = sound.pack ?? "";
++      if (!`${pack}\n${sound.name}`.includes(wanted)) continue;
++      groups.set(pack, [...(groups.get(pack) ?? []), sound]);
++    }
++    return [...groups].sort(([a], [b]) => (a < b ? -1 : 1));
++  });
++
++  const Buttons = (list: { sounds: ServerSound[] }) => (
++    <Row>
++      <For each={list.sounds}>
 +        {(sound) => (
 +          <Button
 +            size="sm"
@@ -6945,24 +6991,85 @@ index 00000000..a15a2e78
 +          </Button>
 +        )}
 +      </For>
++    </Row>
++  );
++
++  return (
++    <Panel
++      ref={setFloating}
++      style={{
++        position: position.strategy,
++        top: `${position.y ?? 0}px`,
++        left: `${position.x ?? 0}px`,
++      }}
++    >
++      <Show when={props.sounds.length > MANY}>
++        <TextField
++          variant="outlined"
++          placeholder={t`Search for sounds...`}
++          value={filter()}
++          onInput={(e) => setFilter(e.currentTarget.value)}
++        />
++      </Show>
++      <List>
++        <For each={packs()}>
++          {([pack, inPack]) =>
++            pack ? (
++              <Fold
++                pack
++                id={`sounds:${pack}`}
++                title={pack}
++                count={inPack.length}
++                searching={searching()}
++              >
++                <Buttons sounds={inPack} />
++              </Fold>
++            ) : (
++              <Buttons sounds={inPack} />
++            )
++          }
++        </For>
++        <Show when={!packs().length}>
++          <Trans>No sounds found</Trans>
++        </Show>
++      </List>
 +    </Panel>
 +  );
 +}
 +
++/** With fewer sounds than this, they can all be seen without searching */
++const MANY = 12;
++
 +const Panel = styled("div", {
 +  base: {
 +    zIndex: 10,
-+    width: "340px",
++    width: "360px",
 +    maxWidth: "calc(100vw - 16px)",
-+    maxHeight: "260px",
++    maxHeight: "min(420px, 60vh)",
 +    display: "flex",
-+    flexWrap: "wrap",
++    flexDirection: "column",
 +    gap: "var(--gap-md)",
 +    padding: "var(--gap-lg)",
 +    borderRadius: "var(--borderRadius-lg)",
 +    boxShadow: "0 0 3px var(--md-sys-color-shadow)",
++    color: "var(--md-sys-color-on-surface)",
 +    background: "var(--md-sys-color-surface-container-high)",
 +  },
++});
++
++// Directives such as use:scrollable do nothing on styled components
++const List = styled("div", {
++  base: {
++    minHeight: 0,
++    overflowX: "hidden",
++    overflowY: "auto",
++    overscrollBehavior: "contain",
++    scrollbarColor: "var(--md-sys-color-primary) transparent",
++  },
++});
++
++const Row = styled("div", {
++  base: { display: "flex", flexWrap: "wrap", gap: "var(--gap-md)" },
 +});
 diff --git a/packages/client/components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx b/packages/client/components/ui/components/features/voice/callCard/VoiceCallCardActions.tsx
 index 619d5e5f..eb630b5d 100644

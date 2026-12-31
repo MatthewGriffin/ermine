@@ -38,7 +38,7 @@ data class ServerSticker(
 }
 
 @Serializable
-data class ServerSound(val name: String, val file: String, val ms: Long) {
+data class ServerSound(val name: String, val file: String, val ms: Long, val pack: String? = null) {
     val url get() = serverMediaUrl(file)
 }
 
