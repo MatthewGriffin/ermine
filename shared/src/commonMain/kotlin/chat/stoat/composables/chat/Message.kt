@@ -479,18 +479,20 @@ fun Message(
                                     GigamojiState.None -> 1f
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
-                                if (mdAst != null) {
-                                    ChatMarkdown(
-                                        mdAst,
-                                        serverId = StoatAPI.channelCache[message.channel]?.server,
-                                        fontSizeMultiplier = fontSizeMultiplier,
-                                    )
-                                } else {
-                                    ChatMarkdown(
-                                        content = content,
-                                        serverId = StoatAPI.channelCache[message.channel]?.server,
-                                        fontSizeMultiplier = fontSizeMultiplier,
-                                    )
+                                SelectableWithMouse {
+                                    if (mdAst != null) {
+                                        ChatMarkdown(
+                                            mdAst,
+                                            serverId = StoatAPI.channelCache[message.channel]?.server,
+                                            fontSizeMultiplier = fontSizeMultiplier,
+                                        )
+                                    } else {
+                                        ChatMarkdown(
+                                            content = content,
+                                            serverId = StoatAPI.channelCache[message.channel]?.server,
+                                            fontSizeMultiplier = fontSizeMultiplier,
+                                        )
+                                    }
                                 }
                             }
                         }

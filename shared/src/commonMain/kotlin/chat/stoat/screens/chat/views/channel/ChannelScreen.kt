@@ -131,6 +131,7 @@ import chat.stoat.composables.LocalSnackbarHostState
 import chat.stoat.composables.chat.DateDivider
 import chat.stoat.composables.chat.Message
 import chat.stoat.composables.chat.MessageField
+import chat.stoat.composables.chat.MessageMenuArea
 import chat.stoat.composables.chat.SystemMessage
 import chat.stoat.composables.emoji.ComposerPicker
 import chat.stoat.composables.emoji.ComposerPickerButtons
@@ -160,8 +161,6 @@ import chat.stoat.core.designsystem.theme.StoatTweenFloat
 import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.internals.FileArgs
 import chat.stoat.internals.Platform
-import chat.stoat.voice.VoiceCalls
-import org.koin.compose.koinInject
 import chat.stoat.internals.extensions.rememberChannelPermissions
 import chat.stoat.internals.extensions.zero
 import chat.stoat.navigation.BackHandler
@@ -197,6 +196,7 @@ import chat.stoat.shared.resources.voice_start_call
 import chat.stoat.sheets.ChannelInfoSheet
 import chat.stoat.sheets.MessageContextSheet
 import chat.stoat.sheets.ReactSheet
+import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
 import com.valentinilk.shimmer.ShimmerBounds
 import com.valentinilk.shimmer.rememberShimmer
@@ -242,6 +242,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 
@@ -1226,32 +1227,42 @@ fun ChannelScreen(
                                         ) {
                                             when (item) {
                                                 is ChannelScreenItem.RegularMessage -> {
-                                                    RegularMessage(
-                                                        item.message,
-                                                        viewModel.channel,
-                                                        drawerIsOpen = drawerIsOpen,
-                                                        setDrawerGestureEnabled = {
-                                                            setDrawerGestureEnabled(it)
-                                                        },
-                                                        setDisableScroll = {
-                                                            disableScroll = it
-                                                        },
-                                                        showMessageBottomSheet = {
-                                                            messageContextSheetTarget = it
+                                                    MessageMenuArea(
+                                                        message = item.message,
+                                                        canReply = channelPermissions has PermissionBit.SendMessage,
+                                                        onReply = { item.message.id?.let { scope.launch { viewModel.addReplyTo(it) } } },
+                                                        onMore = {
+                                                            messageContextSheetTarget = item.message.id.orEmpty()
                                                             messageContextSheetShown = true
                                                         },
-                                                        showReactBottomSheet = {
-                                                            item.message.id?.let {
-                                                                reactSheetTarget = it
-                                                                reactSheetShown = true
-                                                            }
-                                                        },
-                                                        putTextAtCursorPosition = viewModel::putAtCursorPosition,
-                                                        replyToMessage = viewModel::addReplyTo,
-                                                        jumpToMessage = viewModel::requestJump,
-                                                        scope = scope,
-                                                        mdAst = item.mdAst
-                                                    )
+                                                    ) {
+                                                        RegularMessage(
+                                                            item.message,
+                                                            viewModel.channel,
+                                                            drawerIsOpen = drawerIsOpen,
+                                                            setDrawerGestureEnabled = {
+                                                                setDrawerGestureEnabled(it)
+                                                            },
+                                                            setDisableScroll = {
+                                                                disableScroll = it
+                                                            },
+                                                            showMessageBottomSheet = {
+                                                                messageContextSheetTarget = it
+                                                                messageContextSheetShown = true
+                                                            },
+                                                            showReactBottomSheet = {
+                                                                item.message.id?.let {
+                                                                    reactSheetTarget = it
+                                                                    reactSheetShown = true
+                                                                }
+                                                            },
+                                                            putTextAtCursorPosition = viewModel::putAtCursorPosition,
+                                                            replyToMessage = viewModel::addReplyTo,
+                                                            jumpToMessage = viewModel::requestJump,
+                                                            scope = scope,
+                                                            mdAst = item.mdAst
+                                                        )
+                                                    }
                                                 }
 
                                                 is ChannelScreenItem.ProspectiveMessage -> {

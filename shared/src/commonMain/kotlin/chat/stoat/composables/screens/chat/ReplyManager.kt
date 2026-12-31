@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import chat.stoat.composables.chat.textWithNames
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ULID
 import chat.stoat.api.routes.channel.SendMessageReply
@@ -70,7 +71,7 @@ fun replyContentText(message: Message): String {
     return if (message.content.isNullOrBlank()) {
         stringResource(Res.string.reply_message_empty_has_attachments)
     } else {
-        message.content!!
+        textWithNames(message)
     }
 }
 

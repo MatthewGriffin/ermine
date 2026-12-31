@@ -149,7 +149,7 @@ fun InReplyTo(
                     )
                 } else {
                     Text(
-                        text = message.content!!,
+                        text = textWithNames(message),
                         fontSize = 12.sp,
                         color = contentColor.copy(alpha = 0.7f),
                         maxLines = 1,

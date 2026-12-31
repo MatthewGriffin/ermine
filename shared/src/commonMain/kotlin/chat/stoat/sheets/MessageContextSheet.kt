@@ -36,18 +36,19 @@ import chat.stoat.api.internals.Roles
 import chat.stoat.api.internals.has
 import chat.stoat.api.routes.channel.deleteMessage
 import chat.stoat.api.routes.channel.pinMessage
-import chat.stoat.api.routes.channel.unpinMessage
-import chat.stoat.core.model.schemas.ChannelType
-import chat.stoat.internals.extensions.rememberChannelPermissions
 import chat.stoat.api.routes.channel.react
+import chat.stoat.api.routes.channel.unpinMessage
 import chat.stoat.callbacks.UiCallbacks
 import chat.stoat.composables.chat.Message
+import chat.stoat.composables.chat.textWithNames
+import chat.stoat.composables.chat.webLinkTo
 import chat.stoat.core.designsystem.components.SheetButton
 import chat.stoat.core.designsystem.components.StoatButtonDefaults
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
-import chat.stoat.core.model.data.STOAT_WEB_APP
+import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.internals.Platform
+import chat.stoat.internals.extensions.rememberChannelPermissions
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
@@ -67,11 +68,11 @@ import chat.stoat.shared.resources.message_context_sheet_actions_edit
 import chat.stoat.shared.resources.message_context_sheet_actions_mark_unread
 import chat.stoat.shared.resources.message_context_sheet_actions_pin
 import chat.stoat.shared.resources.message_context_sheet_actions_pin_failed
-import chat.stoat.shared.resources.message_context_sheet_actions_unpin
-import chat.stoat.shared.resources.message_context_sheet_actions_unpin_failed
 import chat.stoat.shared.resources.message_context_sheet_actions_react
 import chat.stoat.shared.resources.message_context_sheet_actions_reply
 import chat.stoat.shared.resources.message_context_sheet_actions_report
+import chat.stoat.shared.resources.message_context_sheet_actions_unpin
+import chat.stoat.shared.resources.message_context_sheet_actions_unpin_failed
 import chat.stoat.shared.resources.share
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -163,7 +164,7 @@ fun MessageContextSheet(
                             shareSheetState.hide()
                         }
                         coroutineScope.launch {
-                            clipboardManager.setText(AnnotatedString(message.content!!))
+                            clipboardManager.setText(AnnotatedString(textWithNames(message)))
                             onHideSheet()
                         }
                     }
@@ -197,15 +198,7 @@ fun MessageContextSheet(
                             return@SheetButton
                         }
 
-                        val serverId = StoatAPI.channelCache[message.channel]?.server
-                        val messagePath = if (serverId != null) {
-                            "/server/$serverId/channel/${message.channel}/${message.id}"
-                        } else {
-                            "/channel/${message.channel}/${message.id}"
-                        }
-                        val messageLink = "$STOAT_WEB_APP$messagePath"
-
-                        clipboardManager.setText(AnnotatedString(messageLink))
+                        clipboardManager.setText(AnnotatedString(webLinkTo(message)))
                         if (Platform.needsShowClipboardNotification()) {
                             toaster.show(messageContextSheetActionsCopyLinkCopiedText)
                         }

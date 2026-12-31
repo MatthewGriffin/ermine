@@ -9,6 +9,7 @@ import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.core.model.schemas.Message
 import chat.stoat.core.model.schemas.User
 import chat.stoat.c2dm.NotificationDeepLink
+import chat.stoat.composables.chat.textWithNames
 import chat.stoat.internals.StoatWebLink
 import chat.stoat.persistence.KVStorage
 import chat.stoat.platform.LOCAL_NOTIFICATIONS_KEY
@@ -96,17 +97,7 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
     }
 
     private suspend fun text(message: Message): String {
-        val server = StoatAPI.channelCache[message.channel]?.server
-        val content = readableText(
-            message.content.orEmpty(),
-            user = { id ->
-                server?.let { StoatAPI.members.getMember(it, id) }?.nickname
-                    ?: StoatAPI.userCache[id]?.let { User.resolveDefaultName(it) }
-            },
-            role = { id -> StoatAPI.serverCache[server]?.roles?.get(id)?.name },
-            channel = { id -> StoatAPI.channelCache[id]?.name },
-            emoji = { id -> StoatAPI.emojiCache[id]?.name },
-        )
+        val content = readableText(message.content.orEmpty()) { textWithNames(message, it, unknown = "…") }
         return when {
             content.isNotBlank() -> content
             !message.attachments.isNullOrEmpty() -> getString(Res.string.reply_message_empty_has_attachments)
@@ -115,32 +106,11 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
     }
 }
 
-private const val ID = "([0-9A-HJKMNP-TV-Z]{26})"
-private val USER = Regex("<@$ID>")
-private val ROLE = Regex("<%$ID>")
-private val CHANNEL = Regex("<#$ID>")
-private val EMOJI = Regex(":$ID:")
 private val SPOILER = Regex("!!.+?!!", RegexOption.DOT_MATCHES_ALL)
 private val BOLD = Regex("\\*\\*(.+?)\\*\\*")
 
-/** Turns a message into plain text, with names in place of IDs. */
-internal fun readableText(
-    content: String,
-    user: (String) -> String?,
-    role: (String) -> String?,
-    channel: (String) -> String?,
-    emoji: (String) -> String?,
-): String {
-    fun String.name(pattern: Regex, sign: String, end: String = "", find: (String) -> String?) =
-        replace(pattern) { "$sign${find(it.groupValues[1]) ?: "…"}$end" }
-
-    return content
-        .replace(SPOILER, "▒▒▒▒")
-        .replace(BOLD, "$1")
-        .name(USER, "@", find = user)
-        .name(ROLE, "@", find = role)
-        .name(CHANNEL, "#", find = channel)
-        .name(EMOJI, ":", ":", emoji)
+/** Turns a message into short, plain text. */
+internal fun readableText(content: String, withNames: (String) -> String): String =
+    withNames(content.replace(SPOILER, "▒▒▒▒").replace(BOLD, "$1"))
         .trim()
         .let { if (it.length > 300) it.take(299) + "…" else it }
-}
