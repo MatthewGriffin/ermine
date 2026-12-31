@@ -67,6 +67,7 @@ class DesktopErrorReporter : ErrorReporter {
 }
 
 class DesktopPushNotifications : PushNotifications {
+    override val isSupported = false
     override fun areNotificationsEnabled() = false
     override fun isPushServiceAvailable() = false
     override suspend fun fetchSubscription(): PushSubscription? = null

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -140,6 +141,8 @@ private fun TitleButton(
             .background(background)
             .pointerInput(nativeTitleBar) { nativeTitleBar?.let { giveMouseTo(it, system = false) } }
             .hoverable(interactions)
+            // Or Tab gets here first, and Enter closes the window
+            .focusProperties { canFocus = false }
             .clickable(interactions, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
     ) {

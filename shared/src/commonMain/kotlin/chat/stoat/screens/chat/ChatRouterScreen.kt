@@ -160,7 +160,9 @@ class ChatRouterViewModel(
 
             val hasNotificationPermission = pushNotifications.areNotificationsEnabled()
             val rejectedPush = kvStorage.getBoolean("pushNotificationsRejected") == true
-            if (!hasNotificationPermission && !rejectedPush) {
+            if (!pushNotifications.isSupported) {
+                // Nothing to ask for
+            } else if (!hasNotificationPermission && !rejectedPush) {
                 showNotificationRationale = true
             } else if (
                 hasNotificationPermission && !rejectedPush &&

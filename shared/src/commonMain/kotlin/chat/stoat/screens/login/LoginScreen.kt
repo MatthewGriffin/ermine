@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +57,7 @@ import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
 import chat.stoat.core.model.data.STOAT_WEB_APP
+import chat.stoat.internals.Platform
 import chat.stoat.navigation.Navigator
 import chat.stoat.navigation.Route
 import chat.stoat.persistence.KVStorage
@@ -177,6 +180,9 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
         viewModel.doLogin()
     }
 
+    // Not on phones, where the keyboard would cover half of the screen right away
+    val emailFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (Platform.usesMouseAndKeyboard()) emailFocus.requestFocus() }
 
     LaunchedEffect(viewModel.navigateTo) {
         when (viewModel.navigateTo) {
@@ -244,6 +250,7 @@ fun LoginScreen(navigator: Navigator, viewModel: LoginViewModel = koinViewModel(
                     onChange = viewModel::setEmail,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(emailFocus)
                         .padding(top = 24.dp, bottom = 12.dp)
                         .semantics {
                             contentType = ContentType.EmailAddress

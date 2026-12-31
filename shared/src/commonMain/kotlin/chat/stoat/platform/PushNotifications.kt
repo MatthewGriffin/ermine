@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 
 /** Push notification access for this device. */
 interface PushNotifications {
+    /** Whether this app can show notifications at all, and so whether to ask for permission. */
+    val isSupported: Boolean get() = true
+
     fun areNotificationsEnabled(): Boolean
 
     /** Whether the push service this platform relies on is available, e.g. Google Play Services. */

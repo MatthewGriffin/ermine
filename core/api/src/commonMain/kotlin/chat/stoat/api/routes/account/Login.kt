@@ -5,7 +5,6 @@ import chat.stoat.api.StoatHttp
 import chat.stoat.api.StoatJson
 import chat.stoat.api.api
 import chat.stoat.api.internals.friendlySessionName
-import co.touchlab.kermit.Logger
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -156,7 +155,6 @@ suspend fun negotiateAuthentication(email: String, password: String): EmailPassw
     }
 
     val responseContent = response.bodyAsText()
-    Logger.d { "negotiateAuthentication: $responseContent" }
 
     try {
         val error = StoatJson.decodeFromString(StoatAPIError.serializer(), responseContent)
@@ -206,7 +204,6 @@ suspend fun authenticateWithMfaTotpCode(
     }
 
     val responseContent = response.bodyAsText()
-    Logger.d { "authenticateWithMfaTotpCode: $responseContent" }
 
     return EmailPasswordAssessment(
         firstUserHints = StoatJson.decodeFromString(UserHints.serializer(), responseContent)
@@ -230,7 +227,6 @@ suspend fun authenticateWithMfaRecoveryCode(
     }
 
     val responseContent = response.bodyAsText()
-    Logger.d { "authenticateWithMfaRecoveryCode: $responseContent" }
 
     return EmailPasswordAssessment(
         firstUserHints = StoatJson.decodeFromString(UserHints.serializer(), responseContent)
