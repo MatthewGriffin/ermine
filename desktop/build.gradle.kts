@@ -1,5 +1,8 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.jar.Attributes
+import java.util.jar.JarOutputStream
+import java.util.jar.Manifest
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -42,7 +45,6 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "chat.stoat.desktop.MainKt"
-        // The launcher that Java 21 packages crashes on some Linux systems
         System.getenv("PACKAGING_JDK")?.let { javaHome = it }
 
         // Tells the app that it's a real build, see Main.kt
@@ -70,6 +72,31 @@ compose.desktop {
             configurationFiles.from(project.file("proguard-rules.pro"))
             // FIXME: ProGuard's optimizer emits weird bytecode for large composables
             optimize.set(false)
+        }
+    }
+}
+
+// Launchers from before Java 27 crash on Linux when their list of files is long and the system is
+// short on room for pipes (JDK-8380085). So the list goes into a file of its own, which Java reads.
+if (System.getProperty("os.name") == "Linux") {
+    val packagedFiles = layout.buildDirectory.dir("compose/binaries/main/app/Ermine/lib/app")
+    tasks.matching { it.name == "createDistributable" }.configureEach {
+        doLast {
+            val folder = packagedFiles.get().asFile
+            val settings = folder.resolve("Ermine.cfg")
+            val prefix = "app.classpath=\$APPDIR/"
+            val (files, rest) = settings.readLines().partition { it.startsWith(prefix) }
+            val manifest = Manifest().apply {
+                mainAttributes[Attributes.Name.MANIFEST_VERSION] = "1.0"
+                mainAttributes[Attributes.Name.CLASS_PATH] = files.joinToString(" ") { it.removePrefix(prefix) }
+            }
+            JarOutputStream(folder.resolve("classpath.jar").outputStream(), manifest).close()
+            settings.writeText(
+                rest.joinToString("\n", postfix = "\n") {
+                    if (it == "[Application]") "$it\n${prefix}classpath.jar" else it
+                }
+            )
+            check(files.size > 1 && settings.length() < 2_000) { "The launcher's list of files is still long" }
         }
     }
 }
