@@ -15,23 +15,16 @@ import chat.stoat.api.StoatJson
 import chat.stoat.api.internals.ChannelUtils
 import chat.stoat.api.routes.custom.ServerSound
 import chat.stoat.api.routes.custom.fetchServerMediaFile
-import chat.stoat.api.routes.misc.LiveKitNode
-import chat.stoat.api.routes.misc.Root
-import chat.stoat.api.routes.misc.getRootRoute
 import chat.stoat.api.routes.voice.JoinCallResponse
-import chat.stoat.api.routes.voice.joinCall
 import chat.stoat.composables.voice.VoiceSound
 import chat.stoat.composables.voice.VoiceSoundPlayer
 import chat.stoat.services.OngoingCallService
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.voice_error_generic
-import chat.stoat.shared.resources.voice_error_no_nodes
-import chat.stoat.shared.resources.voice_error_not_supported
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
-import io.ktor.http.isSuccess
 import io.livekit.android.AudioOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.LiveKitOverrides
@@ -45,37 +38,16 @@ import io.livekit.android.room.track.RemoteAudioTrack
 import io.livekit.android.room.track.ScreenSharePresets
 import io.livekit.android.room.track.Track
 import io.livekit.android.util.flow
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import org.jetbrains.compose.resources.StringResource
-
-enum class VoiceAudioTarget {
-    USER,
-    STREAM,
-}
-
-@Serializable
-data class VoiceAudioSettings(
-    val volume: Float = VoiceCallManager.DEFAULT_VOLUME,
-    val muted: Boolean = false,
-) {
-    val isDefault: Boolean
-        get() = volume == VoiceCallManager.DEFAULT_VOLUME && !muted
-}
 
 /**
  * Owns the lifecycle of the current voice call.
@@ -83,7 +55,7 @@ data class VoiceAudioSettings(
  */
 object VoiceCallManager {
     const val MIN_VOLUME = 0f
-    const val DEFAULT_VOLUME = 1f
+    const val DEFAULT_VOLUME = VoiceAudioSettings.DEFAULT_VOLUME
     const val MAX_VOLUME = 2f
 
     private const val USER_AUDIO_SETTINGS_KEY = "voice_user_audio_settings"
@@ -271,7 +243,7 @@ object VoiceCallManager {
             launch { watchLocalScreenShare(newRoom) }
             launch { watchLocalMicrophone(newRoom) }
 
-            val connection = fetchVoiceToken(channelId) ?: return@launch
+            val connection = tokenFor(channelId) ?: return@launch
             try {
                 newRoom.connect(connection.url, connection.token)
                 newRoom.localParticipant.setMicrophoneEnabled(true)
@@ -507,80 +479,11 @@ object VoiceCallManager {
         }
     }
 
-    private suspend fun fastestNode(nodes: List<LiveKitNode>): LiveKitNode? =
-        withTimeoutOrNull(5.seconds) {
-            try {
-                coroutineScope {
-                    val winner = CompletableDeferred<LiveKitNode>()
-                    val probes = nodes.map { node ->
-                        launch {
-                            try {
-                                val probeUrl = node.publicUrl
-                                    .replaceFirst("wss://", "https://")
-                                    .replaceFirst("ws://", "http://")
-                                if (probeClient.get(probeUrl).status.isSuccess()) {
-                                    winner.complete(node)
-                                }
-                            } catch (_: Exception) {
-                            }
-                        }
-                    }
-                    launch {
-                        probes.joinAll()
-                        winner.completeExceptionally(
-                            IllegalStateException("No LiveKit node reachable")
-                        )
-                    }
-                    try {
-                        winner.await()
-                    } finally {
-                        coroutineContext.cancelChildren()
-                    }
-                }
-            } catch (e: Exception) {
-                null
-            }
-        }
-
-    private suspend fun fetchVoiceToken(channelId: String): JoinCallResponse? {
-        val root: Root
-        try {
-            root = getRootRoute()
-        } catch (e: Exception) {
-            Logger.withTag("VoiceCallManager").e { "Could not get root route\n" + e.stackTraceToString() }
-            errorResource = Res.string.voice_error_generic
-            return null
-        }
-
-        val lk = root.features.livekit
-
-        if (lk == null) {
-            Logger.withTag("VoiceCallManager").e {
-                IllegalStateException("LiveKit is not supported by this API version!").stackTraceToString()
-            }
-            errorResource = Res.string.voice_error_not_supported
-            return null
-        }
-
-        if (lk.nodes.isEmpty()) {
-            Logger.withTag("VoiceCallManager").e { IllegalStateException("No LiveKit nodes available!").stackTraceToString() }
-            errorResource = Res.string.voice_error_no_nodes
-            return null
-        }
-
-        val node = fastestNode(lk.nodes)
-        if (node == null) {
-            Logger.withTag("VoiceCallManager").e { "No LiveKit node responded to probing!" }
-            errorResource = Res.string.voice_error_no_nodes
-            return null
-        }
-
-        return try {
-            joinCall(channelId, node.name)
-        } catch (e: Exception) {
-            Logger.withTag("VoiceCallManager").e { "Could not get LiveKit token\n" + e.stackTraceToString() }
-            errorResource = Res.string.voice_error_generic
-            null
-        }
+    private suspend fun tokenFor(channelId: String): JoinCallResponse? = try {
+        fetchVoiceToken(channelId, probeClient)
+    } catch (e: VoiceJoinException) {
+        Logger.withTag("VoiceCallManager").e { e.message.orEmpty() }
+        errorResource = e.reason
+        null
     }
 }

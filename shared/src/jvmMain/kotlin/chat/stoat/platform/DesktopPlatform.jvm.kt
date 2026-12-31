@@ -20,6 +20,10 @@ object DesktopToasts {
     var current: Pair<String, ToastDuration>? by mutableStateOf(null)
         internal set
 
+    fun show(message: String, duration: ToastDuration) {
+        current = message to duration
+    }
+
     fun dismiss() {
         current = null
     }
@@ -27,7 +31,7 @@ object DesktopToasts {
 
 @Composable
 internal actual fun rememberPlatformToaster(): Toaster =
-    remember { Toaster { message, duration -> DesktopToasts.current = message to duration } }
+    remember { Toaster { message, duration -> DesktopToasts.show(message, duration) } }
 
 @Composable
 internal actual fun rememberPlatformUriHandler(): UriHandler = remember { DesktopUriHandler }

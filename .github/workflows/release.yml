@@ -159,7 +159,7 @@ jobs:
           | Fedora, openSUSE | `linux-x64.rpm` |
           | Linux, without installing | `linux-x64.tar.gz`: unpack it and run `Ermine/bin/Ermine` |
 
-          The Windows and Linux apps are new: calls and updating from inside the app don't work in them yet.
+          The Windows and Linux apps are new: you can't share your own screen or camera in a call yet, or update from inside the app.
           Windows may warn about an unknown publisher, as the installer isn't signed.
           NOTES
           # Test releases are never offered to installed apps

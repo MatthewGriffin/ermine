@@ -2,13 +2,18 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import java.net.URI
+import java.security.MessageDigest
+import java.util.HexFormat
 import java.util.jar.Attributes
 import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
+import java.util.zip.ZipInputStream
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.aboutlibraries)
 }
@@ -39,19 +44,56 @@ dependencies {
     implementation(libs.compose.multiplatform.resources)
     implementation(libs.dbus.java)
     implementation(libs.dbus.java.unixsocket)
+    implementation(libs.jna)
     implementation(libs.kermit)
+    implementation(libs.kotlin.serialization.json)
+    implementation(libs.kotlin.serialization.protobuf)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.sqldelight.sqlite.driver)
     implementation(libs.android.datastore.preferences.core)
     implementation(libs.filekit.dialogs.compose)
     testImplementation(libs.junit4)
-    testImplementation(libs.kotlin.serialization.json)
 }
 
 aboutLibraries {
     collect { configPath = file("../compliance") }
     export { outputFile = layout.buildDirectory.file("licences-raw.json") }
+}
+
+// LiveKit's own engine for calls, see voice/CallEngine.kt. To update it, change the version and the
+// checksums, and compare the numbers in voice/EngineMessages.kt with livekit-ffi/protocol.
+abstract class FetchCallEngine : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:Input abstract val system: Property<String>
+    @get:Input abstract val library: Property<String>
+    @get:OutputDirectory abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val zip = URI(url.get()).toURL().openStream().use { it.readBytes() }
+        val found = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(zip))
+        check(found == sha256.get()) { "The call engine isn't the expected file: $found" }
+        val target = folder.get().asFile.resolve(system.get()).apply { deleteRecursively(); mkdirs() }
+        val names = mapOf(library.get() to library.get(), "LICENSE.md" to "livekit_ffi-LICENSE.md")
+        ZipInputStream(zip.inputStream()).use { input ->
+            generateSequence { input.nextEntry }.forEach { entry ->
+                names[entry.name]?.let { name -> target.resolve(name).outputStream().use(input::copyTo) }
+            }
+        }
+        check(target.list()!!.size == names.size) { "The call engine is incomplete" }
+    }
+}
+
+val callEngine = tasks.register<FetchCallEngine>("callEngine") {
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    url = "https://github.com/livekit/rust-sdks/releases/download/livekit-ffi%2Fv0.20.0/" +
+        "ffi-${if (windows) "windows" else "linux"}-x86_64.zip"
+    sha256 = if (windows) "e204a03170d5697ccf76b16a69db035ed83295af11be5c56c47f83501953d3dc" else "4a0a1a9fc2250715dea141c3f281bff8a4f54995c127460d3f3478c77e6649dd"
+    system = if (windows) "windows-x64" else "linux-x64"
+    library = if (windows) "livekit_ffi.dll" else "liblivekit_ffi.so"
+    folder = layout.buildDirectory.dir("call-engine")
 }
 
 compose.desktop {
@@ -67,6 +109,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "Chat and voice for Stoat communities"
             vendor = "Ermine"
+            appResourcesRootDir = callEngine.flatMap { it.folder }
             modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.localedata", "jdk.security.auth", "jdk.unsupported")
             targetFormats(TargetFormat.Msi)
             linux { iconFile = project.file("icons/ermine.png") }
@@ -148,3 +191,10 @@ val listLicences = tasks.register("listLicences") {
     }
 }
 sourceSets.main { resources.srcDir(listLicences) }
+
+tasks.test {
+    val folder = callEngine.flatMap { it.folder.dir(it.system) }
+    inputs.dir(folder)
+
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dermine.call.engine=${folder.get().asFile}") })
+}

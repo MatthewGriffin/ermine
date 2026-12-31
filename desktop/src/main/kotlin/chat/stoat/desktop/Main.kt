@@ -49,6 +49,7 @@ import chat.stoat.platform.PushNotifications
 import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.ToastDuration
 import chat.stoat.screens.about.AttributionSource
+import chat.stoat.desktop.voice.DesktopVoiceCalls
 import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
@@ -108,12 +109,14 @@ private object DesktopAPIPlatform : StoatAPIPlatform {
     override fun onRealtimeHydrated() = Unit
 }
 
+private val calls by lazy { DesktopVoiceCalls(kvStorage) }
+
 private val desktopModule = module {
     single { kvStorage }
     single<NetworkStatus> { NetworkStatus { true } }
     single<ChatMarkdownActions> { DesktopChatMarkdownActions() }
     single<AttachmentViewer> { DesktopAttachmentViewer() }
-    single<VoiceCalls> { DesktopVoiceCalls() }
+    single<VoiceCalls> { calls }
     single<ErrorReporter> { DesktopErrorReporter() }
     single<InviteLinks> { DesktopInviteLinks() }
     single<PushNotifications> { DesktopPushNotifications() }
@@ -153,6 +156,10 @@ fun main() {
     val notifications = MessageNotifications(kvStorage, File(dataDirectory, "icon.png")).apply { start() }
 
     application {
+        val quit = {
+            calls.leaveNow()
+            exitApplication()
+        }
         // Without the taskbar, as laptops can have less room than this
         val room = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
         val windowState = rememberWindowState(
@@ -160,7 +167,7 @@ fun main() {
             size = DpSize(minOf(1200, room.width).dp, minOf(800, room.height).dp),
         )
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = quit,
             state = windowState,
             title = "Ermine",
             icon = appIcon,
@@ -177,7 +184,7 @@ fun main() {
             UseBundledEmoji()
             languages.Provide { StoatAppTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    TitleBar(windowState, onClose = ::exitApplication)
+                    TitleBar(windowState, onClose = quit)
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         languages.ProvideDirection {
                             StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))

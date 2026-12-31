@@ -1,12 +1,13 @@
 ## 1.0.7
 
 - Logging out another device now really logs it out.
+- Logging out during a call now also ends the call.
 - Settings has its own button under your servers.
 - Link previews are smaller, so they no longer fill the chat.
 - Replies and copied messages show people's names instead of long IDs.
 - Muting a server or channel in the web app now mutes it here too.
 - See what changed before you update, and any time under What's New in Settings.
-- Ermine is now also an app for Windows and Linux. Calls and updating from inside the app don't work there yet.
+- Ermine is now also an app for Windows and Linux. You can't share your own screen or camera there yet, or update from inside the app.
 
 ## 1.0.5
 

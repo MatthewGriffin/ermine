@@ -78,6 +78,7 @@ jobs:
           if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; exit 1 }
           $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Ermine.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { Write-Output "::error::Ermine was not installed"; exit 1 }
+          if (-not (Get-ChildItem $exe.DirectoryName -Recurse -Filter livekit_ffi.dll)) { Write-Output "::error::The call engine is missing"; exit 1 }
           desktop/windows/try-window.ps1 $exe.FullName desktop/build/look
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

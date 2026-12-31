@@ -18,6 +18,7 @@ Requires:       libXext.so.6()(64bit)
 Requires:       libXi.so.6()(64bit)
 Requires:       libXrender.so.1()(64bit)
 Requires:       libXtst.so.6()(64bit)
+Requires:       libasound.so.2()(64bit)
 Requires:       libfontconfig.so.1()(64bit)
 Requires:       xdg-utils
 

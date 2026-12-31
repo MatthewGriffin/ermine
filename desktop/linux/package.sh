@@ -54,7 +54,7 @@ pack_flatpak() {
     install -Dm644 "$here/$id.desktop" "$dir/files/share/applications/$id.desktop"
     install -Dm644 "$icon" "$dir/files/share/icons/hicolor/512x512/apps/$id.png"
     flatpak build-finish "$dir" --command=ermine \
-        --share=network --share=ipc --socket=x11 --device=dri \
+        --share=network --share=ipc --socket=x11 --socket=pulseaudio --device=dri \
         --talk-name=org.freedesktop.Notifications
     flatpak build-export --disable-sandbox "$work/repo" "$dir" stable > /dev/null
     flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \

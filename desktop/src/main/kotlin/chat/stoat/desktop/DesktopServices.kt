@@ -14,7 +14,6 @@ import chat.stoat.platform.InviteLinks
 import chat.stoat.platform.PushNotifications
 import chat.stoat.platform.PushSubscription
 import chat.stoat.screens.about.AttributionSource
-import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,20 +44,6 @@ class DesktopInviteLinks : InviteLinks {
         val uriHandler = LocalUriHandler.current
         return remember(uriHandler) { { uriHandler.openUri(it) } }
     }
-}
-
-class DesktopVoiceCalls : VoiceCalls {
-    override val isSupported = false
-    override val activeChannelId: String? = null
-    override var isSheetVisible: Boolean
-        get() = false
-        set(_) {}
-
-    override fun openSheet(channelId: String) = Unit
-    override fun leave() = Unit
-
-    @Composable
-    override fun SheetContent(onDisconnect: () -> Unit) = Unit
 }
 
 class DesktopErrorReporter : ErrorReporter {

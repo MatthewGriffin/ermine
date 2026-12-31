@@ -203,6 +203,15 @@ fun AppEntrypoint(
     val backStack = rememberNavBackStack(RouteSavedStateConfiguration, Route.Default)
     val navigator = remember(backStack) { Navigator(backStack) }
 
+    // However someone logs out, they end up here. Without this, others would still hear them.
+    val isLoggedOut = Route.Login.Greeting in backStack
+    LaunchedEffect(isLoggedOut) {
+        if (isLoggedOut) {
+            hideVoiceUI()
+            voiceCalls.leave()
+        }
+    }
+
     StoatAppTheme {
         val toaster = LocalToaster.current
         rememberAppUpdates()?.let { UpdateDialog(it) }

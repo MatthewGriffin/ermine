@@ -32,6 +32,22 @@
       "licenses": [
         "OFL"
       ]
+    },
+    {
+      "uniqueId": "io.livekit:livekit-ffi",
+      "funding": [],
+      "developers": [
+        {
+          "name": "LiveKit, Inc. and the WebRTC project authors"
+        }
+      ],
+      "artifactVersion": "0.20.0",
+      "description": "The engine for calls. The licences of its own parts are in livekit_ffi-LICENSE.md, next to it in the app's folder.",
+      "name": "LiveKit",
+      "website": "https://github.com/livekit/rust-sdks",
+      "licenses": [
+        "Apache-2.0"
+      ]
     }
   ],
   "licenses": {
