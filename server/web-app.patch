@@ -6207,10 +6207,25 @@ index 90be33cd..772f947a 100644
  
    /**
 diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
-index 75a409fb..fdea7ecd 100644
+index 75a409fb..0434a07d 100644
 --- a/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
 +++ b/packages/client/components/ui/components/features/messaging/composition/picker/CompositionMediaPicker.tsx
-@@ -17,14 +17,17 @@ import { Motion, Presence } from "solid-motionone";
+@@ -1,12 +1,14 @@
+ import { useFloating } from "solid-floating-ui";
+ import {
+   Accessor,
++  For,
+   JSX,
+   Match,
+   Setter,
+   Show,
+   Switch,
+   createContext,
++  createMemo,
+   createSignal,
+   onCleanup,
+   onMount,
+@@ -17,14 +19,14 @@ import { Motion, Presence } from "solid-motionone";
  import { flip, offset, shift } from "@floating-ui/dom";
  import type { Channel } from "stoat.js";
  import { cva } from "styled-system/css";
@@ -6218,18 +6233,18 @@ index 75a409fb..fdea7ecd 100644
  import { styled } from "styled-system/jsx";
  
 -import { useDevice } from "@revolt/common";
+-import { Button } from "@revolt/ui/components/design";
+-import { Row } from "@revolt/ui/components/layout";
+-
 +import { useClient } from "@revolt/client";
 +import { type ServerSticker, useDevice, useStickers } from "@revolt/common";
- import { Button } from "@revolt/ui/components/design";
- import { Row } from "@revolt/ui/components/layout";
- 
  import { EmojiPicker } from "./EmojiPicker";
  import { GifPicker } from "./GifPicker";
 +import { StickerPicker } from "./StickerPicker";
  
  export type MediaPickerProps = {
    ref: Setter<HTMLElement | undefined>;
-@@ -49,6 +52,11 @@ interface Props {
+@@ -49,6 +51,11 @@ interface Props {
     */
    onTextReplacement: (node: string) => void;
  
@@ -6241,7 +6256,7 @@ index 75a409fb..fdea7ecd 100644
    /**
     * Channel to pick emoji for
     */
-@@ -61,7 +69,7 @@ export const CompositionMediaPickerContext = createContext(
+@@ -61,7 +68,7 @@ export const CompositionMediaPickerContext = createContext(
  
  export function CompositionMediaPicker(props: Props) {
    const [anchor, setAnchor] = createSignal<HTMLElement>();
@@ -6250,7 +6265,7 @@ index 75a409fb..fdea7ecd 100644
    let altRef: HTMLDivElement | undefined;
  
    return (
-@@ -103,6 +111,13 @@ export function CompositionMediaPicker(props: Props) {
+@@ -103,6 +110,13 @@ export function CompositionMediaPicker(props: Props) {
                  setShow={setShow}
                  onMessage={props.onMessage}
                  onTextReplacement={props.onTextReplacement}
@@ -6264,7 +6279,7 @@ index 75a409fb..fdea7ecd 100644
                />
              </Motion>
            </Portal>
-@@ -113,13 +128,24 @@ export function CompositionMediaPicker(props: Props) {
+@@ -113,13 +127,30 @@ export function CompositionMediaPicker(props: Props) {
  }
  
  function Picker(
@@ -6289,66 +6304,174 @@ index 75a409fb..fdea7ecd 100644
 +    !!props.onSticker &&
 +    stickers().length > 0 &&
 +    !!props.channel?.havePermission("UploadFiles");
++
++  const tabs = createMemo(() => [
++    ...(showGifs() ? (["gif"] as const) : []),
++    "emoji" as const,
++    ...(showStickers() ? (["sticker"] as const) : []),
++  ]);
  
    const [floating, setFloating] = createSignal<HTMLDivElement>();
    const [fixed, setFixed] = createSignal(device.layout() === "phone");
-@@ -173,9 +199,7 @@ function Picker(
+@@ -172,38 +203,50 @@ function Picker(
+       }
      >
        <Container>
-         <Row gap="xs" justify class="CompositionButton">
+-        <Row gap="xs" justify class="CompositionButton">
 -          <Show
 -            when={!props.channel || props.channel.havePermission("SendEmbeds")}
 -          >
-+          <Show when={showGifs()}>
-             <Button
-               groupActive={props.show() === "gif"}
-               onPress={() => props.setShow("gif")}
-@@ -189,13 +213,26 @@ function Picker(
-             groupActive={props.show() === "emoji"}
-             onPress={() => props.setShow("emoji")}
-             group={
+-            <Button
+-              groupActive={props.show() === "gif"}
+-              onPress={() => props.setShow("gif")}
+-              group="connected-start"
+-            >
+-              GIFs
+-            </Button>
+-          </Show>
+-
+-          <Button
+-            groupActive={props.show() === "emoji"}
+-            onPress={() => props.setShow("emoji")}
+-            group={
 -              !props.channel || props.channel.havePermission("SendEmbeds")
 -                ? "connected-end"
 -                : undefined
-+              showGifs()
-+                ? showStickers()
-+                  ? "connected"
-+                  : "connected-end"
-+                : showStickers()
-+                  ? "connected-start"
-+                  : undefined
-             }
-           >
-             Emoji
-           </Button>
-+          <Show when={showStickers()}>
-+            <Button
-+              groupActive={props.show() === "sticker"}
-+              onPress={() => props.setShow("sticker")}
-+              group="connected-end"
-+            >
-+              <Trans>Stickers</Trans>
-+            </Button>
-+          </Show>
-         </Row>
+-            }
+-          >
+-            Emoji
+-          </Button>
+-        </Row>
++        <Tabs role="group" class="CompositionButton">
++          <Highlight
++            aria-hidden
++            style={{
++              width: `calc((100% - 8px) / ${tabs().length})`,
++              transform: `translateX(${tabs().indexOf(props.show()!) * 100}%)`,
++            }}
++          />
++          <For each={tabs()}>
++            {(tab) => (
++              <Tab
++                type="button"
++                aria-pressed={props.show() === tab}
++                onClick={() => props.setShow(tab)}
++              >
++                <Switch>
++                  <Match when={tab === "gif"}>GIFs</Match>
++                  <Match when={tab === "emoji"}>Emoji</Match>
++                  <Match when={tab === "sticker"}>
++                    <Trans>Stickers</Trans>
++                  </Match>
++                </Switch>
++              </Tab>
++            )}
++          </For>
++        </Tabs>
  
          <Switch fallback={<span>Not available yet.</span>}>
-@@ -205,6 +242,9 @@ function Picker(
-           <Match when={props.show() === "emoji"}>
-             <EmojiPicker channel={props.channel} />
+           <Match when={props.show() === "gif"}>
+-            <GifPicker />
++            <Content>
++              <GifPicker />
++            </Content>
            </Match>
-+          <Match when={props.show() === "sticker" && props.onSticker}>
-+            {(onSticker) => <StickerPicker onSticker={onSticker()} />}
+           <Match when={props.show() === "emoji"}>
+-            <EmojiPicker channel={props.channel} />
++            <Content>
++              <EmojiPicker channel={props.channel} />
++            </Content>
 +          </Match>
++          <Match when={props.show() === "sticker" && props.onSticker}>
++            {(onSticker) => (
++              <Content>
++                <StickerPicker onSticker={onSticker()} />
++              </Content>
++            )}
+           </Match>
          </Switch>
        </Container>
-     </Base>
+@@ -251,6 +294,74 @@ const Container = styled("div", {
+   },
+ });
+ 
++/** The highlight slides between the tabs, so all of them are as wide */
++const Tabs = styled("div", {
++  base: {
++    position: "relative",
++    flexShrink: 0,
++    alignSelf: "center",
++    display: "grid",
++    gridAutoFlow: "column",
++    gridAutoColumns: "1fr",
++    minWidth: "min(300px, calc(100% - 16px))",
++    padding: "4px",
++    borderRadius: "999px",
++    background: "var(--md-sys-color-surface-container-highest)",
++  },
++});
++
++const Highlight = styled("div", {
++  base: {
++    position: "absolute",
++    top: "4px",
++    bottom: "4px",
++    left: "4px",
++    borderRadius: "999px",
++    background: "var(--md-sys-color-primary)",
++    transition: "transform .28s cubic-bezier(.2, 0, 0, 1)",
++    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
++  },
++});
++
++const Tab = styled("button", {
++  base: {
++    position: "relative",
++    height: "32px",
++    paddingInline: "var(--gap-lg)",
++    cursor: "pointer",
++    whiteSpace: "nowrap",
++    fontSize: "0.875rem",
++    fontWeight: 500,
++    borderRadius: "999px",
++    color: "var(--md-sys-color-on-surface-variant)",
++    transition: "color .2s, background .15s",
++    "&[aria-pressed=true]": { color: "var(--md-sys-color-on-primary)" },
++    "&[aria-pressed=false]:hover": {
++      color: "var(--md-sys-color-on-surface)",
++      background:
++        "color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent)",
++    },
++    "&:focus-visible": {
++      outline: "2px solid var(--md-sys-color-primary)",
++      outlineOffset: "2px",
++    },
++  },
++});
++
++/** Fades in when its tab is picked */
++const Content = styled("div", {
++  base: {
++    flexGrow: 1,
++    minHeight: 0,
++    display: "flex",
++    flexDirection: "column",
++    transition:
++      "opacity .18s ease-out, translate .22s cubic-bezier(.2, 0, 0, 1)",
++    "@starting-style": { opacity: 0, translate: "0 6px" },
++    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
++  },
++});
++
+ /**
+  * Styles for the content container
+  */
 diff --git a/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
 new file mode 100644
-index 00000000..a13d7191
+index 00000000..8d10c495
 --- /dev/null
 +++ b/packages/client/components/ui/components/features/messaging/composition/picker/StickerPicker.tsx
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,187 @@
 +import { For, Show, createMemo, createSignal } from "solid-js";
 +
 +import { Trans, useLingui } from "@lingui/solid/macro";
@@ -6430,7 +6553,7 @@ index 00000000..a13d7191
 +          onInput={(e) => setFilter(e.currentTarget.value)}
 +        />
 +      </Search>
-+      <Grid use:scrollable>
++      <Grid>
 +        <Show when={own().length}>
 +          <Whose>
 +            <Trans>Only you</Trans>
@@ -6475,9 +6598,16 @@ index 00000000..a13d7191
 +  },
 +});
 +
++// Directives such as use:scrollable do nothing on styled components
 +const Grid = styled("div", {
 +  base: {
 +    minHeight: 0,
++    flexShrink: 1,
++    overflowX: "hidden",
++    overflowY: "auto",
++    overscrollBehavior: "contain",
++    scrollbarColor: "var(--md-sys-color-primary) transparent",
++    alignContent: "start",
 +    display: "grid",
 +    gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
 +    gap: "var(--gap-sm)",
@@ -6510,10 +6640,19 @@ index 00000000..a13d7191
 +    padding: "var(--gap-sm)",
 +    cursor: "pointer",
 +    borderRadius: "var(--borderRadius-md)",
++    transition: "background .15s",
 +    "&:hover, &:focus-visible": {
 +      background: "var(--md-sys-color-surface-container-highest)",
 +    },
-+    "& img": { width: "100%", height: "100%", objectFit: "contain" },
++    "& img": {
++      width: "100%",
++      height: "100%",
++      objectFit: "contain",
++      transition: "scale .18s cubic-bezier(.2, 0, 0, 1)",
++      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
++    },
++    "&:hover img, &:focus-visible img": { scale: "1.08" },
++    "&:active img": { scale: "0.94" },
 +  },
 +});
 +

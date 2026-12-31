@@ -75,16 +75,19 @@ def read_entry(z, entry):
 
 async def get(http, url, limit=MAX_INPUT, **kw):
     """Errors never mention the address, as Telegram's contain the token."""
-    try:
-        async with http.get(url, timeout=aiohttp.ClientTimeout(total=60), allow_redirects=False, **kw) as r:
-            data = bytearray()
-            async for part in r.content.iter_chunked(65536):
-                data += part
-                if len(data) > limit:
-                    raise Problem("it's too big")
-            return r.status, bytes(data)
-    except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-        raise Problem(f"I couldn't reach the site the pack is on ({type(e).__name__})") from None
+    for wait in (1, 3, None):  # one lost connection shouldn't leave a sticker out
+        try:
+            async with http.get(url, timeout=aiohttp.ClientTimeout(total=60), allow_redirects=False, **kw) as r:
+                data = bytearray()
+                async for part in r.content.iter_chunked(65536):
+                    data += part
+                    if len(data) > limit:
+                        raise Problem("it's too big")
+                return r.status, bytes(data)
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            if wait is None:
+                raise Problem(f"I couldn't reach the site the pack is on ({type(e).__name__})") from None
+            await asyncio.sleep(wait)
 
 
 async def all_of(jobs):

@@ -19,7 +19,7 @@ interface AppUpdates {
     val isSupported: Boolean
     val state: StateFlow<UpdateState>
 
-    /** Looks for an update without disturbing anybody: rarely, and silent unless there is one. */
+    /** For whenever the app is opened. Looks at most once an hour, and is silent unless there is an update. */
     fun checkQuietly()
 
     fun check()
@@ -29,6 +29,9 @@ interface AppUpdates {
 
     /** Clears a finished [result]. True for only one caller, who then tells the user about it. */
     fun acknowledge(result: UpdateState): Boolean
+
+    /** Hides the available update, and doesn't offer that version by itself again for a day. */
+    fun later()
 
     /** Hides the current state, and stops a download in progress. */
     fun dismiss()

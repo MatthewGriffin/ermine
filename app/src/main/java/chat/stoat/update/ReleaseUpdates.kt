@@ -29,6 +29,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 /**
@@ -53,13 +54,15 @@ class ReleaseUpdates(
     override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
 
     override fun checkQuietly() {
-        if (!isSupported || job?.isActive == true) return
+        if (!isSupported || job?.isActive == true || state.value != UpdateState.Idle) return
         job = scope.launch {
-            val last = storage.get(LAST_CHECK)?.toLongOrNull() ?: 0
-            // A clock that was set back would otherwise stop the checks.
-            if (System.currentTimeMillis() - last in 0..CHECK_EVERY.inWholeMilliseconds) return@launch
+            val now = System.currentTimeMillis()
+            if (isWithin(CHECK_EVERY, storage.get(LAST_CHECK), now)) return@launch
             try {
-                findUpdate()?.let { state.value = it }
+                val update = findUpdate() ?: return@launch
+                val putOff = storage.get(LATER_VERSION) == update.version &&
+                    isWithin(LATER_FOR, storage.get(LATER_SINCE), now)
+                if (!putOff) state.value = update
             } catch (e: IOException) {
                 log.i { "Could not check for updates: ${e.message}" }
             } catch (e: IllegalArgumentException) {
@@ -79,6 +82,15 @@ class ReleaseUpdates(
     }
 
     override fun acknowledge(result: UpdateState) = state.compareAndSet(result, UpdateState.Idle)
+
+    override fun later() {
+        val version = (state.value as? UpdateState.Available)?.version ?: return
+        state.value = UpdateState.Idle
+        scope.launch {
+            storage.set(LATER_SINCE, System.currentTimeMillis().toString())
+            storage.set(LATER_VERSION, version)
+        }
+    }
 
     override fun dismiss() {
         stop()
@@ -234,6 +246,15 @@ class ReleaseUpdates(
 
     private companion object {
         const val LAST_CHECK = "lastUpdateCheck"
-        val CHECK_EVERY = 12.hours
+        const val LATER_VERSION = "updateLaterVersion"
+        const val LATER_SINCE = "updateLaterSince"
+        val CHECK_EVERY = 1.hours
+        val LATER_FOR = 24.hours
     }
+}
+
+/** False if [since] is in the future, as a clock that was set back would otherwise stop the checks. */
+internal fun isWithin(period: Duration, since: String?, now: Long): Boolean {
+    val start = since?.toLongOrNull() ?: return false
+    return now - start in 0..<period.inWholeMilliseconds
 }

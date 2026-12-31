@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import chat.stoat.platform.AppUpdates
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.UpdateState
@@ -39,7 +40,10 @@ fun UpdateDialog(updates: AppUpdates) {
     val upToDate = stringResource(Res.string.update_none)
     val failed = stringResource(Res.string.update_failed)
 
-    LaunchedEffect(Unit) { updates.checkQuietly() }
+    LifecycleResumeEffect(updates) {
+        updates.checkQuietly()
+        onPauseOrDispose {}
+    }
 
     LaunchedEffect(state) {
         val message = when (state) {
@@ -52,7 +56,7 @@ fun UpdateDialog(updates: AppUpdates) {
 
     when (val current = state) {
         is UpdateState.Available -> AlertDialog(
-            onDismissRequest = updates::dismiss,
+            onDismissRequest = updates::later,
             title = { Text(stringResource(Res.string.update_available, current.version)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -66,7 +70,7 @@ fun UpdateDialog(updates: AppUpdates) {
                 TextButton(onClick = updates::install) { Text(stringResource(Res.string.update_install)) }
             },
             dismissButton = {
-                TextButton(onClick = updates::dismiss) { Text(stringResource(Res.string.update_later)) }
+                TextButton(onClick = updates::later) { Text(stringResource(Res.string.update_later)) }
             },
         )
 
