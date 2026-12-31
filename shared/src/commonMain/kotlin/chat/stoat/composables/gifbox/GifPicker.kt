@@ -79,6 +79,7 @@ import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.internals.GifFavourites
+import chat.stoat.internals.Platform
 import chat.stoat.navigation.BackHandler
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.emoji_picker_clear_search
@@ -94,12 +95,15 @@ import chat.stoat.shared.resources.gif_picker_trending
 import chat.stoat.shared.resources.gif_picker_upload
 import chat.stoat.shared.resources.gif_unfavourite
 import chat.stoat.shared.resources.retry
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration.Companion.milliseconds
+
+/** Two columns get far too big in a wide window. */
+private val WideCell = 180.dp
 
 private const val SEARCH_DEBOUNCE_MS = 350L
 private const val LOAD_MORE_THRESHOLD = 8
@@ -273,7 +277,7 @@ private fun GifCategories(state: GifPickerState, bottomInset: Dp) {
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = if (Platform.usesMouseAndKeyboard()) GridCells.Adaptive(WideCell) else GridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp + bottomInset),
@@ -412,7 +416,7 @@ private fun GifResults(
 
     LazyVerticalStaggeredGrid(
         state = gridState,
-        columns = StaggeredGridCells.Fixed(2),
+        columns = if (Platform.usesMouseAndKeyboard()) StaggeredGridCells.Adaptive(WideCell) else StaggeredGridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalItemSpacing = 8.dp,
         contentPadding = PaddingValues(bottom = 8.dp + bottomInset),
@@ -476,7 +480,7 @@ private fun GifFavouritesGrid(
     val favourites = GifFavourites.gifs().distinctBy { it.url }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = if (Platform.usesMouseAndKeyboard()) GridCells.Adaptive(WideCell) else GridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(bottom = 8.dp + bottomInset),

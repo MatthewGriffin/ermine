@@ -23,6 +23,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import chat.stoat.api.routes.microservices.gifbox.GifboxApi
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
 import chat.stoat.composables.gifbox.GifPicker
 import chat.stoat.composables.gifbox.rememberGifPickerState
@@ -44,16 +45,14 @@ fun ComposerPicker(
     onGifSelected: ((GifboxGif) -> Unit)?,
     onGifLongPress: (GifboxGif) -> Unit,
     onStickerSelected: ((ServerSticker) -> Unit)?,
-    showGifs: Boolean,
-    onShowGifsChange: (Boolean) -> Unit,
+    tab: ComposerPickerTab,
+    onTabChange: (ComposerPickerTab) -> Unit,
     onSearchFocus: (Boolean) -> Unit,
     bottomInset: Dp,
     restrictToServer: String? = null,
     currentServer: String? = null,
 ) {
-    // Gifbox accounts are tied to the official deployment, and only other servers have stickers,
-    // so there are never both.
-    val official = ActiveInstance.current.official
+    val hasGifs by produceState(ActiveInstance.current.official) { value = GifboxApi.isAvailable() }
     val stickers by produceState(emptyList<ServerSticker>()) {
         value = coroutineScope {
             val own = async { fetchOwnStickers() }
@@ -61,7 +60,7 @@ fun ComposerPicker(
             own.await() + shared.await()
         }
     }
-    val gifs = onGifSelected.takeIf { official }
+    val gifs = onGifSelected.takeIf { hasGifs }
     val sendSticker = onStickerSelected.takeIf { stickers.isNotEmpty() }
     if (gifs == null && sendSticker == null) {
         EmojiPicker(
@@ -75,24 +74,33 @@ fun ComposerPicker(
     }
 
     val gifPickerState = rememberGifPickerState()
+    val tabs = ComposerPickerTab.entries.filter {
+        when (it) {
+            ComposerPickerTab.Emoji -> true
+            ComposerPickerTab.Stickers -> sendSticker != null
+            ComposerPickerTab.Gifs -> gifs != null
+        }
+    }
+    // The one that was open last may be missing on this server
+    val shown = tab.takeIf { it in tabs } ?: ComposerPickerTab.Emoji
 
     Column(Modifier.fillMaxSize()) {
         ComposerPickerTabs(
-            showGifs = showGifs,
-            stickers = sendSticker != null,
-            onShowGifsChange = {
+            tabs = tabs,
+            shown = shown,
+            onTabChange = {
                 onSearchFocus(false)
-                onShowGifsChange(it)
+                onTabChange(it)
             },
         )
         Spacer(Modifier.height(8.dp))
-        if (showGifs && sendSticker != null) {
+        if (shown == ComposerPickerTab.Stickers && sendSticker != null) {
             StickerPicker(
                 stickers = stickers,
                 onStickerSelected = sendSticker,
                 bottomInset = bottomInset,
             )
-        } else if (showGifs && gifs != null) {
+        } else if (shown == ComposerPickerTab.Gifs && gifs != null) {
             GifPicker(
                 state = gifPickerState,
                 onGifSelected = gifs,
@@ -112,37 +120,35 @@ fun ComposerPicker(
     }
 }
 
+enum class ComposerPickerTab(internal val label: StringResource, internal val icon: StoatIcon) {
+    Emoji(Res.string.composer_picker_tab_emoji, StoatIcons.Emojis),
+    Stickers(Res.string.composer_picker_tab_stickers, StoatIcons.Stickers),
+    Gifs(Res.string.composer_picker_tab_gifs, StoatIcons.Gif),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ComposerPickerTabs(
-    showGifs: Boolean,
-    stickers: Boolean,
-    onShowGifsChange: (Boolean) -> Unit,
+    tabs: List<ComposerPickerTab>,
+    shown: ComposerPickerTab,
+    onTabChange: (ComposerPickerTab) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
 
     // The pane already sits on the background colour; a tinted container would add a second surface
     SecondaryTabRow(
-        selectedTabIndex = if (showGifs) 1 else 0,
+        selectedTabIndex = tabs.indexOf(shown),
         containerColor = Color.Transparent,
     ) {
-        listOf(false, true).forEach { gifs ->
+        tabs.forEach { tab ->
             PickerTab(
-                selected = showGifs == gifs,
-                label = when {
-                    !gifs -> Res.string.composer_picker_tab_emoji
-                    stickers -> Res.string.composer_picker_tab_stickers
-                    else -> Res.string.composer_picker_tab_gifs
-                },
-                icon = when {
-                    !gifs -> StoatIcons.Emojis
-                    stickers -> StoatIcons.Stickers
-                    else -> StoatIcons.Gif
-                },
+                selected = tab == shown,
+                label = tab.label,
+                icon = tab.icon,
                 onClick = {
-                    if (showGifs != gifs) {
+                    if (tab != shown) {
                         haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                        onShowGifsChange(gifs)
+                        onTabChange(tab)
                     }
                 },
             )

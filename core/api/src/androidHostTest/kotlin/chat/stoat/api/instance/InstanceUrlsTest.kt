@@ -58,9 +58,12 @@ class InstanceUrlsTest {
     fun tokenOnlyGoesToTheIssuingInstance() {
         assertTrue(mayReceiveSessionToken("https://chat.example.com/api/users/@me", selfHosted))
         assertTrue(mayReceiveSessionToken("https://chat.example.com/autumn/attachments", selfHosted))
+        assertTrue(mayReceiveSessionToken("https://chat.example.com/gifbox/search?query=cat", selfHosted))
         listOf(
             "https://rpc.gifbox.me/api/stoat/v1/search",
             "https://api.stoat.chat/0.8/users/@me",
+            "https://api.gifbox.me/search",
+            "https://chat.example.com/gifbox-of-somebody/search",
             "https://health.revolt.chat/api/health",
             "https://chat.example.com.evil.example/api/x",
         ).forEach { assertFalse(mayReceiveSessionToken(it, selfHosted), it) }

@@ -1,15 +1,12 @@
 package chat.stoat.screens.chat.views.channel
 
-import chat.stoat.shared.resources.sticker_send_failed
-import chat.stoat.api.routes.custom.fetchServerMediaFile
-import chat.stoat.api.routes.custom.ServerSticker
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.EaseOutExpo
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateInt
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
@@ -123,6 +120,8 @@ import chat.stoat.api.internals.elapsedRealtimeMillis
 import chat.stoat.api.internals.has
 import chat.stoat.api.routes.channel.fetchGroupParticipants
 import chat.stoat.api.routes.channel.react
+import chat.stoat.api.routes.custom.ServerSticker
+import chat.stoat.api.routes.custom.fetchServerMediaFile
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
 import chat.stoat.api.settings.Experiments
 import chat.stoat.api.settings.LoadedSettings
@@ -134,6 +133,7 @@ import chat.stoat.composables.chat.Message
 import chat.stoat.composables.chat.MessageField
 import chat.stoat.composables.chat.SystemMessage
 import chat.stoat.composables.emoji.ComposerPicker
+import chat.stoat.composables.emoji.ComposerPickerTab
 import chat.stoat.composables.generic.GroupIcon
 import chat.stoat.composables.generic.PresenceBadge
 import chat.stoat.composables.generic.UserAvatar
@@ -187,6 +187,7 @@ import chat.stoat.shared.resources.spark_keyboard_shortcuts
 import chat.stoat.shared.resources.spark_keyboard_shortcuts_cta
 import chat.stoat.shared.resources.spark_keyboard_shortcuts_description
 import chat.stoat.shared.resources.spark_keyboard_shortcuts_dismiss
+import chat.stoat.shared.resources.sticker_send_failed
 import chat.stoat.shared.resources.unknown
 import chat.stoat.shared.resources.voice_start_call
 import chat.stoat.sheets.ChannelInfoSheet
@@ -224,6 +225,10 @@ import io.github.vinceglb.filekit.mimeType
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.parent
 import io.github.vinceglb.filekit.write
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.time.Clock
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -234,10 +239,6 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.time.Clock
-import kotlin.uuid.Uuid
 
 
 private const val NOT_ENOUGH_SPACE_FOR_PANES_THRESHOLD = 500
@@ -441,7 +442,7 @@ fun ChannelScreen(
     )
 
     val gifPaneExtraHeight by animateIntAsState(
-        targetValue = if (shownPane == ChannelScreenActivePane.EmojiPicker && (sendGif != null || sendSticker != null) && viewModel.pickerShowsGifs) {
+        targetValue = if (shownPane == ChannelScreenActivePane.EmojiPicker && (sendGif != null || sendSticker != null) && viewModel.pickerTab != ComposerPickerTab.Emoji) {
             max((windowHeight * GIF_PANE_HEIGHT_FRACTION).toInt() - paneHeight, 0)
         } else {
             0
@@ -1948,8 +1949,8 @@ fun ChannelScreen(
                                                                 onGifSelected = sendGif,
                                                                 onGifLongPress = showGifboxSheet,
                                                                 onStickerSelected = sendSticker,
-                                                                showGifs = viewModel.pickerShowsGifs,
-                                                                onShowGifsChange = viewModel::updatePickerShowsGifs,
+                                                                tab = viewModel.pickerTab,
+                                                                onTabChange = viewModel::updatePickerTab,
                                                                 bottomInset = with(density) {
                                                                     (
                                                                             max(
@@ -2034,8 +2035,8 @@ fun ChannelScreen(
                                                     onGifSelected = sendGif,
                                                     onGifLongPress = showGifboxSheet,
                                                     onStickerSelected = sendSticker,
-                                                    showGifs = viewModel.pickerShowsGifs,
-                                                    onShowGifsChange = viewModel::updatePickerShowsGifs,
+                                                    tab = viewModel.pickerTab,
+                                                    onTabChange = viewModel::updatePickerTab,
                                                     bottomInset = with(density) {
                                                         (
                                                                 max(

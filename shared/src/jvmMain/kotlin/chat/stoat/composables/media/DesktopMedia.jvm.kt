@@ -1,10 +1,15 @@
 package chat.stoat.composables.media
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import chat.stoat.api.routes.microservices.gifbox.GifboxLinks
 import chat.stoat.core.designsystem.components.RemoteImage
 
 /** No playback on desktop yet: the duration stays unknown and play opens the file in the browser. */
@@ -38,6 +43,7 @@ actual fun rememberAudioFileActions(
     }
 }
 
+/** Videos can't be played on desktop yet, but Gifbox has the same ones as moving pictures. */
 @Composable
 actual fun LoopingVideo(
     url: String,
@@ -45,7 +51,15 @@ actual fun LoopingVideo(
     modifier: Modifier,
     contentScale: ContentScale,
 ) {
-    if (posterUrl != null) {
-        RemoteImage(url = posterUrl, description = null, modifier = modifier, contentScale = contentScale)
+    val pictures = remember(url) { GifboxLinks.animatedPictures(url) }
+    var tried by remember(url) { mutableIntStateOf(0) }
+    Box(modifier, propagateMinConstraints = true) {
+        // Seen until the moving one has loaded
+        (posterUrl ?: GifboxLinks.posterUrl(url))?.let {
+            RemoteImage(url = it, description = null, contentScale = contentScale)
+        }
+        pictures.getOrNull(tried)?.let {
+            RemoteImage(url = it, description = null, contentScale = contentScale, onError = { tried++ })
+        }
     }
 }

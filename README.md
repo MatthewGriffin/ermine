@@ -17,7 +17,7 @@ with Jetpack Compose. It is not made or endorsed by the Stoat team.
 - **Your login stays with your server.** The session token is only sent to the server that issued it.
 - **Its own look**, in light and dark, with an accent colour everyone can change under
   Settings > Appearance.
-- Features that only exist on the official deployment (Gifbox GIFs, Discover, release notes, region
+- Features that only exist on the official deployment (Discover, release notes, region
   checks) are hidden on other servers.
 
 ## Building

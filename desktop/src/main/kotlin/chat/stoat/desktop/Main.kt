@@ -131,6 +131,7 @@ fun main() {
             isDebug = appVersion == null,
             flavourId = "desktop",
             allowHttp = appVersion == null,
+            offersServerGifs = true,
         ),
         storage = DesktopAPIStorage,
         platform = DesktopAPIPlatform,

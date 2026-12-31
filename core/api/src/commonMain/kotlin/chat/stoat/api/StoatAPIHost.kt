@@ -14,6 +14,8 @@ data class StoatAPIConfig(
     val flavourId: String,
     /** Whether servers without HTTPS may be used. Passwords would travel unprotected. */
     val allowHttp: Boolean = false,
+    /** Whether to look for GIFs on servers other than the official one. The keyboards of phones have their own. */
+    val offersServerGifs: Boolean = false,
 )
 
 interface StoatAPIStorage {

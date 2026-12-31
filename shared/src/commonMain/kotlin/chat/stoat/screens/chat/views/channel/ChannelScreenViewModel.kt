@@ -33,11 +33,9 @@ import chat.stoat.api.routes.channel.SendMessageReply
 import chat.stoat.api.routes.channel.editMessage
 import chat.stoat.api.routes.channel.fetchMessagesFromChannel
 import chat.stoat.api.routes.channel.sendMessage
-import chat.stoat.api.routes.misc.maxAttachmentsPerMessage
-import chat.stoat.composables.generic.uploadAttachment
-import chat.stoat.composables.generic.uploadErrorMessage
 import chat.stoat.api.routes.microservices.gifbox.GifboxApi
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
+import chat.stoat.api.routes.misc.maxAttachmentsPerMessage
 import chat.stoat.api.routes.server.fetchMember
 import chat.stoat.api.routes.user.addUserIfUnknown
 import chat.stoat.api.settings.GeoStateProvider
@@ -45,6 +43,9 @@ import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
 import chat.stoat.callbacks.UiCallback
 import chat.stoat.callbacks.UiCallbacks
+import chat.stoat.composables.emoji.ComposerPickerTab
+import chat.stoat.composables.generic.uploadAttachment
+import chat.stoat.composables.generic.uploadErrorMessage
 import chat.stoat.composables.markdown.prose.easyLineBreaks
 import chat.stoat.composables.markdown.prose.prepareChatMarkdownMath
 import chat.stoat.core.model.schemas.Channel
@@ -89,7 +90,7 @@ class ChannelScreenViewModel(
 ) : ViewModel() {
     companion object {
         private val TYPING_INDICATOR_TIMEOUT = 10.seconds
-        private const val PICKER_SHOWS_GIFS_KEY = "composerPickerShowsGifs"
+        private const val PICKER_TAB_KEY = "composerPickerTab"
     }
 
     val items = mutableStateListOf<ChannelScreenItem>()
@@ -154,7 +155,7 @@ class ChannelScreenViewModel(
     var ageGateUnlocked by mutableStateOf<Boolean?>(null)
     var showGeoGate by mutableStateOf(false)
 
-    var pickerShowsGifs by mutableStateOf(false)
+    var pickerTab by mutableStateOf(ComposerPickerTab.Emoji)
         private set
 
     init {
@@ -162,7 +163,8 @@ class ChannelScreenViewModel(
             keyboardHeight = kvStorage.getInt("keyboardHeight") ?: 900 // reasonable default for now
         }
         viewModelScope.launch {
-            pickerShowsGifs = kvStorage.getBoolean(PICKER_SHOWS_GIFS_KEY) ?: false
+            pickerTab = ComposerPickerTab.entries.find { it.name == kvStorage.get(PICKER_TAB_KEY) }
+                ?: ComposerPickerTab.Emoji
         }
         viewModelScope.launch {
             listenToWsEvents()
@@ -477,10 +479,10 @@ class ChannelScreenViewModel(
         kvStorage.set("mentionOnReply", !shouldMention)
     }
 
-    fun updatePickerShowsGifs(showGifs: Boolean) {
-        pickerShowsGifs = showGifs
+    fun updatePickerTab(tab: ComposerPickerTab) {
+        pickerTab = tab
         viewModelScope.launch {
-            kvStorage.set(PICKER_SHOWS_GIFS_KEY, showGifs)
+            kvStorage.set(PICKER_TAB_KEY, tab.name)
         }
     }
 

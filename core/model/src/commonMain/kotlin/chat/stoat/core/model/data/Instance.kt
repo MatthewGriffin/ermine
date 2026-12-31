@@ -29,6 +29,10 @@ data class Instance(
     val displayName: String
         get() = webApp.substringAfter("://").trimEnd('/')
 
+    /** The server's own way to Gifbox, or to something like it. It's always here, and not in what the server says about itself. */
+    val gifs: String
+        get() = "${webApp.trimEnd('/')}/gifbox"
+
     companion object {
         val Official = Instance(
             api = "https://api.stoat.chat/0.8",

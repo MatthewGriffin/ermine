@@ -2,6 +2,7 @@ package chat.stoat.api.routes.microservices.gifbox
 
 import chat.stoat.api.StoatHttp
 import chat.stoat.api.StoatJson
+import chat.stoat.core.model.data.ActiveInstance
 import chat.stoat.core.model.data.GIFBOX_ADMIN
 import chat.stoat.core.model.data.GIFBOX_RPC
 import chat.stoat.core.model.data.GIFBOX_SITE
@@ -93,6 +94,11 @@ class GifboxException(val status: Int, val code: String?, message: String?) :
  * (attached by [StoatHttp]).
  */
 object GifboxApi {
+    private val official get() = ActiveInstance.current.official
+
+    /** Whether there are GIFs to pick on the current server. */
+    suspend fun isAvailable(): Boolean = official || ServerGifbox.isAvailable()
+
     private const val BASE = "$GIFBOX_RPC/api/stoat/v1"
     const val DEFAULT_PAGE_SIZE = 30
 
@@ -111,7 +117,7 @@ object GifboxApi {
         cursor: String? = null,
         limit: Int = DEFAULT_PAGE_SIZE
     ): GifboxPage =
-        StoatHttp.get("$BASE/search") {
+        if (!official) ServerGifbox.search(query.trim(), cursor) else StoatHttp.get("$BASE/search") {
             header(HttpHeaders.Accept, "application/json")
             parameter("q", query.trim())
             parameter("limit", limit)
@@ -119,14 +125,14 @@ object GifboxApi {
         }.decode()
 
     suspend fun featured(cursor: String? = null, limit: Int = DEFAULT_PAGE_SIZE): GifboxPage =
-        StoatHttp.get("$BASE/featured") {
+        if (!official) ServerGifbox.featured(cursor) else StoatHttp.get("$BASE/featured") {
             header(HttpHeaders.Accept, "application/json")
             parameter("limit", limit)
             cursor?.let { parameter("cursor", it) }
         }.decode()
 
     suspend fun categories(): GifboxCategoryList =
-        StoatHttp.get("$BASE/categories") {
+        if (!official) ServerGifbox.categories() else StoatHttp.get("$BASE/categories") {
             header(HttpHeaders.Accept, "application/json")
         }.decode()
 
@@ -136,6 +142,7 @@ object GifboxApi {
         }.decode()
 
     suspend fun share(id: String) {
+        if (!official) return
         val response = StoatHttp.post("$BASE/gifs/${id.encodeURLPathPart()}/share")
         if (!response.status.isSuccess()) {
             throw GifboxException(response.status.value, null, null)
@@ -144,6 +151,14 @@ object GifboxApi {
 }
 
 object GifboxLinks {
+    /** The same GIF as a picture that moves, for where videos can't be played. The second is over 5 MB, and only exists without the first. */
+    fun animatedPictures(videoUrl: String): List<String> {
+        val id = idFromUrl(videoUrl) ?: return emptyList()
+        return listOf("gif_high", "gif_low").map { "$GIFBOX_RPC/media/post/$id/$it" }
+    }
+
+    fun posterUrl(videoUrl: String): String? = idFromUrl(videoUrl)?.let { "$GIFBOX_RPC/media/post/$it/poster" }
+
     private const val ID_LENGTH = 21
     private val idPattern = Regex("^[\\w-]{$ID_LENGTH}$")
     private val viewPath = Regex("^/view/([^/]+)")

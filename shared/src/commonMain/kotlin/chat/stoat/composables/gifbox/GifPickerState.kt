@@ -91,9 +91,11 @@ class GifPickerState internal constructor(private val scope: CoroutineScope) {
                     is GifFilter.Search -> GifboxApi.search(current.query, cursor)
                 }
                 val known = results.mapTo(HashSet()) { it.id }
-                results.addAll(page.results.filter { it.id !in known && it.media.preview != null })
+                val new = page.results.filter { it.id !in known && it.media.preview != null }
+                results.addAll(new)
                 cursor = page.nextCursor
-                endReached = page.nextCursor == null
+                // Some servers always send the first page
+                endReached = page.nextCursor == null || new.isEmpty()
                 resultsState = LoadState.Idle
             } catch (e: CancellationException) {
                 throw e
