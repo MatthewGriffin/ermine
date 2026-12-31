@@ -36,13 +36,19 @@ jobs:
         with:
           persist-credentials: false
 
+      # Packed with the app. Only this Java lets the system move a window that draws its own title bar.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: jetbrains
+          java-version: 25
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # What Gradle runs on
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          # The last one is what Gradle runs on, the other is packed with the app
-          java-version: |
-            25
-            21
+          java-version: 21
           cache: gradle
 
       - name: Build
@@ -63,7 +69,7 @@ jobs:
           flatpak install --user -y --noninteractive --no-related flathub org.freedesktop.Platform//26.08
           desktop/linux/package.sh "$APP_VERSION" out tar appimage rpm flatpak
 
-      - name: Open the installed Windows app
+      - name: Try the installed Windows app
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -72,15 +78,7 @@ jobs:
           if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; exit 1 }
           $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Ermine.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { Write-Output "::error::Ermine was not installed"; exit 1 }
-          $app = Start-Process $exe.FullName -PassThru
-          Start-Sleep 25
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
-          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
-          New-Item -ItemType Directory -Force desktop/build/look | Out-Null
-          $picture.Save("$PWD/desktop/build/look/windows-app.png")
-          if ($app.HasExited) { Write-Output "::error::Ermine closed by itself"; exit 1 }
+          desktop/windows/try-window.ps1 $exe.FullName desktop/build/look
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

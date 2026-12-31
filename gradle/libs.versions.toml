@@ -73,6 +73,7 @@ compose-multiplatform-material3-windowsizeclass = { module = "org.jetbrains.comp
 compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+jbr-api = { module = "org.jetbrains.runtime:jbr-api", version = "1.9.0" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }

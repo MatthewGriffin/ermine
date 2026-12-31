@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.compose.multiplatform.material3.windowsizeclass)
     implementation(libs.kotlin.coroutines.swing)
     implementation(libs.koin.compose.viewmodel)
+    implementation(libs.jbr.api)
     implementation(libs.kermit)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

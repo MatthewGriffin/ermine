@@ -159,7 +159,7 @@ fun main() {
             state = windowState,
             title = "Ermine",
             icon = appIcon,
-            undecorated = true,
+            undecorated = !hasNativeFrame,
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
             UseBundledEmoji()
