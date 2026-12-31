@@ -499,7 +499,7 @@ fun AppEntrypoint(
                         entry<Route.Channel.AddMembers> { AddGroupMembersScreen(navigator, it.channelId) }
 
 
-                        entry<Route.Changelog> { ReadChangelogScreen(navigator, it.id) }
+                        entry<Route.Changelog> { ReadChangelogScreen(navigator) }
                         entry<Route.TextAttachment> {
                             TextAttachmentScreen(navigator, it.attachmentId, it.filename, it.contentType, it.sizeBytes)
                         }

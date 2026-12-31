@@ -152,7 +152,7 @@ class ReleaseUpdates(
             return null
         }
         found = release
-        return UpdateState.Available(release.version, release.page)
+        return UpdateState.Available(release.version, release.page, release.notes)
     }
 
     private suspend fun download(release: Release) {
@@ -225,7 +225,7 @@ class ReleaseUpdates(
 
                         // They changed their mind, so offer it again rather than report a problem.
                         PackageInstaller.STATUS_FAILURE_ABORTED ->
-                            state.value = UpdateState.Available(release.version, release.page)
+                            state.value = UpdateState.Available(release.version, release.page, release.notes)
 
                         else -> {
                             log.w { "Not installed: ${result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}" }

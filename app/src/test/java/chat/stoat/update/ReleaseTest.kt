@@ -35,4 +35,12 @@ class ReleaseTest {
         assertNull(release.apkFor(listOf("armeabi-v7a")))
         assertNull(release.apkFor(listOf("x86_64"))!!.sha256)
     }
+
+    @Test
+    fun notesEndWhereTheDownloadsStart() {
+        fun notes(body: String?) = Release(tag = "v1.0.7", page = "", body = body).notes
+        assertEquals("- One\n- Two", notes("- One\r\n- Two\r\n\r\n<!-- downloads -->\r\n| For | File |"))
+        assertEquals("", notes("Most phones need the **arm64-v8a** file."))
+        assertEquals("", notes(null))
+    }
 }

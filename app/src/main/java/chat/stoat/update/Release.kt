@@ -3,12 +3,15 @@ package chat.stoat.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+private const val NOTES_END = "<!-- downloads -->"
+
 /** The parts of a GitHub release that matter for updating. */
 @Serializable
 data class Release(
     @SerialName("tag_name") val tag: String,
     @SerialName("html_url") val page: String,
     val assets: List<Asset> = emptyList(),
+    val body: String? = null,
 ) {
     @Serializable
     data class Asset(
@@ -22,6 +25,10 @@ data class Release(
     }
 
     val version: String get() = tag.removePrefix("v")
+
+    /** What changed. The release workflow puts it above a marker, and which file to download below. */
+    val notes: String
+        get() = body?.replace("\r\n", "\n")?.substringBefore(NOTES_END, "")?.trim().orEmpty()
 
     /** Same numbering as `appVersionCode` in the build script. Null for tags that are not versions. */
     val versionCode: Int?

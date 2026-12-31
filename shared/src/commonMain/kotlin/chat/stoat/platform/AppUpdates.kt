@@ -6,7 +6,8 @@ sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object UpToDate : UpdateState
-    data class Available(val version: String, val notesUrl: String) : UpdateState
+    /** [notes] is Markdown. It is empty for releases without any, which only have a page at [notesUrl]. */
+    data class Available(val version: String, val notesUrl: String, val notes: String = "") : UpdateState
 
     /** [percent] reaches 100 while the system is asked to install. */
     data class Downloading(val version: String, val percent: Int) : UpdateState

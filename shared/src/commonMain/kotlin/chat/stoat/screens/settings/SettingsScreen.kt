@@ -351,23 +351,23 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                     }
+                    SettingsListItem(
+                        first = updates == null,
+                        headlineContent = { Text(text = stringResource(Res.string.settings_changelog)) },
+                        leadingContent = {
+                            SettingsIcon {
+                                Icon(
+                                    painter = StoatIcons.Changelog.painter(),
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .testTag("settings_view_changelog")
+                            .clickable { navigator.navigate(Route.Changelog) }
+                    )
+                    Spacer(Modifier.height(2.dp))
                     if (ActiveInstance.current.official) {
-                        SettingsListItem(
-                            first = updates == null,
-                            headlineContent = { Text(text = stringResource(Res.string.settings_changelog)) },
-                            leadingContent = {
-                                SettingsIcon {
-                                    Icon(
-                                        painter = StoatIcons.Changelog.painter(),
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .testTag("settings_view_changelog")
-                                .clickable { navigator.navigate(Route.Changelog("latest")) }
-                        )
-                        Spacer(Modifier.height(2.dp))
                         SettingsListItem(
                             headlineContent = { Text(text = stringResource(Res.string.settings_feedback)) },
                             supportingContent = { Text(text = stringResource(Res.string.settings_feedback_description)) },
@@ -386,7 +386,6 @@ fun SettingsScreen(
                         Spacer(Modifier.height(2.dp))
                     }
                     SettingsListItem(
-                        first = !ActiveInstance.current.official && updates == null,
                         last = true,
                         headlineContent = {
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {

@@ -97,7 +97,7 @@ sealed interface Route : NavKey {
     }
 
 
-    @Serializable data class Changelog(val id: String) : Route
+    @Serializable data object Changelog : Route
 
     @Serializable
     data class TextAttachment(

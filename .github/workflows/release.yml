@@ -25,6 +25,10 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Work out the version
         id: version
         env:
@@ -40,6 +44,7 @@ jobs:
             echo "::error::v$tag is already released"
             exit 1
           fi
+          scripts/release-notes.sh "$tag"
           echo "tag=v$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag%-test*}" >> "$GITHUB_OUTPUT"
 
@@ -117,6 +122,10 @@ jobs:
     permissions:
       contents: write # to create the release
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: Ermine-*
@@ -136,7 +145,11 @@ jobs:
           done
           sha256sum -- Ermine-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          cat > ../notes.md <<'NOTES'
+          # The app shows what is above the marker when it offers the update
+          ../scripts/release-notes.sh "$TAG" > ../notes.md
+          cat >> ../notes.md <<'NOTES'
+
+          <!-- downloads -->
           | For | File |
           |---|---|
           | Most Android phones | `arm64-v8a.apk` |
@@ -146,7 +159,7 @@ jobs:
           | Fedora, openSUSE | `linux-x64.rpm` |
           | Linux, without installing | `linux-x64.tar.gz`: unpack it and run `Ermine/bin/Ermine` |
 
-          The Windows and Linux apps are new: calls, notifications and updates don't work in them yet.
+          The Windows and Linux apps are new: calls and updating from inside the app don't work in them yet.
           Windows may warn about an unknown publisher, as the installer isn't signed.
           NOTES
           # Test releases are never offered to installed apps

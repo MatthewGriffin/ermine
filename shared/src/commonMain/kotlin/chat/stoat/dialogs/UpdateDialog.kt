@@ -3,8 +3,13 @@ package chat.stoat.dialogs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,11 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import chat.stoat.composables.markdown.prose.ProseMarkdown
 import chat.stoat.platform.AppUpdates
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.UpdateState
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.changelog_header
 import chat.stoat.shared.resources.update_available
 import chat.stoat.shared.resources.update_available_body
 import chat.stoat.shared.resources.update_cancel
@@ -61,8 +68,20 @@ fun UpdateDialog(updates: AppUpdates) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(Res.string.update_available_body))
-                    TextButton(onClick = { uriHandler.openUri(current.notesUrl) }) {
-                        Text(stringResource(Res.string.update_whats_new))
+                    if (current.notes.isEmpty()) {
+                        TextButton(onClick = { uriHandler.openUri(current.notesUrl) }) {
+                            Text(stringResource(Res.string.update_whats_new))
+                        }
+                    } else {
+                        Text(
+                            stringResource(Res.string.changelog_header),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                        ProseMarkdown(
+                            current.notes,
+                            Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                        )
                     }
                 }
             },

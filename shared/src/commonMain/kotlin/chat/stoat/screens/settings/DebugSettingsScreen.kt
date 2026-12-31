@@ -38,7 +38,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chat.stoat.api.StoatAPIHost
 import chat.stoat.api.routes.push.subscribePush
-import chat.stoat.api.settings.SyncedSettings
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
@@ -80,12 +79,6 @@ class DebugSettingsScreenViewModel(
     fun forgetSwipeToReplySpark() {
         viewModelScope.launch {
             kvStorage.remove("spark/swipeToReply/dismissed")
-        }
-    }
-
-    fun forgetLatestChangelog() {
-        viewModelScope.launch {
-            SyncedSettings.resetReleaseNotes()
         }
     }
 
@@ -236,19 +229,6 @@ fun DebugSettingsScreen(
                         }
                     }) {
                         Text("Show Notification Properties")
-                    }
-                }
-
-                Text(
-                    text = "Release Notes (Gazette)",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(bottom = 10.dp)
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                ) {
-                    ElevatedButton(onClick = { viewModel.forgetLatestChangelog() }) {
-                        Text("Mark latest changelog as unread")
                     }
                 }
 

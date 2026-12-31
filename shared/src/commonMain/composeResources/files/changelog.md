@@ -1,0 +1,43 @@
+## 1.0.7
+
+- Logging out another device now really logs it out.
+- Settings has its own button under your servers.
+- Link previews are smaller, so they no longer fill the chat.
+- Replies and copied messages show people's names instead of long IDs.
+- Muting a server or channel in the web app now mutes it here too.
+- See what changed before you update, and any time under What's New in Settings.
+- Ermine is now also an app for Windows and Linux. Calls and updating from inside the app don't work there yet.
+
+## 1.0.5
+
+- Fold away sticker packs you don't use. Your device remembers which ones.
+- Have up to 500 stickers of your own.
+
+## 1.0.4
+
+- Ermine tells you about a new version when you open it.
+- The sticker tab in the web app scrolls, and switching between GIFs, emoji and stickers is animated.
+
+## 1.0.3
+
+- Add sticker packs of your own that only you can use.
+- Send more files in one message.
+- Updates are about half the size, and carry on where they stopped if you cancel them.
+- Scanning a friend's QR code works again.
+
+## 1.0.2
+
+- Send stickers from a new tab in the emoji picker.
+- Play sounds in a call with the soundboard.
+- Checking for updates shows its result only once.
+
+## 1.0.1
+
+- See every file posted in a chat in one place.
+- Send and save much bigger files.
+- Watch a shared screen full screen.
+- Notifications show display names instead of usernames.
+
+## 1.0.0
+
+- The first version of Ermine, for Stoat servers you host yourself.

@@ -343,7 +343,7 @@ fun OverviewScreen(
                         item(key = "changelog") {
                             OverviewScreenLink(
                                 onClick = {
-                                    navigator.navigate(Route.Changelog("latest"))
+                                    navigator.navigate(Route.Changelog)
                                 },
                                 title = {
                                     Row(

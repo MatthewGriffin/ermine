@@ -1,7 +1,6 @@
 package chat.stoat.screens.chat
 
 import chat.stoat.platform.PushSubscription
-import chat.stoat.core.model.data.ActiveInstance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,10 +53,8 @@ import chat.stoat.composables.generic.LocalContentScrimAlpha
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.DirectMessages
 import chat.stoat.api.realtime.frames.receivable.ServerDeleteFrame
-import chat.stoat.api.routes.microservices.gazette.getLatestChangelog
 import chat.stoat.api.routes.push.subscribePush
 import chat.stoat.api.routes.user.fetchSelf
-import chat.stoat.api.settings.SyncedSettings
 import chat.stoat.c2dm.NotificationDeepLink
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
@@ -66,7 +63,6 @@ import chat.stoat.composables.screens.chat.drawer.ChannelSideDrawer
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.data.STOAT_FILES
-import chat.stoat.core.model.schemas.ReleaseNotesSettings
 import chat.stoat.core.model.schemas.User
 import chat.stoat.dialogs.NotificationRationaleDialog
 import chat.stoat.internals.Platform
@@ -101,9 +97,6 @@ import chat.stoat.sheets.UserInfoSheet
 import chat.stoat.sheets.WebHookUserSheet
 import chat.stoat.sheets.rememberServerSheetsState
 import chat.stoat.sheets.spark.SwipeToReplySparkSheet
-import co.touchlab.kermit.Logger
-import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
@@ -120,10 +113,8 @@ class ChatRouterViewModel(
     var showNotificationRationale by mutableStateOf(false)
     var showEarlyAccessSpark by mutableStateOf(false)
     var showSwipeToReplySpark by mutableStateOf(false)
-    var showChangelogScreenForId by mutableStateOf<String?>(null)
     var pendingMessageJump by mutableStateOf<ChannelMessageJump?>(null)
         private set
-    private var changelogCheckDone = false
 
     init {
         viewModelScope.launch {
@@ -262,43 +253,6 @@ class ChatRouterViewModel(
             }
         }
     }
-
-    fun maybeShowChangelog() {
-        if (changelogCheckDone) return
-        changelogCheckDone = true
-        // Release notes are published for the official app and deployment.
-        if (!ActiveInstance.current.official) return
-
-        viewModelScope.launch {
-            val latestChangelog = runCatching { getLatestChangelog() }
-                .onFailure {
-                    Logger.withTag("ChatRouterScreen").e { "Failed to fetch latest changelog: ${it.message}" }
-                }
-                .getOrNull()
-
-            if (latestChangelog != null) {
-                val isInFuture =
-                    runCatching { Instant.parse(latestChangelog.publishedAt) > Clock.System.now() }.getOrNull()
-                        ?: false
-                if (isInFuture) {
-                    Logger.withTag("ChatRouterScreen").w { "Latest changelog is from the future (${latestChangelog.publishedAt} > ${Clock.System.now()}), not showing it!" }
-                    return@launch
-                }
-
-                SyncedSettings.awaitFetched()
-                val lastSeenChangelog = SyncedSettings.releaseNotes.lastSeenId
-                if (lastSeenChangelog == null || lastSeenChangelog != latestChangelog.id) {
-                    showChangelogScreenForId = latestChangelog.id
-                    SyncedSettings.updateReleaseNotes(
-                        ReleaseNotesSettings(
-                            lastSeenId = latestChangelog.id,
-                            lastSeenAt = Clock.System.now().toString()
-                        )
-                    )
-                }
-            }
-        }
-    }
 }
 
 
@@ -407,27 +361,12 @@ fun ChatRouterScreen(
             }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.maybeShowChangelog()
-    }
-
     LaunchedEffect(currentServer) {
         StoatAPI.wsFrameChannel
             .filterIsInstance<ServerDeleteFrame>()
             .collect { frame ->
                 if (frame.id == currentServer) {
                     viewModel.setSaveDestination(ChatRouterDestination.Overview)
-                }
-            }
-    }
-
-    LaunchedEffect(Unit) {
-        snapshotFlow { viewModel.showChangelogScreenForId }
-            .distinctUntilChanged()
-            .collect { changelogId ->
-                if (changelogId != null) {
-                    viewModel.showChangelogScreenForId = null
-                    topNav.navigate(Route.Changelog(changelogId))
                 }
             }
     }
