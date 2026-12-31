@@ -26,10 +26,11 @@ The app and the web app show a sticker tab and a soundboard if the server has
 }
 ```
 
-People can also have their own stickers. Our bot keeps that list, in the same form, in their account's
-`own_stickers` setting, which only they can read. The files are `own/<32 random hex digits>.webp`.
+People can also have their own stickers and sounds. Our bot keeps those lists, in the same form, in their
+account's `own_stickers` and `own_sounds` settings, which only they can read. The files are
+`own/<32 random hex digits>.webp` and `.wav`.
 
-`pack` can be left out. Stickers with the same one are shown together under its name. Names must be unique.
+`pack` can be left out. Stickers or sounds with the same one are shown together under its name. Names must be unique.
 
 Stickers are sent as pictures named `sticker-<name>.webp`, so every app can show them. Sounds must be
 WAV files with 48 kHz, 16-bit, mono sound. They are mixed into the microphone, so every app plays them.

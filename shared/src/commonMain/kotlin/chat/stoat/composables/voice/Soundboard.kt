@@ -25,13 +25,15 @@ import chat.stoat.api.routes.custom.ServerSound
 import chat.stoat.composables.emoji.FoldHeading
 import chat.stoat.settings.providers.FoldedStickersProvider
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.sticker_picker_everyone
+import chat.stoat.shared.resources.sticker_picker_only_you
 import chat.stoat.shared.resources.voice_soundboard_muted
 import chat.stoat.shared.resources.voice_soundboard_none
 import chat.stoat.shared.resources.voice_soundboard_search
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The server's sounds, in their groups. [playing] is the file of the sound that others hear now. */
+/** This person's own sounds and the server's, in their groups. [playing] is the file of the sound that others hear now. */
 @Composable
 fun Soundboard(
     sounds: List<ServerSound>,
@@ -64,7 +66,8 @@ fun Soundboard(
         }
 
         val wanted = search.trim()
-        val packs = remember(sounds, wanted) { findSounds(sounds, wanted) }
+        val parts = remember(sounds, wanted) { findSounds(sounds, wanted) }
+        val hasOwn = sounds.any { it.own }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { FoldedStickersProvider.load() }
 
@@ -72,30 +75,48 @@ fun Soundboard(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            packs.forEach { (pack, inPack) ->
-                val part = "sounds/$pack"
+            parts.forEach { (own, packs) ->
+                // With a space, so that it's never the same as a group's
+                val whose = if (own) "sounds/only you" else "sounds/for everyone"
                 // Searching looks in the folded ones too
-                val folded = wanted.isEmpty() && part in FoldedStickersProvider.folded
-                if (pack != null) {
-                    item(key = "pack/$pack") {
+                fun isFolded(part: String) = wanted.isEmpty() && part in FoldedStickersProvider.folded
+                if (hasOwn) {
+                    item(key = whose) {
                         FoldHeading(
-                            text = pack,
-                            count = inPack.size,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            folded = folded,
-                            onToggle = { scope.launch { FoldedStickersProvider.toggle(part) } },
+                            text = stringResource(if (own) Res.string.sticker_picker_only_you else Res.string.sticker_picker_everyone),
+                            count = packs.sumOf { it.second.size },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            folded = isFolded(whose),
+                            onToggle = { scope.launch { FoldedStickersProvider.toggle(whose) } },
                             modifier = Modifier.animateItem(),
                         )
                     }
+                    if (isFolded(whose)) return@forEach
                 }
-                if (pack == null || !folded) {
-                    item(key = "sounds/$pack") {
-                        SoundChips(inPack, playing, canPlay, onToggle, Modifier.animateItem())
+                packs.forEach { (pack, inPack) ->
+                    val part = if (own) "$whose/$pack" else "sounds/$pack"
+                    if (pack != null) {
+                        item(key = "pack/$own/$pack") {
+                            FoldHeading(
+                                text = pack,
+                                count = inPack.size,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                folded = isFolded(part),
+                                onToggle = { scope.launch { FoldedStickersProvider.toggle(part) } },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    if (pack == null || !isFolded(part)) {
+                        item(key = "sounds/$own/$pack") {
+                            SoundChips(inPack, playing, canPlay, onToggle, Modifier.animateItem())
+                        }
                     }
                 }
             }
-            if (packs.isEmpty()) {
+            if (parts.isEmpty()) {
                 item {
                     Text(
                         text = stringResource(Res.string.voice_soundboard_none),
@@ -111,12 +132,13 @@ fun Soundboard(
 /** With fewer sounds than this, they can all be seen without searching. */
 const val MANY_SOUNDS = 12
 
-/** The sounds with [wanted] in their name or group, by group. The ones without a group come first. */
+/** The sounds with [wanted] in their name or group: this person's own first, and in both parts by group, with the ones without a group first. */
 internal fun findSounds(sounds: List<ServerSound>, wanted: String) = sounds
     .filter { "${it.pack.orEmpty()}\n${it.name}".contains(wanted, ignoreCase = true) }
-    .groupBy { it.pack }
+    .groupBy { it.own }
     .toList()
-    .sortedBy { it.first.orEmpty() }
+    .sortedByDescending { it.first }
+    .map { (own, all) -> own to all.groupBy { it.pack }.toList().sortedBy { it.first.orEmpty() } }
 
 @Composable
 private fun SoundChips(

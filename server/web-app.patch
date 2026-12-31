@@ -5651,10 +5651,10 @@ index 89a42ede..31b8c09b 100644
            icon = (message.systemMessage as MessagePinnedSystemMessage).by
              ?.avatarURL;
 diff --git a/packages/client/components/common/index.tsx b/packages/client/components/common/index.tsx
-index d989b053..c30304d4 100644
+index d989b053..fe70421f 100644
 --- a/packages/client/components/common/index.tsx
 +++ b/packages/client/components/common/index.tsx
-@@ -2,4 +2,12 @@ export * from "./Device";
+@@ -2,4 +2,13 @@ export * from "./Device";
  export { getChannelIcon } from "./lib/channels";
  export { debounce } from "./lib/debounce";
  export { default as CONFIGURATION } from "./lib/env";
@@ -5662,6 +5662,7 @@ index d989b053..c30304d4 100644
 +  isSticker,
 +  serverMediaUrl,
 +  useServerMedia,
++  useSounds,
 +  useStickers,
 +  type ServerSound,
 +  type ServerSticker,
@@ -5669,10 +5670,10 @@ index d989b053..c30304d4 100644
  export { insecureUniqueId } from "./lib/unique";
 diff --git a/packages/client/components/common/lib/serverMedia.ts b/packages/client/components/common/lib/serverMedia.ts
 new file mode 100644
-index 00000000..34f792ba
+index 00000000..03e05ea1
 --- /dev/null
 +++ b/packages/client/components/common/lib/serverMedia.ts
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,152 @@
 +import { createSignal, onMount } from "solid-js";
 +
 +import type { Client } from "stoat.js";
@@ -5697,6 +5698,8 @@ index 00000000..34f792ba
 +  ms: number;
 +  /** Sounds that were added together */
 +  pack?: string;
++  /** Only in this person's own list */
++  own?: boolean;
 +};
 +
 +type ServerMedia = { stickers: ServerSticker[]; sounds: ServerSound[] };
@@ -5745,43 +5748,73 @@ index 00000000..34f792ba
 +  };
 +}
 +
-+/** The bot keeps everyone's own stickers in their account's settings, which only they can read */
-+const OWN_KEY = "own_stickers";
-+const OWN_FILE = /^own\/[0-9a-f]{32}\.webp$/;
++/** The bot keeps what people added for themselves in their account's settings, which only they can read */
++const OWN = {
++  stickers: { key: "own_stickers", file: /^own\/[0-9a-f]{32}\.webp$/ },
++  sounds: { key: "own_sounds", file: /^own\/[0-9a-f]{32}\.wav$/ },
++};
 +
-+const [own, setOwn] = createSignal<{ user?: string; list: ServerSticker[] }>({
-+  list: [],
++const [own, setOwn] = createSignal<{ user?: string } & ServerMedia>({
++  stickers: [],
++  sounds: [],
 +});
 +
-+async function refreshOwn(client: Client) {
-+  const user = client.user?.id;
++async function refreshOwn(client: Client | undefined, kind: keyof ServerMedia) {
++  const user = client?.user?.id;
 +  if (!user) return;
++  const { key, file } = OWN[kind];
 +  try {
 +    const response = (await client.api.post("/sync/settings/fetch", {
-+      keys: [OWN_KEY],
++      keys: [key],
 +    })) as Record<string, [number, string]>;
-+    const text = response[OWN_KEY]?.[1];
-+    const found = text ? JSON.parse(text).stickers : [];
++    const text = response[key]?.[1];
++    const found = text ? JSON.parse(text)[kind] : [];
 +    const list = (Array.isArray(found) ? found : [])
-+      .filter((sticker) => OWN_FILE.test(sticker?.file))
-+      .map((sticker) => ({ ...sticker, own: true }));
++      .filter((item) => file.test(item?.file))
++      .map((item) => ({ ...item, own: true }));
 +    // Somebody else may have logged in meanwhile
-+    if (client.user?.id === user) setOwn({ user, list });
++    if (client.user?.id !== user) return;
++    setOwn((had) => ({
++      ...(had.user === user ? had : { stickers: [], sounds: [] }),
++      user,
++      [kind]: list,
++    }));
 +  } catch {
 +    // Keep what we had, and try again next time
 +  }
 +}
++
++const ownOf = (client: Client | undefined, kind: keyof ServerMedia) =>
++  own().user && own().user === client?.user?.id ? own()[kind] : [];
 +
 +/**
 + * This person's own stickers, and then the ones everyone has
 + */
 +export function useStickers(client: () => Client) {
 +  const media = useServerMedia();
-+  onMount(() => refreshOwn(client()));
++  onMount(() => refreshOwn(client(), "stickers"));
 +  return () => [
-+    ...(own().user && own().user === client().user?.id ? own().list : []),
++    ...(ownOf(client(), "stickers") as ServerSticker[]),
 +    ...media.stickers(),
 +  ];
++}
++
++/**
++ * This person's own sounds, and then the ones everyone has
++ */
++export function useSounds(client: () => Client) {
++  const media = useServerMedia();
++  onMount(() => refreshOwn(client(), "sounds"));
++  return {
++    sounds: () => [
++      ...(ownOf(client(), "sounds") as ServerSound[]),
++      ...media.sounds(),
++    ],
++    refresh: () => {
++      refresh();
++      refreshOwn(client(), "sounds");
++    },
++  };
 +}
 +
 +/**
@@ -6863,10 +6896,10 @@ index 9e66efca..9e1cf918 100644
        <Text class="title">
 diff --git a/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
 new file mode 100644
-index 00000000..d0c07fb2
+index 00000000..818e8bd3
 --- /dev/null
 +++ b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,247 @@
 +import {
 +  For,
 +  Show,
@@ -6882,7 +6915,8 @@ index 00000000..d0c07fb2
 +import { useFloating } from "solid-floating-ui";
 +import { styled } from "styled-system/jsx";
 +
-+import { type ServerSound, useServerMedia } from "@revolt/common";
++import { useClient } from "@revolt/client";
++import { type ServerSound, useSounds } from "@revolt/common";
 +import { useVoice } from "@revolt/rtc";
 +import { Button, IconButton, TextField } from "@revolt/ui/components/design";
 +import { Symbol } from "@revolt/ui/components/utils/Symbol";
@@ -6890,12 +6924,12 @@ index 00000000..d0c07fb2
 +import { Fold } from "../../messaging/composition/picker/Fold";
 +
 +/**
-+ * Opens the server's own sounds, which play for everyone in the call
++ * Opens this person's own sounds and the server's, which play for everyone in the call
 + */
 +export function SoundboardButton(props: { size: "xs" | "sm" }) {
 +  const { t } = useLingui();
 +  const voice = useVoice();
-+  const media = useServerMedia();
++  const media = useSounds(useClient());
 +  const [anchor, setAnchor] = createSignal<HTMLDivElement>();
 +  const [open, setOpen] = createSignal(false);
 +
@@ -6905,7 +6939,11 @@ index 00000000..d0c07fb2
 +        <IconButton
 +          size={props.size}
 +          variant={open() ? "filled" : "tonal"}
-+          onPress={() => setOpen((value) => !value)}
++          onPress={() => {
++            // There may be new ones since the call started
++            if (!open()) media.refresh();
++            setOpen((value) => !value);
++          }}
 +          isDisabled={!voice.microphone()}
 +          use:floating={{
 +            tooltip: {
@@ -6966,17 +7004,27 @@ index 00000000..d0c07fb2
 +  const [filter, setFilter] = createSignal("");
 +  const searching = () => !!filter().trim();
 +
-+  /** By pack, with the ones without a pack first */
-+  const packs = createMemo(() => {
++  const sounds = createMemo(() => {
 +    const wanted = filter().toLowerCase().trim();
++    return props.sounds.filter((sound) =>
++      `${sound.pack ?? ""}\n${sound.name}`.toLowerCase().includes(wanted),
++    );
++  });
++
++  /** By pack, with the ones without a pack first */
++  const packs = (own: boolean) => {
 +    const groups = new Map<string, ServerSound[]>();
-+    for (const sound of props.sounds) {
++    for (const sound of sounds()) {
++      if (!!sound.own !== own) continue;
 +      const pack = sound.pack ?? "";
-+      if (!`${pack}\n${sound.name}`.includes(wanted)) continue;
 +      groups.set(pack, [...(groups.get(pack) ?? []), sound]);
 +    }
 +    return [...groups].sort(([a], [b]) => (a < b ? -1 : 1));
-+  });
++  };
++  const own = createMemo(() => packs(true));
++  const shared = createMemo(() => packs(false));
++  const count = (packs: [string, ServerSound[]][]) =>
++    packs.reduce((total, [, inPack]) => total + inPack.length, 0);
 +
 +  const Buttons = (list: { sounds: ServerSound[] }) => (
 +    <Row>
@@ -6992,6 +7040,26 @@ index 00000000..d0c07fb2
 +        )}
 +      </For>
 +    </Row>
++  );
++
++  const Packs = (list: { of: string; packs: [string, ServerSound[]][] }) => (
++    <For each={list.packs}>
++      {([pack, inPack]) =>
++        pack ? (
++          <Fold
++            pack
++            id={`sounds:${list.of}${pack}`}
++            title={pack}
++            count={inPack.length}
++            searching={searching()}
++          >
++            <Buttons sounds={inPack} />
++          </Fold>
++        ) : (
++          <Buttons sounds={inPack} />
++        )
++      }
++    </For>
 +  );
 +
 +  return (
@@ -7012,24 +7080,32 @@ index 00000000..d0c07fb2
 +        />
 +      </Show>
 +      <List>
-+        <For each={packs()}>
-+          {([pack, inPack]) =>
-+            pack ? (
-+              <Fold
-+                pack
-+                id={`sounds:${pack}`}
-+                title={pack}
-+                count={inPack.length}
-+                searching={searching()}
-+              >
-+                <Buttons sounds={inPack} />
-+              </Fold>
-+            ) : (
-+              <Buttons sounds={inPack} />
-+            )
-+          }
-+        </For>
-+        <Show when={!packs().length}>
++        <Show
++          when={props.sounds.some((sound) => sound.own)}
++          fallback={<Packs of="" packs={shared()} />}
++        >
++          <Show when={own().length}>
++            <Fold
++              id="sounds:only you"
++              searching={searching()}
++              title={<Trans>Only you</Trans>}
++              count={count(own())}
++            >
++              <Packs of="own/" packs={own()} />
++            </Fold>
++          </Show>
++          <Show when={shared().length}>
++            <Fold
++              id="sounds:for everyone"
++              searching={searching()}
++              title={<Trans>Everyone</Trans>}
++              count={count(shared())}
++            >
++              <Packs of="" packs={shared()} />
++            </Fold>
++          </Show>
++        </Show>
++        <Show when={!sounds().length}>
 +          <Trans>No sounds found</Trans>
 +        </Show>
 +      </List>

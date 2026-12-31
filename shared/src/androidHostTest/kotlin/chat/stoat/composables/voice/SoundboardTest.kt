@@ -12,7 +12,7 @@ class SoundboardTest {
     )
 
     private fun found(wanted: String) =
-        findSounds(sounds, wanted).map { (pack, inPack) -> pack to inPack.map { it.name } }
+        findSounds(sounds, wanted).flatMap { it.second }.map { (pack, inPack) -> pack to inPack.map { it.name } }
 
     @Test
     fun `sounds are in groups, with the ones without a group first`() {
@@ -24,5 +24,13 @@ class SoundboardTest {
         assertEquals(listOf("Memes" to listOf("Airhorn"), "games" to listOf("horn")), found("HORN"))
         assertEquals(listOf("Memes" to listOf("Airhorn")), found("memes"))
         assertEquals(emptyList<Any>(), found("zzz"))
+    }
+
+    @Test
+    fun `their own sounds come first, apart from everyone's with the same group`() {
+        val parts = findSounds(sounds + ServerSound("mine", "d", 1, "Memes", own = true), "")
+        assertEquals(listOf(true, false), parts.map { it.first })
+        assertEquals(listOf("Memes" to listOf("mine")), parts[0].second.map { (pack, all) -> pack to all.map { it.name } })
+        assertEquals(listOf(null, "Memes", "games"), parts[1].second.map { it.first })
     }
 }

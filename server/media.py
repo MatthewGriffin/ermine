@@ -27,9 +27,10 @@ FOLDER = Path(os.environ.get("MEDIA_DIR", "/media"))
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 MAX_INPUT = 20_000_000
 MAX_COUNT = {"stickers": 1000, "sounds": 300}
-MAX_OWN = 500  # stickers for each person
-MAX_OWN_BYTES = 100_000_000
-OWN_FILE = re.compile(r"own/[0-9a-f]{32}\.webp")
+MAX_OWN = {"stickers": 500, "sounds": 50}  # for each person
+MAX_OWN_BYTES = {"stickers": 100_000_000, "sounds": 50_000_000}
+ENDING = {"stickers": "webp", "sounds": "wav"}
+OWN_FILE = {kind: re.compile(rf"own/[0-9a-f]{{32}}\.{end}") for kind, end in ENDING.items()}
 
 STICKER_SIDE = 320
 MAX_FRAMES = 200
@@ -79,11 +80,15 @@ def save(items):
                 f.unlink()
 
 
-def add(kind, name, data):
-    """Returns True if it replaced one with the same name."""
+def in_pack(pack):
+    return {"pack": pack} if pack else {}
+
+
+def add(kind, name, data, pack=None):
+    """Returns True if it replaced one with the same name. Without a pack, that one's pack is kept."""
     items = load()
     others = [i for i in items[kind] if i["name"] != name]
-    pack = next(({"pack": i["pack"]} for i in items[kind] if i["name"] == name and "pack" in i), {})
+    pack = in_pack(pack or next((i.get("pack") for i in items[kind] if i["name"] == name), None))
     if len(others) >= MAX_COUNT[kind]:
         raise Problem(f"there are already {MAX_COUNT[kind]} {kind}, remove one first")
     file, out, about = convert(kind, data)
@@ -96,7 +101,7 @@ def add(kind, name, data):
 
 def convert(kind, data):
     out, about = sticker(data) if kind == "stickers" else sound(data)
-    return f"{kind}/{hashlib.sha256(out).hexdigest()[:20]}.{'webp' if kind == 'stickers' else 'wav'}", out, about
+    return f"{kind}/{hashlib.sha256(out).hexdigest()[:20]}.{ENDING[kind]}", out, about
 
 
 def convert_all(sources):
@@ -140,11 +145,11 @@ def merge(items, pack, new, most):
     return sorted(keep, key=lambda i: i["name"])
 
 
-def add_pack(pack, converted):
-    """Puts converted files in everyone's list. Returns whether they replaced an older pack."""
+def add_pack(pack, converted, kinds):
+    """Puts converted files of these kinds in everyone's list. Returns whether they replaced an older pack."""
     items = load()
-    replaced = any(i.get("pack") == pack for kind in MAX_COUNT for i in items[kind])
-    for kind in MAX_COUNT:
+    replaced = any(i.get("pack") == pack for kind in kinds for i in items[kind])
+    for kind in kinds:
         items[kind] = merge(items[kind], pack, [c[1:] for c in converted if c[0] == kind], MAX_COUNT[kind])
     for _, _, file, _ in converted:
         write(FOLDER / file, (FOLDER / ".new" / file).read_bytes())
@@ -152,29 +157,30 @@ def add_pack(pack, converted):
     return replaced
 
 
-# Somebody's own stickers. Their list is in their Stoat account, which only they can read, and the files have
+# Somebody's own stickers and sounds. Their lists are in their Stoat account, which only they can read, and the files have
 # names that can't be guessed. People can change their own account's settings, so nothing in them is trusted.
 
-def read_own(text):
+def read_own(kind, text):
+    most = {"width": STICKER_SIDE, "height": STICKER_SIDE} if kind == "stickers" else {"ms": MAX_SECONDS * 1000 + 100}
     try:
-        found = json.loads(text)["stickers"]
-        return [{k: i[k] for k in ("name", "file", "width", "height", "pack") if k in i} for i in found
-                if NAME.fullmatch(i["name"]) and OWN_FILE.fullmatch(i["file"]) and (FOLDER / i["file"]).is_file()
-                and all(type(i[k]) is int and 0 < i[k] <= STICKER_SIDE for k in ("width", "height"))
-                and ("pack" not in i or NAME.fullmatch(i["pack"]))][:MAX_OWN]
+        found = json.loads(text)[kind]
+        return [{k: i[k] for k in ("name", "file", *most, "pack") if k in i} for i in found
+                if NAME.fullmatch(i["name"]) and OWN_FILE[kind].fullmatch(i["file"]) and (FOLDER / i["file"]).is_file()
+                and all(type(i[k]) is int and 0 < i[k] <= m for k, m in most.items())
+                and ("pack" not in i or NAME.fullmatch(i["pack"]))][:MAX_OWN[kind]]
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return []
 
 
-def write_own(items):
-    return json.dumps({"stickers": items}, separators=(",", ":"))
+def write_own(kind, items):
+    return json.dumps({kind: items}, separators=(",", ":"))
 
 
-def keep_own(stickers):
-    """Writes stickers, given as (title, its bytes, about), under secret names. Returns them as merge wants them."""
+def keep_own(kind, files):
+    """Writes files, given as (title, its bytes, about), under secret names. Returns them as merge wants them."""
     out = []
-    for title, data, about in stickers:
-        new = f"own/{secrets.token_hex(16)}.webp"
+    for title, data, about in files:
+        new = f"own/{secrets.token_hex(16)}.{ENDING[kind]}"
         write(FOLDER / new, data)
         out.append((title, new, about))
     return out
@@ -189,9 +195,9 @@ def converted_own(converted):
     return [(title, (FOLDER / ".new" / file).read_bytes(), about) for _, title, file, about in converted]
 
 
-def check_own_size(items):
-    if sum((FOLDER / i["file"]).stat().st_size for i in items) > MAX_OWN_BYTES:
-        raise Problem(f"your stickers would take more than {MAX_OWN_BYTES // 1_000_000} MB, remove some first")
+def check_own_size(kind, items):
+    if sum((FOLDER / i["file"]).stat().st_size for i in items) > MAX_OWN_BYTES[kind]:
+        raise Problem(f"your {kind} would take more than {MAX_OWN_BYTES[kind] // 1_000_000} MB, remove some first")
 
 
 def clean_own(used):
@@ -206,13 +212,29 @@ def numbered(name, n):
     return name[:32 - len(end)].rstrip("-_") + end
 
 
-def remove_pack(pack):
+def remove_pack(pack, kinds=tuple(MAX_COUNT)):
     items = load()
-    left = {kind: [i for i in items[kind] if i.get("pack") != pack] for kind in MAX_COUNT}
-    gone = sum(len(items[kind]) - len(left[kind]) for kind in MAX_COUNT)
+    left = {kind: [i for i in items[kind] if i.get("pack") != pack] for kind in kinds}
+    gone = sum(len(items[kind]) - len(left[kind]) for kind in kinds)
     if gone:
         save({**items, **left})
     return gone
+
+
+def moved(items, name, pack):
+    """The list with one of them in another pack, or in none. Nothing if there's none with that name."""
+    if not any(i["name"] == name for i in items):
+        return None
+    return [{**{k: v for k, v in i.items() if k != "pack"}, **in_pack(pack)} if i["name"] == name else i for i in items]
+
+
+def move(kind, name, pack):
+    items = load()
+    now = moved(items[kind], name, pack)
+    if now is None:
+        return False
+    save({**items, kind: now})
+    return True
 
 
 def remove(kind, name):

@@ -1,8 +1,8 @@
 package chat.stoat.composables.voice
 
 import chat.stoat.shared.resources.voice_soundboard
-import chat.stoat.api.routes.custom.fetchServerMedia
-import chat.stoat.api.routes.custom.ServerMedia
+import chat.stoat.api.routes.custom.fetchSounds
+import chat.stoat.api.routes.custom.ServerSound
 import androidx.compose.runtime.produceState
 import android.app.Activity
 import android.media.projection.MediaProjectionManager
@@ -536,7 +536,10 @@ fun VoiceSheet(onDisconnect: () -> Unit) {
 
             var toolbarExpanded by remember { mutableStateOf(false) }
             var soundboardOpen by remember { mutableStateOf(false) }
-            val sounds by produceState(ServerMedia().sounds) { value = fetchServerMedia().sounds }
+            // Again when it opens, as there may be new ones since the call started
+            val sounds by produceState(emptyList<ServerSound>(), soundboardOpen) {
+                if (soundboardOpen || value.isEmpty()) fetchSounds().let { if (it.isNotEmpty()) value = it }
+            }
             if (soundboardOpen) {
                 SoundboardSheet(
                     sounds = sounds,

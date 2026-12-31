@@ -58,7 +58,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import chat.stoat.api.routes.custom.ServerSound
-import chat.stoat.api.routes.custom.fetchServerMedia
+import chat.stoat.api.routes.custom.fetchSounds
 import chat.stoat.composables.chat.displayNameInChannel
 import chat.stoat.composables.voice.VoiceParticipant
 import chat.stoat.core.designsystem.icons.StoatIcon
@@ -349,18 +349,21 @@ private fun Controls(calls: DesktopVoiceCalls, onDisconnect: () -> Unit) {
             onClick = { calls.toggleDeafen() },
             modifier = Modifier.weight(1f),
         )
-        val sounds by produceState(emptyList<ServerSound>()) { value = fetchServerMedia().sounds }
+        var soundboardOpen by remember { mutableStateOf(false) }
+        // Again when it opens, as there may be new ones since the call started
+        val sounds by produceState(emptyList<ServerSound>(), soundboardOpen) {
+            if (soundboardOpen || value.isEmpty()) fetchSounds().let { if (it.isNotEmpty()) value = it }
+        }
         if (sounds.isNotEmpty()) Box(Modifier.weight(1f)) {
-            var open by remember { mutableStateOf(false) }
             CallButton(
                 StoatIcons.Soundboard,
                 stringResource(Res.string.voice_soundboard),
                 isOn = false,
                 enabled = connected,
-                onClick = { open = true },
+                onClick = { soundboardOpen = true },
                 modifier = Modifier.fillMaxWidth(),
             )
-            DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenu(soundboardOpen, onDismissRequest = { soundboardOpen = false }) {
                 // A menu needs to know its size before its contents
                 val height = if (sounds.size > MANY_SOUNDS) 440.dp else 200.dp
                 Soundboard(sounds, calls.soundPlaying, !calls.isMuted, calls::toggleSound, Modifier.size(400.dp, height))

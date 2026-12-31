@@ -1,3 +1,8 @@
+## 1.0.8
+
+- Add your own sounds to the soundboard, up to 50. Only you can pick them, and everyone in the call hears them. Send `!help` to your server's bot to see how, if it has ours.
+- Put sounds in groups of their own when you add them.
+
 ## 1.0.7
 
 - Logging out another device now really logs it out.

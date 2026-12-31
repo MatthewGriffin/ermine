@@ -1,5 +1,6 @@
 package chat.stoat.api.custom
 
+import chat.stoat.api.routes.custom.readOwnSounds
 import chat.stoat.api.routes.custom.readOwnStickers
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,5 +23,15 @@ class OwnStickersTest {
     @Test
     fun ignoresAddressesThatAreNotOwnStickers() {
         assertEquals(emptyList(), readOwnStickers(list("../../x.webp", "stickers/1f3a.webp", "own/short.webp")))
+    }
+
+    @Test
+    fun `own sounds are read, but only from where the bot puts them`() {
+        val file = "own/${"0a".repeat(16)}.wav"
+        fun list(vararg files: String) =
+            files.joinToString(",", """{"sounds":[""", "]}") { """{"name":"horn","file":"$it","ms":900,"pack":"memes"}""" }
+        val read = readOwnSounds(list(file, file)).single()
+        assertEquals(listOf(file, "memes", true), listOf(read.file, read.pack, read.own))
+        assertEquals(emptyList(), readOwnSounds(list("../../x.wav", "sounds/1f3a.wav", file.replace("wav", "webp"))))
     }
 }

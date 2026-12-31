@@ -11,6 +11,8 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -38,7 +40,14 @@ data class ServerSticker(
 }
 
 @Serializable
-data class ServerSound(val name: String, val file: String, val ms: Long, val pack: String? = null) {
+data class ServerSound(
+    val name: String,
+    val file: String,
+    val ms: Long,
+    val pack: String? = null,
+    /** Only in this person's own list. */
+    @Transient val own: Boolean = false,
+) {
     val url get() = serverMediaUrl(file)
 }
 
@@ -59,19 +68,36 @@ suspend fun fetchServerMedia(): ServerMedia {
 }
 
 private const val OWN_STICKERS = "own_stickers"
-private val ownFile = Regex("own/[0-9a-f]{32}\\.webp")
+private const val OWN_SOUNDS = "own_sounds"
+private val ownSticker = Regex("own/[0-9a-f]{32}\\.webp")
+private val ownSound = Regex("own/[0-9a-f]{32}\\.wav")
 
 internal fun readOwnStickers(text: String): List<ServerSticker> =
     StoatJson.decodeFromString(ServerMedia.serializer(), text).stickers
-        .filter { it.file.matches(ownFile) }
+        .filter { it.file.matches(ownSticker) }
         .distinctBy { it.file }
         .map { it.copy(own = true) }
 
-/** The bot keeps everyone's own stickers in their account's settings, which only they can read. */
-suspend fun fetchOwnStickers(): List<ServerSticker> {
+internal fun readOwnSounds(text: String): List<ServerSound> =
+    StoatJson.decodeFromString(ServerMedia.serializer(), text).sounds
+        .filter { it.file.matches(ownSound) }
+        .distinctBy { it.file }
+        .map { it.copy(own = true) }
+
+suspend fun fetchOwnStickers(): List<ServerSticker> = fetchOwn(OWN_STICKERS, ::readOwnStickers)
+
+/** This person's own sounds, and then the ones everyone has. */
+suspend fun fetchSounds(): List<ServerSound> = coroutineScope {
+    val own = async { fetchOwn(OWN_SOUNDS, ::readOwnSounds) }
+    val shared = async { fetchServerMedia().sounds }
+    own.await() + shared.await()
+}
+
+/** The bot keeps what people added for themselves in their account's settings, which only they can read. */
+private suspend fun <T> fetchOwn(key: String, read: (String) -> List<T>): List<T> {
     if (ActiveInstance.current.official) return emptyList()
     return try {
-        getKeys(OWN_STICKERS)[OWN_STICKERS]?.let { readOwnStickers(it.value) }.orEmpty()
+        getKeys(key)[key]?.let { read(it.value) }.orEmpty()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
