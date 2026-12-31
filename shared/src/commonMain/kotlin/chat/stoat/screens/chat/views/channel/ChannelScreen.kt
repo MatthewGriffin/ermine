@@ -160,6 +160,8 @@ import chat.stoat.core.designsystem.theme.StoatTweenFloat
 import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.internals.FileArgs
 import chat.stoat.internals.Platform
+import chat.stoat.voice.VoiceCalls
+import org.koin.compose.koinInject
 import chat.stoat.internals.extensions.rememberChannelPermissions
 import chat.stoat.internals.extensions.zero
 import chat.stoat.navigation.BackHandler
@@ -283,6 +285,7 @@ fun ChannelScreen(
     val toaster = LocalToaster.current
     val density = LocalDensity.current
     val physicalKeyboard = hasHardwareKeyboard()
+    val canCall = koinInject<VoiceCalls>().isSupported
     val showKeyboardShortcuts = rememberShowKeyboardShortcuts()
 
     DisposableEffect(Unit) {
@@ -525,7 +528,8 @@ fun ChannelScreen(
     }
 
     LaunchedEffect(Unit) {
-        if (physicalKeyboard) {
+        // Everyone has a keyboard on desktop, and the list of shortcuts is part of Android
+        if (physicalKeyboard && !Platform.usesMouseAndKeyboard()) {
             viewModel.usesPhysicalKeyboard()
         }
     }
@@ -1071,7 +1075,7 @@ fun ChannelScreen(
                         val isDmLike =
                             viewModel.channel?.channelType == ChannelType.DirectMessage ||
                                     viewModel.channel?.channelType == ChannelType.Group
-                        if (isDmLike &&
+                        if (canCall && isDmLike &&
                             viewModel.channel?.voice == null &&
                             StoatAPI.voiceStateCache[channelId]?.participants.isNullOrEmpty() &&
                             channelPermissions has PermissionBit.Connect
@@ -1436,7 +1440,7 @@ fun ChannelScreen(
                                                 StoatAPI.voiceStateCache[channelId]
                                                     ?.participants
                                                     ?.isNotEmpty() == true
-                                    if ((viewModel.channel?.channelType == ChannelType.VoiceChannel ||
+                                    if (canCall && (viewModel.channel?.channelType == ChannelType.VoiceChannel ||
                                                 viewModel.channel?.voice != null ||
                                                 isDmLikeWithOngoingCall) &&
                                         channelPermissions has PermissionBit.Connect

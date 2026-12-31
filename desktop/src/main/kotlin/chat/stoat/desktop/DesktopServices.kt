@@ -48,6 +48,7 @@ class DesktopInviteLinks : InviteLinks {
 }
 
 class DesktopVoiceCalls : VoiceCalls {
+    override val isSupported = false
     override val activeChannelId: String? = null
     override var isSheetVisible: Boolean
         get() = false
