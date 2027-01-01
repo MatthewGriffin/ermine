@@ -215,6 +215,7 @@ val listLicences = tasks.register("listLicences") {
 sourceSets.main { resources.srcDir(listLicences) }
 
 tasks.test {
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     val folder = callEngine.flatMap { it.folder.dir(it.system) }
     inputs.dir(folder)
 

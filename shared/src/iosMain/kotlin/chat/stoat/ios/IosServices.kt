@@ -1,24 +1,24 @@
 package chat.stoat.ios
 
-import chat.stoat.platform.PushSubscription
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
-import chat.stoat.core.model.data.STOAT_FILES
-import chat.stoat.composables.chat.AttachmentViewer
-import chat.stoat.composables.media.MediaViewerRequest
-import chat.stoat.composables.markdown.prose.ChatMarkdownActions
-import chat.stoat.internals.toStoatWebLinkOrNull
-import chat.stoat.internals.toNavigationAction
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
+import chat.stoat.composables.chat.AttachmentViewer
+import chat.stoat.composables.markdown.prose.ChatMarkdownActions
+import chat.stoat.composables.media.MediaViewerRequest
+import chat.stoat.internals.toNavigationAction
+import chat.stoat.internals.toStoatWebLinkOrNull
 import chat.stoat.platform.AppLanguage
 import chat.stoat.platform.AppLanguages
 import chat.stoat.platform.DebugTools
 import chat.stoat.platform.ErrorReporter
 import chat.stoat.platform.InviteLinks
 import chat.stoat.platform.PushNotifications
+import chat.stoat.platform.PushSubscription
 import chat.stoat.screens.about.AttributionSource
 import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
@@ -50,7 +50,7 @@ internal class IosAttachmentViewer : AttachmentViewer {
         val uriHandler = LocalUriHandler.current
         LaunchedEffect(request) {
             val resource = request.resource
-            uriHandler.openUri("$STOAT_FILES/${resource.tag ?: "attachments"}/${resource.id}/${resource.filename}")
+            uriHandler.openUri(resource.originalUrl())
             onClose()
         }
     }

@@ -1,14 +1,15 @@
 package chat.stoat.desktop.media
 
+import chat.stoat.platform.legalUrl
 import com.sun.net.httpserver.HttpServer
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class AudioDecoderTest {
     private val kinds = listOf("mp3", "m4a", "ogg", "opus", "flac", "wav", "webm")
@@ -72,7 +73,8 @@ class AudioDecoderTest {
 
     @Test
     fun namesOfUploadsCanHaveAnythingInThem() {
-        assertEquals("https://a.b/c/my%20song%20%231%3F%20%C3%BC%2B.mp3", encodeFileName("https://a.b/c/my song #1? ü+.mp3"))
+        assertEquals("https://a.b/c/my%20song%20%C3%BC+%E3%80%90.mp3?a=1#b", legalUrl("https://a.b/c/my song%20ü+【.mp3?a=1#b"))
+        assertEquals("https://a.b/100%25.png", legalUrl("https://a.b/100%.png"))
     }
 
     @Test

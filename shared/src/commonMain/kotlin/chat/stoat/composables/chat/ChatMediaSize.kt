@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.AutumnResource
 
@@ -39,5 +40,5 @@ internal val AutumnResource.chatImageUrl: String
         val side = maxOf(metadata?.width ?: 0, metadata?.height ?: 0)
         val still = metadata?.animated == false || contentType == "image/jpeg"
         return if (still && side > PREVIEW_SIDE_PX) "$STOAT_FILES/attachments/$id"
-        else "$STOAT_FILES/attachments/$id/$filename"
+        else originalUrl()
     }

@@ -39,17 +39,17 @@ class FileDropTest {
         val source = start("chat.stoat.desktop.DropSource", *files.map { it.path }.toTypedArray())
         try {
             val said = mutableListOf<String>()
-            val reader = window.inputReader()
+            val reader = window.inputReader(Charsets.UTF_8)
             while (reader.readLine().also { println("window: $it") } != "ready") Unit
-            source.inputReader().readLine()
+            source.inputReader(Charsets.UTF_8).readLine()
             Thread.sleep(1500)
             for (place in listOf(Point(500, 400), Point(320, 215))) {
                 drag(Point(40, 40), place)
                 Thread.sleep(1500)
-                while (reader.ready()) said += reader.readLine().also { println("window: $it") }
+                while (reader.ready()) said += reader.readLine()
             }
             val expected = "took one.txt, two \u00fc.png"
-            assertEquals(listOf(expected, expected), said.filter { it.startsWith("took") })
+            assertEquals("The window said $said", listOf(expected, expected), said.filter { it.startsWith("took") })
         } finally {
             window.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
             source.destroyForcibly().waitFor(5, TimeUnit.SECONDS)

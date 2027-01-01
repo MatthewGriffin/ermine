@@ -31,10 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.api.routes.microservices.autumn.downloadTo
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
-import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.AutumnResource
 import chat.stoat.providers.getAttachmentContentUri
 import chat.stoat.shared.resources.Res
@@ -61,7 +61,7 @@ fun ImageViewScreen(
     hideFileDetails: Boolean,
     onClose: () -> Unit,
 ) {
-    val resourceUrl = "$STOAT_FILES/${resource.tag ?: "attachments"}/${resource.id}/${resource.filename}"
+    val resourceUrl = resource.originalUrl()
 
     val context = LocalContext.current
 

@@ -1,6 +1,7 @@
 package chat.stoat.desktop.media
 
 import chat.stoat.desktop.voice.Picture
+import chat.stoat.platform.legalUrl
 import com.sun.net.httpserver.HttpServer
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -45,7 +46,7 @@ class VideoTest {
 
     @Test
     fun showsThePreview() {
-        val picture = firstPicture(HttpSource(encodeFileName(url)), 32, 32)
+        val picture = firstPicture(HttpSource(legalUrl(url)), 32, 32)
         assertEquals(listOf(32, 18), listOf(picture.width, picture.height))
         assertEquals("red", picture.colour())
         assertTrue("Turned by ${picture.rotation}", picture.rotation == 90 || picture.rotation == 270)

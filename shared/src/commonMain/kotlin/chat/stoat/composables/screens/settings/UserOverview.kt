@@ -32,11 +32,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ULID
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.api.routes.user.fetchUserProfile
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.generic.presenceFromStatus
 import chat.stoat.core.designsystem.components.RemoteImage
-import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.AutumnResource
 import chat.stoat.core.model.schemas.Profile
 import chat.stoat.core.model.schemas.User
@@ -116,7 +116,7 @@ fun RawUserOverview(
         if (background != null) {
             RemoteImage(
                 url = backgroundUrl
-                    ?: "$STOAT_FILES/backgrounds/${if (background is AutumnResource) background.id else null}/${if (background is AutumnResource) background.filename else background}",
+                    ?: (background as? AutumnResource)?.originalUrl("backgrounds").orEmpty(),
                 description = null,
                 modifier = Modifier
                     .height(128.dp)

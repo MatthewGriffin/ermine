@@ -33,22 +33,27 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.composables.chat.AttachmentViewer
 import chat.stoat.composables.media.MediaViewerDialog
 import chat.stoat.composables.media.MediaViewerRequest
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
-import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.desktop.media.VideoScreen
+import chat.stoat.platform.rememberPictureCopier
+import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.copy_image
+import chat.stoat.shared.resources.media_viewer_open_in_browser
 import kotlin.math.pow
+import org.jetbrains.compose.resources.stringResource
 
 class DesktopAttachmentViewer(private val speaker: () -> String?, private val onVideo: () -> Unit) : AttachmentViewer {
     @Composable
     override fun Show(request: MediaViewerRequest, onClose: () -> Unit) {
         val uriHandler = LocalUriHandler.current
         val resource = request.resource
-        val url = "$STOAT_FILES/${resource.tag ?: "attachments"}/${resource.id}/${resource.filename}"
+        val url = resource.originalUrl()
         if (resource.id == null) {
             LaunchedEffect(request) { onClose() }
             return
@@ -70,6 +75,7 @@ class DesktopAttachmentViewer(private val speaker: () -> String?, private val on
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Picture(url: String, name: String?, onOpenInBrowser: () -> Unit, onClose: () -> Unit) {
+    val copyPicture = rememberPictureCopier()
     var zoom by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -130,7 +136,8 @@ private fun Picture(url: String, name: String?, onOpenInBrowser: () -> Unit, onC
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onOpenInBrowser) { Text("Open in browser") }
+            TextButton(onClick = { copyPicture(url) }) { Text(stringResource(Res.string.copy_image)) }
+            TextButton(onClick = onOpenInBrowser) { Text(stringResource(Res.string.media_viewer_open_in_browser)) }
             IconButton(onClick = onClose) { Icon(StoatIcons.CancelEditing.painter(), contentDescription = "Close", tint = Color.White) }
         }
     }

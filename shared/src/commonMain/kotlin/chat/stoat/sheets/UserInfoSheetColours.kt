@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import chat.stoat.api.StoatAPI
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.api.routes.user.fetchUserProfile
 import chat.stoat.api.settings.LoadedSettings
 import chat.stoat.core.designsystem.components.rememberRemoteImageSampler
@@ -53,7 +54,7 @@ internal fun rememberUserProfile(userId: String): UserProfileState {
 }
 
 internal fun bannerUrl(profile: Profile?): String? = profile?.background?.let {
-    "$STOAT_FILES/backgrounds/${it.id}/${it.filename}"
+    it.originalUrl("backgrounds")
 }
 
 /**

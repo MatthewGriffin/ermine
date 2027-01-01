@@ -36,6 +36,19 @@ internal actual fun rememberPlatformToaster(): Toaster =
 @Composable
 internal actual fun rememberPlatformUriHandler(): UriHandler = remember { DesktopUriHandler }
 
+/** People write links with spaces and the like in them, which browsers accept but Java doesn't. What's encoded already stays. */
+fun legalUrl(url: String): String = buildString {
+    var index = 0
+    while (index < url.length) {
+        val code = url.codePointAt(index)
+        val text = url.substring(index, index + Character.charCount(code))
+        val isEncoding = code == '%'.code && Regex("[0-9A-Fa-f]{2}").matchesAt(url, index + 1)
+        if (code in 0x21..0x7e && (code != '%'.code || isEncoding) && text !in "\"<>\\^`{|}") append(text)
+        else text.encodeToByteArray().forEach { append("%%%02X".format(it)) }
+        index += text.length
+    }
+}
+
 private object DesktopUriHandler : UriHandler {
     override fun openUri(uri: String) {
         val desktop = if (Desktop.isDesktopSupported()) {
@@ -44,9 +57,9 @@ private object DesktopUriHandler : UriHandler {
             null
         }
         if (desktop != null) {
-            desktop.browse(URI(uri))
+            desktop.browse(URI(legalUrl(uri)))
         } else {
-            ProcessBuilder("xdg-open", uri).start()
+            ProcessBuilder("xdg-open", legalUrl(uri)).start()
         }
     }
 }

@@ -7,8 +7,8 @@ import androidx.compose.runtime.setValue
 import chat.stoat.composables.media.AudioPlaybacks
 import chat.stoat.composables.media.ClosableAudioPlayback
 import chat.stoat.desktop.voice.SoundDevices
+import chat.stoat.platform.legalUrl
 import co.touchlab.kermit.Logger
-import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import javax.sound.sampled.SourceDataLine
@@ -16,12 +16,6 @@ import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
 private const val BYTES_PER_MILLI = 48 * 4
-
-/** The names of uploads are in their addresses as they are, with spaces and everything. */
-internal fun encodeFileName(url: String): String {
-    val start = url.lastIndexOf('/') + 1
-    return url.substring(0, start) + URLEncoder.encode(url.substring(start), Charsets.UTF_8).replace("+", "%20")
-}
 
 /** [speaker] is the name of the sound output to use. Null for the system's own choice. */
 class ClipPlayers(private val speaker: () -> String?) : AudioPlaybacks {
@@ -109,7 +103,7 @@ private class ClipPlayer(
     }
 
     private fun playUntilItFails() {
-        val source = HttpSource(encodeFileName(url))
+        val source = HttpSource(legalUrl(url))
         lock.withLock {
             if (isClosed) return
             this.source = source

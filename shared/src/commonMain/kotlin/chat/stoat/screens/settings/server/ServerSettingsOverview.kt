@@ -44,6 +44,7 @@ import androidx.lifecycle.viewModelScope
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.PermissionBit
 import chat.stoat.api.internals.hasPermission
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.api.routes.server.patchServer
 import chat.stoat.composables.generic.InlineMediaPicker
 import chat.stoat.composables.generic.uploadPickedFile
@@ -266,7 +267,7 @@ class ServerSettingsOverviewViewModel : ViewModel() {
         serverName = server.name.orEmpty()
         serverDescription = server.description.orEmpty()
         initialIconModel = server.icon?.let { "$STOAT_FILES/icons/${it.id}" }
-        initialBannerModel = server.banner?.let { "$STOAT_FILES/banners/${it.id}/${it.filename}" }
+        initialBannerModel = server.banner?.let { it.originalUrl("banners") }
         iconModel = initialIconModel
         bannerModel = initialBannerModel
         userJoinedChannel = server.systemMessages?.userJoined

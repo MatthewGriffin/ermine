@@ -1,6 +1,5 @@
 package chat.stoat.screens.chat
 
-import chat.stoat.api.routes.custom.isSticker
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,8 +43,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ULID
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.api.realtime.frames.receivable.MessageDeleteFrame
 import chat.stoat.api.routes.channel.fetchMessagesFromChannel
+import chat.stoat.api.routes.custom.isSticker
 import chat.stoat.composables.chat.MessageAttachment
 import chat.stoat.composables.chat.authorName
 import chat.stoat.composables.chat.formatLongAsTime
@@ -53,7 +54,6 @@ import chat.stoat.composables.chat.rememberFileOpener
 import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
-import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.AutumnResource
 import chat.stoat.core.model.schemas.Message
 import chat.stoat.internals.Platform
@@ -76,7 +76,6 @@ import chat.stoat.shared.resources.channel_files_more
 import chat.stoat.shared.resources.channel_files_other
 import chat.stoat.shared.resources.tap_to_retry
 import co.touchlab.kermit.Logger
-import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
@@ -99,7 +98,7 @@ enum class FileKind { All, Media, Other }
 private val AutumnResource.isMedia get() = metadata?.type == "Image" || metadata?.type == "Video"
 
 private fun linkTo(file: AutumnResource) =
-    "$STOAT_FILES/attachments/${file.id}/${(file.filename ?: "file").encodeURLPathPart()}"
+    file.originalUrl()
 
 class ChannelFilesScreenViewModel : ViewModel() {
     enum class Status { Loading, More, Done, Failed }

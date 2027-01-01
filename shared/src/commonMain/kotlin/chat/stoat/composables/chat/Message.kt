@@ -53,6 +53,7 @@ import chat.stoat.api.internals.Roles
 import chat.stoat.api.internals.SpecialUsers
 import chat.stoat.api.internals.ULID
 import chat.stoat.api.internals.has
+import chat.stoat.api.internals.originalUrl
 import chat.stoat.api.routes.channel.react
 import chat.stoat.api.routes.channel.unreact
 import chat.stoat.api.routes.custom.isServerMedia
@@ -190,7 +191,7 @@ fun authorAvatarUrl(message: MessageSchema): String? {
 }
 
 fun attachmentUrl(attachment: AutumnResource): String =
-    "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
+    attachment.originalUrl()
 
 /** A message's send time, relative within the last week and absolute before that. */
 expect fun formatLongAsTime(time: Long): String

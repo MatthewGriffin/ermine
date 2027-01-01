@@ -1,7 +1,5 @@
 package chat.stoat.composables.chat
 
-import chat.stoat.api.routes.custom.isSticker
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -31,6 +30,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import chat.stoat.api.internals.originalUrl
+import chat.stoat.api.routes.custom.isSticker
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
 import chat.stoat.composables.media.AudioPlayer
@@ -39,7 +40,6 @@ import chat.stoat.composables.media.rememberAttachmentOpener
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
-import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.AutumnResource
 import chat.stoat.navigation.Route
 import chat.stoat.screens.attachments.attachmentIcon
@@ -154,7 +154,7 @@ fun VideoPlayButton() {
 
 @Composable
 fun VideoAttachment(attachment: AutumnResource) {
-    val url = "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
+    val url = attachment.originalUrl()
 
     val size = chatMediaSize(attachment.metadata?.width, attachment.metadata?.height)
 
@@ -178,7 +178,7 @@ fun VideoAttachment(attachment: AutumnResource) {
 fun AudioAttachment(
     attachment: AutumnResource,
 ) {
-    val url = "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
+    val url = attachment.originalUrl()
     AudioPlayer(
         url = url,
         filename = attachment.filename ?: "Audio",
@@ -192,7 +192,7 @@ fun VoiceMessageAttachment(
     waveform: List<Int>,
     durationMillis: Long,
 ) {
-    val url = "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
+    val url = attachment.originalUrl()
     VoiceMessagePlayer(
         url = url,
         waveform = waveform,
@@ -215,6 +215,7 @@ fun MessageAttachment(
 ) {
     Box(
         modifier = Modifier
+            .offersPicture(attachment.takeIf { it.metadata?.type == "Image" }?.originalUrl())
             .clip(if (waveform != null) CircleShape else MaterialTheme.shapes.medium)
             // A player has its own buttons
             .then(

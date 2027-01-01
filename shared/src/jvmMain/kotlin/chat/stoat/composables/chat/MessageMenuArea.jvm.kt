@@ -32,7 +32,10 @@ import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.schemas.Message
 import chat.stoat.platform.plainTextClipEntry
+import chat.stoat.platform.rememberPictureCopier
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.copy_image
+import chat.stoat.shared.resources.copy_text
 import chat.stoat.shared.resources.media_viewer_more
 import chat.stoat.shared.resources.message_context_sheet_actions_copy
 import chat.stoat.shared.resources.message_context_sheet_actions_copy_link
@@ -75,6 +78,8 @@ actual fun MessageMenuArea(
     val selected = remember { SelectedText() }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val picture = remember { MenuPicture() }
+    val copyPicture = rememberPictureCopier()
 
     fun copy(text: String) {
         scope.launch { clipboard.setClipEntry(plainTextClipEntry("message", text)) }
@@ -87,13 +92,18 @@ actual fun MessageMenuArea(
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
                         event.changes.forEach { it.consume() }
+                        picture.url = null
                         openAt = event.changes.first().position
                     }
                 }
             }
         }
     ) {
-        CompositionLocalProvider(LocalTextContextMenu provides selected, content = content)
+        CompositionLocalProvider(
+            LocalTextContextMenu provides selected,
+            LocalMenuPicture provides picture,
+            content = content,
+        )
 
         // The menu opens next to this, so it goes where the mouse is
         Box(Modifier.offset { (openAt ?: Offset.Zero).round() }.size(0.dp)) {
@@ -109,8 +119,11 @@ actual fun MessageMenuArea(
                 )
 
                 val text = selected.get() ?: textWithNames(message).ifEmpty { null }
+                val pictureUrl = picture.url
+                if (pictureUrl != null) item(Res.string.copy_image, StoatIcons.Copy) { copyPicture(pictureUrl) }
                 if (text != null) {
-                    item(Res.string.message_context_sheet_actions_copy, StoatIcons.Copy) { copy(text) }
+                    val label = if (pictureUrl == null) Res.string.message_context_sheet_actions_copy else Res.string.copy_text
+                    item(label, StoatIcons.Copy) { copy(text) }
                 }
                 if (canReply) item(Res.string.message_context_sheet_actions_reply, StoatIcons.Reply, onReply)
                 item(Res.string.message_context_sheet_actions_copy_link, StoatIcons.CopyLink) { copy(webLinkTo(message)) }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import chat.stoat.desktop.voice.Picture
 import chat.stoat.desktop.voice.PictureFitter
 import chat.stoat.desktop.voice.SoundDevices
+import chat.stoat.platform.legalUrl
 import co.touchlab.kermit.Logger
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -177,7 +178,7 @@ class VideoPlayer(
     }
 
     private fun run() {
-        val source = HttpSource(encodeFileName(url))
+        val source = HttpSource(legalUrl(url))
         lock.withLock {
             if (isClosed) return
             this.source = source

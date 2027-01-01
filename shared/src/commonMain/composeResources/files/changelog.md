@@ -4,12 +4,15 @@
 - Accepting a friend request shows your new friend right away. The same goes for removing, blocking and cancelled requests.
 - The trademark emoji is now `:TM:`.
 - Record a voice message by holding the microphone beside the message box.
+- Uploads stay with their chat: open another one meanwhile, and the progress is still there when you come back. Before, the message could end up in the chat you had opened.
+- Taking a file away while it's being uploaded stops the upload, and the server deletes what it has of it.
 - A message the server refuses now says so, instead of staying grey. Select it to change it and try again.
 
 For Windows and Linux:
 
 - Share your screen or your camera in a call.
 - Videos play inside the app, with a preview picture, full screen and sound volume.
+- Drop files anywhere in the window to attach them, not only on the messages.
 - Closing the window keeps Ermine running beside the clock. Right-click its icon to quit.
 - Lists have scroll bars, formulas are drawn, and a new theme follows your system's colour.
 - The app uses less memory.

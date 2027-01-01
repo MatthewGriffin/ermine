@@ -228,6 +228,7 @@ fun RegularEmbed(
                 RemoteImage(
                     url = asJanuaryProxyUrl(image.url!!),
                     modifier = Modifier
+                        .offersPicture(asJanuaryProxyUrl(image.url!!))
                         .size(image.fitInto(SmallImageMaxSize))
                         .clip(MaterialTheme.shapes.small)
                         .then(openEmbed),
@@ -246,6 +247,7 @@ fun RegularEmbed(
             RemoteImage(
                 url = asJanuaryProxyUrl(image.url!!),
                 modifier = Modifier
+                    .offersPicture(asJanuaryProxyUrl(image.url!!))
                     .widthIn(max = size.width)
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)

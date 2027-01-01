@@ -1,6 +1,7 @@
 package chat.stoat.desktop.media
 
 import chat.stoat.desktop.voice.Picture
+import chat.stoat.platform.legalUrl
 import coil3.ImageLoader
 import coil3.Uri
 import coil3.asImage
@@ -55,7 +56,7 @@ internal class VideoPreviews(private val url: String, private val options: Optio
     override suspend fun fetch(): FetchResult = few.withPermit {
         val picture = runInterruptible(Dispatchers.IO) {
             firstPicture(
-                HttpSource(encodeFileName(url)),
+                HttpSource(legalUrl(url)),
                 options.size.width.pxOrElse { LARGEST }.coerceIn(16, LARGEST),
                 options.size.height.pxOrElse { LARGEST }.coerceIn(16, LARGEST),
             )
