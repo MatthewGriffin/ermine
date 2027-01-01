@@ -546,23 +546,34 @@ fun ChannelScreen(
     // previous pick's to be added first to keep attachments in pick order
     val lastAttachmentAdd = remember { arrayOfNulls<Job>(1) }
 
+    val attachUnreadable = stringResource(Res.string.drop_files_unreadable)
     val addAttachment: (PlatformFile, String?) -> Unit = { file, pickerIdentifier ->
         val previous = lastAttachmentAdd[0]
+        val target = viewModel.channelId
         lastAttachmentAdd[0] = scope.launch {
             val filename = file.name.ifBlank { "attachment" }
             val contentType = file.mimeType()?.toString() ?: "application/octet-stream"
-            // Own directory per attachment so picks with the same name don't overwrite each other
-            val cached = FileKit.cacheDir / "attachments" / Uuid.random().toString() / filename
-            val copied = runCatching {
+            // Computers let the app read the file for as long as it wants to. Copies of big ones take long, and a lot of room.
+            val cached = if (Platform.usesMouseAndKeyboard()) {
+                file
+            } else {
+                // Own directory per attachment so picks with the same name don't overwrite each other
+                FileKit.cacheDir / "attachments" / Uuid.random().toString() / filename
+            }
+            val copied = cached === file || runCatching {
                 cached.parent()?.createDirectories()
                 file.copyTo(cached)
+            }.onFailure {
+                if (it is CancellationException) throw it
+                toaster.show(attachUnreadable)
             }.isSuccess
             previous?.join()
             // Deselected in the picker while copying or waiting
             val stillWanted = pickerIdentifier == null ||
                     embeddedPickerCopiesInFlight.remove(pickerIdentifier)
-            if (copied && stillWanted) {
-                viewModel.draftAttachments.add(
+            if (copied && stillWanted && target != null) {
+                viewModel.addAttachment(
+                    target,
                     FileArgs(
                         file = cached,
                         contentType = contentType,

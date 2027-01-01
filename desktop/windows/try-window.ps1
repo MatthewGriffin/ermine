@@ -11,6 +11,8 @@ Add-Type -Namespace Win -Name Api -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long point);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -65,13 +67,22 @@ Write-Output "Room on the screen: $($area.Width)x$($area.Height)"
 Check "starts within the screen" { $width -le $area.Width + 20 -and $height -le $area.Height + 20 }
 # The first time the mouse gets there takes longest, as the app has only just started
 MoveMouse 300 200; Start-Sleep 1; MoveMouse 200 18; Start-Sleep 1
+Write-Output "Window $window, in front: $([Win.Api]::GetForegroundWindow()), under the mouse: $([Win.Api]::WindowFromPoint((18L -shl 32) + 200))"
 Drag 0 ($area.Height / 2)
+$r = Rect
+Write-Output "First drag to the left: $($r.Left),$($r.Top) $($r.Right - $r.Left) wide, in front: $([Win.Api]::GetForegroundWindow())"
+if (-not (Near ($r.Right - $r.Left) ($area.Width / 2))) { Drag 0 ($area.Height / 2) }
 Check "left side" { (Near $r.Left 0) -and (Near $width ($area.Width / 2)) -and (Near $height $area.Height) }
 Picture "windows-left"
 # Snapping can offer other windows for the free half, which goes away with Escape
 [System.Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 1
 Drag 500 200
 Check "pulled off the side" { -not $maximised -and $width -gt $area.Width * 0.7 }
+# The same while another program is in front
+$other = Start-Process notepad -PassThru; Start-Sleep 4
+Write-Output "Window $window, in front: $([Win.Api]::GetForegroundWindow())"
+Picture "windows-behind"
+Stop-Process $other -ErrorAction SilentlyContinue; Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 1
 Drag 500 0
 Check "top" { $maximised }
 Picture "windows-top"

@@ -75,6 +75,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.cacheDir
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.awt.Dimension
@@ -164,6 +165,8 @@ private const val IMAGE_CACHE_BYTES = 96L * 1024 * 1024
 fun main() {
     if (!instance.claim()) return
     FileKit.init(appId = APP_ID)
+    // Copies of files that were attached the last time, which older versions never deleted
+    for (name in listOf("attachments", "pasted")) File(FileKit.cacheDir.file, name).deleteRecursively()
     SingletonImageLoader.setSafe { context -> 
         ImageLoader.Builder(context)
             .components { add(VideoPreviews.Factory()) }

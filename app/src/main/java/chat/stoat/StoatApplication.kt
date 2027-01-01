@@ -1,14 +1,13 @@
 package chat.stoat
 
-import chat.stoat.api.settings.SettingsCache
-import kotlinx.coroutines.runBlocking
-import chat.stoat.api.instance.InstanceStore
-import chat.stoat.api.StoatAPIHost
 import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.StrictMode
+import chat.stoat.api.StoatAPIHost
+import chat.stoat.api.instance.InstanceStore
 import chat.stoat.api.realtime.RealtimeConnectionMonitor
+import chat.stoat.api.settings.SettingsCache
 import chat.stoat.di.appModule
 import chat.stoat.di.sharedViewModelModule
 import chat.stoat.di.viewModelModule
@@ -20,6 +19,8 @@ import coil3.request.crossfade
 import com.google.android.material.color.DynamicColors
 import io.livekit.android.LiveKit
 import io.livekit.android.util.LoggingLevel
+import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -48,6 +49,9 @@ class StoatApplication : Application(), SingletonImageLoader.Factory {
             InstanceStore.restore(StoatAPIHost.storage.kvStorage)
             SettingsCache.restore(StoatAPIHost.storage.kvStorage)
         }
+
+        // Copies of files that were attached the last time
+        File(cacheDir, "attachments").deleteRecursively()
 
         startKoin {
             androidContext(this@StoatApplication)

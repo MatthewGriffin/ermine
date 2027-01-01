@@ -493,6 +493,17 @@ class ChannelScreenViewModel(
     /** What goes back into the message box of a channel that wasn't open when sending failed. */
     private val returned = mutableMapOf<String, Unsent>()
 
+    /** Adds a file to the message in [target], even if another channel was opened while it was being prepared. */
+    fun addAttachment(target: String, file: FileArgs) {
+        if (channelId == target) {
+            // The same one twice has no use
+            if (file.file !in draftAttachments.map { it.file }) draftAttachments.add(file)
+        } else {
+            val waiting = returned[target]
+            returned[target] = Unsent(waiting?.written.orEmpty(), waiting?.files.orEmpty() + file, waiting?.replies.orEmpty())
+        }
+    }
+
     /** Breaks off the upload in this channel, and has the server delete what it has of it. */
     fun cancelUpload() {
         uploads[channelId]?.job?.cancel()
