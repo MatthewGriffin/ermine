@@ -49,6 +49,13 @@ class VideoTest {
         assertEquals(listOf(32, 18), listOf(picture.width, picture.height))
         assertEquals("red", picture.colour())
         assertTrue("Turned by ${picture.rotation}", picture.rotation == 90 || picture.rotation == 270)
+
+        val upright = picture.upright()
+        assertEquals(listOf(18, 32), listOf(upright.width, upright.height))
+        for ((x, y) in listOf(1 to 1, 16 to 1, 9 to 16, 1 to 30, 16 to 30)) {
+            val colour = upright.getColor(x, y)
+            assertTrue("$x, $y: ${colour.toUInt().toString(16)}", colour shr 16 and 0xff > 200 && colour and 0xff < 50)
+        }
     }
 
     @Test

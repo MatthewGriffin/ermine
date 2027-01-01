@@ -466,16 +466,20 @@ class ChannelScreenViewModel(
      * Puts the draft content in the KV storage, the in-memory state of the message content,
      * and, if [setInitial] is true, updates the text field to say the new [content].
      */
-    /** Files of messages that couldn't be sent, by their nonce. */
-    private val unsentAttachments = mutableMapOf<String, List<FileArgs>>()
+    /** What was in the message box, which isn't always what was sent: a character's prefix, for example, is taken off. */
+    private class Unsent(val written: String, val files: List<FileArgs>, val replies: List<SendMessageReply>)
+
+    /** Messages that couldn't be sent, by their nonce. */
+    private val unsent = mutableMapOf<String, Unsent>()
 
     /** Puts a message that couldn't be sent back into the message box, together with what's there already. */
     fun takeBack(failed: ChannelScreenItem.FailedMessage) {
         if (editingMessage != null) return
         updateItems(failed.message.channel) { current -> current.filter { it !== failed } }
-        val parts = listOf(failed.message.content.orEmpty(), draftContent)
-        putDraftContent(parts.filter { it.isNotBlank() }.joinToString("\n"), true)
-        unsentAttachments.remove(failed.message.nonce)?.let { files -> draftAttachments.addAll(files) }
+        val message = unsent.remove(failed.message.nonce) ?: return
+        putDraftContent(listOf(message.written, draftContent).filter { it.isNotBlank() }.joinToString("\n"), true)
+        draftAttachments.addAll(message.files)
+        draftReplyTo.addAll(message.replies.filter { reply -> draftReplyTo.none { it.id == reply.id } })
     }
 
     fun putDraftContent(content: String, setInitial: Boolean = false) {
@@ -551,6 +555,7 @@ class ChannelScreenViewModel(
     }
 
     fun sendPendingMessage() {
+        if (editingMessage == null && draftContent.isBlank() && draftAttachments.isEmpty()) return
         sendMessageInternal(contentOverride = null, attachmentsOverride = null)
     }
 
@@ -724,7 +729,7 @@ class ChannelScreenViewModel(
                 )
             } catch (e: Exception) {
                 Logger.withTag("ChannelScreenViewModel").e("Failed to send message", e)
-                if (attachmentsOverride == null) unsentAttachments[nonce] = takenAttachments
+                unsent[nonce] = Unsent(written, takenAttachments, replyTo)
                 updateItems(prospectiveMessage.channel) { current ->
                     listOf(
                         ChannelScreenItem.FailedMessage(

@@ -31,16 +31,14 @@ internal fun Picture.toBitmap(): Bitmap = Bitmap().also {
 }
 
 /** The way it's meant to be seen: turned, and with its pixels stretched. */
-private fun Picture.upright(): Bitmap {
+internal fun Picture.upright(): Bitmap {
     val plain = toBitmap()
     if (rotation == 0 && stretch == 1f) return plain
     val realWidth = (width * stretch).roundToInt().coerceAtLeast(1)
-    val isOnItsSide = rotation % 180 != 0
-    val result = Bitmap().apply {
-        allocN32Pixels(if (isOnItsSide) height else realWidth, if (isOnItsSide) realWidth else height, true)
-    }
+    val (seenWidth, seenHeight) = if (rotation % 180 != 0) height to realWidth else realWidth to height
+    val result = Bitmap().apply { allocN32Pixels(seenWidth, seenHeight, true) }
     Canvas(result).apply {
-        translate(result.width / 2f, result.height / 2f)
+        translate(seenWidth / 2f, seenHeight / 2f)
         rotate(rotation.toFloat())
         drawImageRect(
             Image.makeFromBitmap(plain),

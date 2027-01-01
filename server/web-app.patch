@@ -7135,7 +7135,7 @@ index 8e68a4f4..4f3c02fe 100644
          /* Custom items */
          codeMirrorWidgets(),
 diff --git a/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts b/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
-index 30ce15c8..6fcc4e49 100644
+index 30ce15c8..a78f14d5 100644
 --- a/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
 +++ b/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
 @@ -5,6 +5,7 @@ import type {
@@ -7146,7 +7146,7 @@ index 30ce15c8..6fcc4e49 100644
  import { User } from "stoat.js";
  
  import { useClient } from "@revolt/client";
-@@ -32,12 +33,40 @@ const MAPPED_EMOJI_KEYS = EMOJI_KEYS.values()
+@@ -32,12 +33,44 @@ const MAPPED_EMOJI_KEYS = EMOJI_KEYS.values()
        }) as Completion,
    );
  
@@ -7169,7 +7169,11 @@ index 30ce15c8..6fcc4e49 100644
 +    if (text !== ":") return false;
 +
 +    const line = view.state.doc.lineAt(from);
-+    const code = RE_typedEmoji.exec(line.text.slice(0, from - line.from))?.[1];
++    const before = line.text.slice(0, from - line.from);
++    // Inline code only counts as code once it's closed
++    if (before.split("`").length % 2 === 0) return false;
++
++    const code = RE_typedEmoji.exec(before)?.[1];
 +    const emoji = code && EMOJI_KEYS.has(code) && getEmojiByShorthand(code);
 +    if (!emoji || isInCodeBlock(view.state, from, from)) return false;
 +
@@ -7187,7 +7191,7 @@ index 30ce15c8..6fcc4e49 100644
  export function codeMirrorAutoCompleteSource(
    searchSpace: Accessor<AutoCompleteSearchSpace>,
  ) {
-@@ -48,7 +77,7 @@ export function codeMirrorAutoCompleteSource(
+@@ -48,7 +81,7 @@ export function codeMirrorAutoCompleteSource(
      return ([] as Completion[]).concat(
        MAPPED_EMOJI_KEYS.map((emoji) => ({
          ...emoji,

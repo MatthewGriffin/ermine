@@ -1908,20 +1908,22 @@ fun ChannelScreen(
                                                                     ChannelScreenActivePane.None
                                                             }
                                                         )
-                                                        DropdownMenuItem(
-                                                            leadingIcon = {
-                                                                Icon(
-                                                                    painter = StoatIcons.TakePhoto.painter(),
-                                                                    contentDescription = null // Provided by text below
-                                                                )
-                                                            },
-                                                            text = { Text(stringResource(Res.string.file_picker_chip_camera)) },
-                                                            onClick = {
-                                                                openCameraCallback()
-                                                                viewModel.activePane =
-                                                                    ChannelScreenActivePane.None
-                                                            }
-                                                        )
+                                                        if (!Platform.usesMouseAndKeyboard()) {
+                                                            DropdownMenuItem(
+                                                                leadingIcon = {
+                                                                    Icon(
+                                                                        painter = StoatIcons.TakePhoto.painter(),
+                                                                        contentDescription = null // Provided by text below
+                                                                    )
+                                                                },
+                                                                text = { Text(stringResource(Res.string.file_picker_chip_camera)) },
+                                                                onClick = {
+                                                                    openCameraCallback()
+                                                                    viewModel.activePane =
+                                                                        ChannelScreenActivePane.None
+                                                                }
+                                                            )
+                                                        }
                                                         DropdownMenuItem(
                                                             leadingIcon = {
                                                                 Icon(
