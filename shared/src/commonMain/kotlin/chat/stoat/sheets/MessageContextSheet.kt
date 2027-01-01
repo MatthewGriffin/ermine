@@ -85,6 +85,8 @@ import org.jetbrains.compose.resources.stringResource
 fun MessageContextSheet(
     messageId: String,
     onHideSheet: suspend () -> Unit,
+    /** Leaves out what the menu of a right click has already offered. */
+    isMoreOfMenu: Boolean = false,
     onForward: () -> Unit,
     onReportMessage: () -> Unit
 ) {
@@ -133,43 +135,45 @@ fun MessageContextSheet(
                 modifier = Modifier
                     .verticalScrollWithBar()
             ) {
-                SheetButton(
-                    leadingContent = {
-                        Icon(
-                            painter = StoatIcons.Copy.painter(),
-                            contentDescription = null
-                        )
-                    },
-                    headlineContent = {
-                        Text(
-                            text = stringResource(Res.string.message_context_sheet_actions_copy)
-                        )
-                    },
-                    onClick = {
-                        if (message.content.isNullOrEmpty()) {
+                if (!isMoreOfMenu) {
+                    SheetButton(
+                        leadingContent = {
+                            Icon(
+                                painter = StoatIcons.Copy.painter(),
+                                contentDescription = null
+                            )
+                        },
+                        headlineContent = {
+                            Text(
+                                text = stringResource(Res.string.message_context_sheet_actions_copy)
+                            )
+                        },
+                        onClick = {
+                            if (message.content.isNullOrEmpty()) {
+                                coroutineScope.launch {
+                                    shareSheetState.hide()
+                                    onHideSheet()
+                                    toaster.show(getString(
+                                            Res.string.message_context_sheet_actions_copy_failed_empty
+                                        ))
+                                }
+                                return@SheetButton
+                            }
+
+                            if (Platform.needsShowClipboardNotification()) {
+                                toaster.show(copiedText)
+                            }
+
                             coroutineScope.launch {
                                 shareSheetState.hide()
-                                onHideSheet()
-                                toaster.show(getString(
-                                        Res.string.message_context_sheet_actions_copy_failed_empty
-                                    ))
                             }
-                            return@SheetButton
+                            coroutineScope.launch {
+                                clipboardManager.setText(AnnotatedString(textWithNames(message)))
+                                onHideSheet()
+                            }
                         }
-
-                        if (Platform.needsShowClipboardNotification()) {
-                            toaster.show(copiedText)
-                        }
-
-                        coroutineScope.launch {
-                            shareSheetState.hide()
-                        }
-                        coroutineScope.launch {
-                            clipboardManager.setText(AnnotatedString(textWithNames(message)))
-                            onHideSheet()
-                        }
-                    }
-                )
+                    )
+                }
 
                 SheetButton(
                     leadingContent = {
@@ -278,45 +282,10 @@ fun MessageContextSheet(
     }
 
     if (showDeleteMessageConfirmation) {
-        AlertDialog(
-            onDismissRequest = {
-                showDeleteMessageConfirmation = false
-            },
-            title = {
-                Text(
-                    text = stringResource(Res.string.message_context_sheet_actions_delete_confirmation_title)
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(Res.string.message_context_sheet_actions_delete_confirmation_body)
-                )
-            },
-            confirmButton = {
-                Button(
-                    colors = StoatButtonDefaults.dangerColors(),
-                    onClick = {
-                        showDeleteMessageConfirmation = false
-                        coroutineScope.launch {
-                            onHideSheet()
-                            message.channel?.let { channelId ->
-                                deleteMessage(channelId, messageId)
-                            }
-                        }
-                    }
-                ) {
-                    Text(stringResource(Res.string.message_context_sheet_actions_delete_confirmation_yes))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteMessageConfirmation = false
-                    }
-                ) {
-                    Text(stringResource(Res.string.message_context_sheet_actions_delete_confirmation_no))
-                }
-            }
+        DeleteMessageQuestion(
+            message,
+            onDismiss = { showDeleteMessageConfirmation = false },
+            afterDeleting = onHideSheet,
         )
     }
 
@@ -338,25 +307,27 @@ fun MessageContextSheet(
             HorizontalDivider()
         }
 
-        SheetButton(
-            leadingContent = {
-                Icon(
-                    painter = StoatIcons.Reply.painter(),
-                    contentDescription = null
-                )
-            },
-            headlineContent = {
-                Text(
-                    text = stringResource(Res.string.message_context_sheet_actions_reply),
-                )
-            },
-            onClick = {
-                coroutineScope.launch {
-                    UiCallbacks.replyToMessage(messageId)
-                    onHideSheet()
+        if (!isMoreOfMenu) {
+            SheetButton(
+                leadingContent = {
+                    Icon(
+                        painter = StoatIcons.Reply.painter(),
+                        contentDescription = null
+                    )
+                },
+                headlineContent = {
+                    Text(
+                        text = stringResource(Res.string.message_context_sheet_actions_reply),
+                    )
+                },
+                onClick = {
+                    coroutineScope.launch {
+                        UiCallbacks.replyToMessage(messageId)
+                        onHideSheet()
+                    }
                 }
-            }
-        )
+            )
+        }
 
         SheetButton(
             leadingContent = {
@@ -395,7 +366,7 @@ fun MessageContextSheet(
             }
         )
 
-        if (message.author == StoatAPI.selfId) {
+        if (!isMoreOfMenu && message.author == StoatAPI.selfId) {
             SheetButton(
                 leadingContent = {
                     Icon(
@@ -508,15 +479,7 @@ fun MessageContextSheet(
             }
         )
 
-        if (
-            (message.channel?.let {
-                val channel = StoatAPI.channelCache[it] ?: return@let null
-                Roles.permissionFor(
-                    channel,
-                    StoatAPI.userCache[StoatAPI.selfId]
-                )
-            } ?: 0) has PermissionBit.ManageMessages || message.author == StoatAPI.selfId
-        ) {
+        if (!isMoreOfMenu && canDelete(message)) {
             SheetButton(
                 leadingContent = {
                     Icon(
@@ -560,4 +523,68 @@ fun MessageContextSheet(
 
 
     }
+}
+
+/** Whether the user may delete [message]. */
+internal fun canDelete(message: chat.stoat.core.model.schemas.Message): Boolean {
+    if (message.author == StoatAPI.selfId) return true
+    val channel = StoatAPI.channelCache[message.channel] ?: return false
+    return Roles.permissionFor(channel, StoatAPI.userCache[StoatAPI.selfId]) has PermissionBit.ManageMessages
+}
+
+/** Asks before deleting [message]. */
+@Composable
+internal fun DeleteMessageQuestion(
+    message: chat.stoat.core.model.schemas.Message,
+    onDismiss: () -> Unit,
+    afterDeleting: suspend () -> Unit = {},
+) {
+    var isDeleting by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(Res.string.message_context_sheet_actions_delete_confirmation_title)
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(Res.string.message_context_sheet_actions_delete_confirmation_body)
+            )
+        },
+        confirmButton = {
+            Button(
+                colors = StoatButtonDefaults.dangerColors(),
+                enabled = !isDeleting,
+                onClick = {
+                    val channelId = message.channel
+                    val messageId = message.id
+                    isDeleting = true
+                    // This goes away with the message, so nothing may come before deleting it
+                    coroutineScope.launch {
+                        try {
+                            if (channelId != null && messageId != null) deleteMessage(channelId, messageId)
+                            afterDeleting()
+                            onDismiss()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Logger.withTag("DeleteMessage").e(e) { "Failed to delete a message" }
+                            isDeleting = false
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(Res.string.message_context_sheet_actions_delete_confirmation_yes))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text(stringResource(Res.string.message_context_sheet_actions_delete_confirmation_no))
+            }
+        }
+    )
 }

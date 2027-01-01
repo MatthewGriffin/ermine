@@ -1,6 +1,7 @@
 ## 1.2.0
 
-- Forward a message to other chats: open its menu, choose Forward, and pick one or more chats. You can add a comment, and pictures and files come along. Nobody mentioned in it gets notified again.
+- Forward a message to other chats: open its menu (on computers, More), choose Forward, and pick one or more chats. You can add a comment, and pictures and files come along. Nobody mentioned in it gets notified again.
+- On computers, a right click on a message offers Reply, Copy, Edit and Delete straight away. Everything else is under More, and links to a message are under Share.
 - Code inside a quote no longer shows the signs of the quote.
 
 ## 1.1.0

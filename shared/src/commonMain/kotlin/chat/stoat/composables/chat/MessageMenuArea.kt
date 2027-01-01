@@ -13,7 +13,7 @@ expect fun MessageMenuArea(
     message: Message,
     canReply: Boolean,
     onReply: () -> Unit,
-    onForward: () -> Unit,
+    onEdit: () -> Unit,
     onMore: () -> Unit,
     content: @Composable () -> Unit,
 )

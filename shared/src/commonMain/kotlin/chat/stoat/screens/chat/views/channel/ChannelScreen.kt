@@ -126,6 +126,7 @@ import chat.stoat.api.settings.Experiments
 import chat.stoat.api.settings.LoadedSettings
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
+import chat.stoat.callbacks.UiCallbacks
 import chat.stoat.composables.LocalSnackbarHostState
 import chat.stoat.composables.chat.DateDivider
 import chat.stoat.composables.chat.Message
@@ -903,6 +904,8 @@ fun ChannelScreen(
 
     var messageContextSheetShown by remember { mutableStateOf(false) }
     var messageContextSheetTarget by remember { mutableStateOf("") }
+    var isMoreOfMenu by remember { mutableStateOf(false) }
+    if (!messageContextSheetShown) LaunchedEffect(Unit) { isMoreOfMenu = false }
     var messageToForward by remember { mutableStateOf<chat.stoat.core.model.schemas.Message?>(null) }
     messageToForward?.let { message ->
         val forwardSheetState = rememberBottomSheetState(
@@ -930,6 +933,7 @@ fun ChannelScreen(
         ) {
             MessageContextSheet(
                 messageId = messageContextSheetTarget,
+                isMoreOfMenu = isMoreOfMenu,
                 onHideSheet = {
                     messageContextSheetState.hide()
                     messageContextSheetShown = false
@@ -1268,9 +1272,10 @@ fun ChannelScreen(
                                                         message = item.message,
                                                         canReply = channelPermissions has PermissionBit.SendMessage,
                                                         onReply = { item.message.id?.let { scope.launch { viewModel.addReplyTo(it) } } },
-                                                        onForward = { messageToForward = item.message },
+                                                        onEdit = { item.message.id?.let { scope.launch { UiCallbacks.editMessage(it) } } },
                                                         onMore = {
                                                             messageContextSheetTarget = item.message.id.orEmpty()
+                                                            isMoreOfMenu = true
                                                             messageContextSheetShown = true
                                                         },
                                                     ) {

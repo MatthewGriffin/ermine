@@ -10,6 +10,8 @@ import androidx.compose.foundation.text.TextContextMenu
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import chat.stoat.api.StoatAPI
 import chat.stoat.core.designsystem.icons.StoatIcon
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -36,11 +39,13 @@ import chat.stoat.platform.rememberPictureCopier
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.copy_image
 import chat.stoat.shared.resources.copy_text
-import chat.stoat.shared.resources.forward
 import chat.stoat.shared.resources.media_viewer_more
 import chat.stoat.shared.resources.message_context_sheet_actions_copy
-import chat.stoat.shared.resources.message_context_sheet_actions_copy_link
+import chat.stoat.shared.resources.message_context_sheet_actions_delete
+import chat.stoat.shared.resources.message_context_sheet_actions_edit
 import chat.stoat.shared.resources.message_context_sheet_actions_reply
+import chat.stoat.sheets.DeleteMessageQuestion
+import chat.stoat.sheets.canDelete
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -72,7 +77,7 @@ actual fun MessageMenuArea(
     message: Message,
     canReply: Boolean,
     onReply: () -> Unit,
-    onForward: () -> Unit,
+    onEdit: () -> Unit,
     onMore: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -82,6 +87,8 @@ actual fun MessageMenuArea(
     val scope = rememberCoroutineScope()
     val picture = remember { MenuPicture() }
     val copyPicture = rememberPictureCopier()
+    var asksToDelete by remember { mutableStateOf(false) }
+    if (asksToDelete) DeleteMessageQuestion(message, onDismiss = { asksToDelete = false })
 
     fun copy(text: String) {
         scope.launch { clipboard.setClipEntry(plainTextClipEntry("message", text)) }
@@ -111,7 +118,12 @@ actual fun MessageMenuArea(
         Box(Modifier.offset { (openAt ?: Offset.Zero).round() }.size(0.dp)) {
             DropdownMenu(expanded = openAt != null, onDismissRequest = { openAt = null }) {
                 @Composable
-                fun item(text: StringResource, icon: StoatIcon, onClick: () -> Unit) = DropdownMenuItem(
+                fun item(text: StringResource, icon: StoatIcon, isDangerous: Boolean = false, onClick: () -> Unit) = DropdownMenuItem(
+                    colors = if (isDangerous) {
+                        MaterialTheme.colorScheme.error.let { MenuDefaults.itemColors(textColor = it, leadingIconColor = it) }
+                    } else {
+                        MenuDefaults.itemColors()
+                    },
                     text = { Text(stringResource(text)) },
                     leadingIcon = { Icon(icon.painter(), contentDescription = null) },
                     onClick = {
@@ -122,15 +134,21 @@ actual fun MessageMenuArea(
 
                 val text = selected.get() ?: textWithNames(message).ifEmpty { null }
                 val pictureUrl = picture.url
+                if (canReply) item(Res.string.message_context_sheet_actions_reply, StoatIcons.Reply, onClick = onReply)
                 if (pictureUrl != null) item(Res.string.copy_image, StoatIcons.Copy) { copyPicture(pictureUrl) }
                 if (text != null) {
                     val label = if (pictureUrl == null) Res.string.message_context_sheet_actions_copy else Res.string.copy_text
                     item(label, StoatIcons.Copy) { copy(text) }
                 }
-                if (canReply) item(Res.string.message_context_sheet_actions_reply, StoatIcons.Reply, onReply)
-                item(Res.string.forward, StoatIcons.Forward, onForward)
-                item(Res.string.message_context_sheet_actions_copy_link, StoatIcons.CopyLink) { copy(webLinkTo(message)) }
-                item(Res.string.media_viewer_more, StoatIcons.MoreOptions, onMore)
+                if (message.author == StoatAPI.selfId) {
+                    item(Res.string.message_context_sheet_actions_edit, StoatIcons.Edit, onClick = onEdit)
+                }
+                if (canDelete(message)) {
+                    item(Res.string.message_context_sheet_actions_delete, StoatIcons.Delete, isDangerous = true) {
+                        asksToDelete = true
+                    }
+                }
+                item(Res.string.media_viewer_more, StoatIcons.MoreOptions, onClick = onMore)
             }
         }
     }
