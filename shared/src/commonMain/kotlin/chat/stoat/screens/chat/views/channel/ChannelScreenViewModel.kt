@@ -3,6 +3,7 @@ package chat.stoat.screens.chat.views.channel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
@@ -36,6 +37,7 @@ import chat.stoat.api.routes.channel.sendMessage
 import chat.stoat.api.routes.custom.OwnCharacter
 import chat.stoat.api.routes.custom.fetchOwnCharacters
 import chat.stoat.api.routes.custom.speakerOf
+import chat.stoat.api.routes.microservices.autumn.discardUpload
 import chat.stoat.api.routes.microservices.gifbox.GifboxApi
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
 import chat.stoat.api.routes.misc.maxAttachmentsPerMessage
@@ -79,6 +81,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -125,7 +128,15 @@ class ChannelScreenViewModel(
     var draftContent by mutableStateOf("")
     val draftAttachments = mutableStateListOf<FileArgs>()
     val draftReplyTo = mutableStateListOf<SendMessageReply>()
-    var attachmentUploadProgress by mutableStateOf(0f)
+    /** A message whose files are on their way. It belongs to its channel, whichever one is open meanwhile. */
+    private class Upload(val job: Job?, val draft: Unsent?) {
+        var progress by mutableStateOf(0f)
+    }
+
+    private val uploads = mutableStateMapOf<String, Upload>()
+
+    val attachmentUploadProgress: Float
+        get() = uploads[channelId]?.progress ?: 0f
     var uploadError by mutableStateOf<String?>(null)
 
     var didInitialChannelFetch by mutableStateOf(false)
@@ -154,7 +165,11 @@ class ChannelScreenViewModel(
     var denyMessageFieldReasonResource by mutableStateOf(Res.string.typing_blank)
 
     var editingMessage by mutableStateOf<String?>(null)
-    var isSending by mutableStateOf(false)
+    /** The channels a message is being sent to right now. */
+    private val sending = mutableStateMapOf<String, Unit>()
+
+    val isSending: Boolean
+        get() = channelId in sending
 
     var ageGateUnlocked by mutableStateOf<Boolean?>(null)
     var showGeoGate by mutableStateOf(false)
@@ -226,7 +241,6 @@ class ChannelScreenViewModel(
         this.denyMessageField = false
         this.denyMessageFieldReasonResource = Res.string.typing_blank
         this.editingMessage = null
-        this.isSending = false
         this.ageGateUnlocked = channel?.nsfw != true
         this.showGeoGate = when {
             channel?.nsfw == true && GeoStateProvider.geoState?.isAgeRestrictedGeo == true -> true
@@ -239,7 +253,8 @@ class ChannelScreenViewModel(
         }
 
         viewModelScope.launch {
-            putDraftContent(kvStorage.get("draftContent/$id") ?: "", true)
+            val draft = kvStorage.get("draftContent/$id") ?: ""
+            if (channelId == id) putDraftContent(draft, true)
             val remembered = kvStorage.get("speaker/$id")
             if (channelId == id) speakerName = remembered
         }
@@ -249,7 +264,10 @@ class ChannelScreenViewModel(
         loadCharacters()
         draftAttachments.clear()
         draftReplyTo.clear()
-        this.attachmentUploadProgress = 0f
+        (uploads[id]?.draft ?: returned.remove(id))?.let {
+            draftAttachments.addAll(it.files)
+            draftReplyTo.addAll(it.replies)
+        }
 
         viewModelScope.launch {
             ensureSelfHasMember()
@@ -472,6 +490,14 @@ class ChannelScreenViewModel(
     /** Messages that couldn't be sent, by their nonce. */
     private val unsent = mutableMapOf<String, Unsent>()
 
+    /** What goes back into the message box of a channel that wasn't open when sending failed. */
+    private val returned = mutableMapOf<String, Unsent>()
+
+    /** Breaks off the upload in this channel, and has the server delete what it has of it. */
+    fun cancelUpload() {
+        uploads[channelId]?.job?.cancel()
+    }
+
     /** Puts a message that couldn't be sent back into the message box, together with what's there already. */
     fun takeBack(failed: ChannelScreenItem.FailedMessage) {
         if (editingMessage != null) return
@@ -609,12 +635,16 @@ class ChannelScreenViewModel(
     ) {
         if (isSending) return
 
+        val target = channelId ?: return
         if (editingMessage != null) {
             viewModelScope.launch {
-                isSending = true
-                applyMessageEdit()
-                editingMessage = null
-                isSending = false
+                sending[target] = Unit
+                try {
+                    applyMessageEdit()
+                    editingMessage = null
+                } finally {
+                    sending.remove(target)
+                }
             }
             return
         }
@@ -631,9 +661,11 @@ class ChannelScreenViewModel(
         val replyTo = draftReplyTo.toList()
         val returnToLatestBeforeRenderingSend = canLoadNewer
 
+        val files = attachmentsOverride ?: draftAttachments.toList()
+
         // First we upload (the next 5) attachments...
+        sending[target] = Unit
         viewModelScope.launch {
-            isSending = true
             if (returnToLatestBeforeRenderingSend) {
                 loadMessagesJob?.cancel()
                 requestSequence++
@@ -652,12 +684,15 @@ class ChannelScreenViewModel(
                 }
             }
 
+            val takenAttachments = if (attachmentsOverride == null && files.isNotEmpty()) {
+                files.take(maxAttachmentsPerMessage())
+            } else {
+                files
+            }
+            val message = Unsent(written, takenAttachments, replyTo)
             val attachmentIds = arrayListOf<String>()
-            val takenAttachments = attachmentsOverride
-                ?: this@ChannelScreenViewModel.draftAttachments.toList().let {
-                    if (it.isEmpty()) it else it.take(maxAttachmentsPerMessage())
-                }
-            val totalTaken = takenAttachments.size
+            val upload = Upload(coroutineContext[Job], message.takeIf { attachmentsOverride == null })
+            if (takenAttachments.isNotEmpty()) uploads[target] = upload
 
             takenAttachments.forEachIndexed { index, it ->
                 try {
@@ -666,32 +701,35 @@ class ChannelScreenViewModel(
                         name = if (it.spoiler) "SPOILER_${it.filename}" else it.filename,
                         contentType = it.contentType,
                         onProgress = { current, total ->
-                            attachmentUploadProgress =
-                                ((current.toFloat() / total.toFloat()) / totalTaken.toFloat()) + (index.toFloat() / totalTaken.toFloat())
+                            upload.progress = (index + current.toFloat() / total) / takenAttachments.size
                         }
                     )
                     attachmentIds.add(id)
                 } catch (e: Exception) {
-                    Logger.withTag("ChannelScreenViewModel").e("Failed to upload attachment", e)
-                    attachmentUploadProgress = 0f
-                    isSending = false
+                    discardUploads(attachmentIds)
                     if (e is CancellationException) throw e
+                    Logger.withTag("ChannelScreenViewModel").e("Failed to upload attachment", e)
+                    // Here it's still in the message box
+                    if (channelId != target && attachmentsOverride == null) returned[target] = message
                     uploadError = uploadErrorMessage(e, it.filename)
                     return@launch
                 }
             }
+            // From here on it can't be taken back
+            ensureActive()
+            uploads.remove(target)
 
             val nonce = ULID.makeNext()
             val prospectiveMessage = Message(
                 id = nonce,
-                channel = channel?.id,
+                channel = target,
                 author = StoatAPI.selfId,
                 content = content,
                 nonce = nonce,
                 masquerade = masquerade,
                 attachments = listOf(),
                 replies = listOf(),
-                tail = items.firstOrNull()?.let {
+                tail = items.firstOrNull()?.takeIf { channelId == target }?.let {
                     val last = when (it) {
                         is ChannelScreenItem.RegularMessage -> it.message
                         is ChannelScreenItem.ProspectiveMessage -> it.message
@@ -706,20 +744,19 @@ class ChannelScreenViewModel(
                 listOf(ChannelScreenItem.ProspectiveMessage(prospectiveMessage, ast)) + current
             }
 
+            val isOpen = channelId == target
             if (!keepDraftContent) {
-                kvStorage.remove("draftContent/${channel?.id}")
-                putDraftContent("", true)
+                kvStorage.remove("draftContent/$target")
+                if (isOpen) putDraftContent("", true)
             }
-            draftReplyTo.clear()
-            attachmentUploadProgress = 0f
-
-            if (attachmentsOverride == null) {
-                this@ChannelScreenViewModel.draftAttachments.removeAll(takenAttachments)
+            if (isOpen) {
+                draftReplyTo.clear()
+                if (attachmentsOverride == null) draftAttachments.removeAll(takenAttachments)
             }
 
             try {
                 sendMessage(
-                    channelId = channel?.id ?: return@launch,
+                    channelId = target,
                     content = content,
                     nonce = nonce,
                     replies = replyTo,
@@ -729,7 +766,13 @@ class ChannelScreenViewModel(
                 )
             } catch (e: Exception) {
                 Logger.withTag("ChannelScreenViewModel").e("Failed to send message", e)
-                unsent[nonce] = Unsent(written, takenAttachments, replyTo)
+                discardUploads(attachmentIds)
+                if (channelId == target) {
+                    unsent[nonce] = message
+                } else {
+                    returned[target] = message
+                    if (!keepDraftContent) kvStorage.set("draftContent/$target", written)
+                }
                 updateItems(prospectiveMessage.channel) { current ->
                     listOf(
                         ChannelScreenItem.FailedMessage(
@@ -738,11 +781,19 @@ class ChannelScreenViewModel(
                         )
                     ) + current.filter { it !is ChannelScreenItem.ProspectiveMessage }
                 }
-            } finally {
-                isSending = false
             }
+        }.invokeOnCompletion {
+            uploads.remove(target)
+            sending.remove(target)
         }
     }
+
+    /** These aren't part of a message after all. */
+    private fun discardUploads(ids: List<String>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch { ids.forEach { discardUpload(it, "attachments") } }
+    }
+
 
     private suspend fun fetchMessagePage(
         channelId: String,

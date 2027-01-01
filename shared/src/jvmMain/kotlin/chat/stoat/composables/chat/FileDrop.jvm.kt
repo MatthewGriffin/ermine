@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -22,17 +21,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.drop_files_hint
 import io.github.vinceglb.filekit.PlatformFile
+import org.jetbrains.compose.resources.stringResource
 
+/** Accepts files dragged here from other apps, for the chat that's open. Shows a hint while they're held over it. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-actual fun Modifier.receiveDroppedFiles(
-    enabled: Boolean,
-    hint: String,
-    onFiles: (List<PlatformFile>) -> Unit,
-): Modifier {
-    val isEnabled by rememberUpdatedState(enabled)
-    val deliver by rememberUpdatedState(onFiles)
+fun Modifier.receiveDroppedFiles(): Modifier {
+    val hint = stringResource(Res.string.drop_files_hint)
     var isOver by remember { mutableStateOf(false) }
     val target = remember {
         prepareForFiles()
@@ -51,7 +49,7 @@ actual fun Modifier.receiveDroppedFiles(
 
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 isOver = false
-                if (!isEnabled) return false
+                val deliver = DroppedFiles.receiver ?: return false
                 val files = event.awtTransferable.readableFiles()
                 deliver(files.map(::PlatformFile))
                 return files.isNotEmpty()
@@ -66,7 +64,7 @@ actual fun Modifier.receiveDroppedFiles(
     val cover = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
     val outline = MaterialTheme.colorScheme.primary
     return dragAndDropTarget(
-        shouldStartDragAndDrop = { isEnabled && it.awtTransferable.hasFiles() },
+        shouldStartDragAndDrop = { DroppedFiles.receiver != null && it.awtTransferable.hasFiles() },
         target = target,
     ).drawWithContent {
         drawContent()

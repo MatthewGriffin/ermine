@@ -238,20 +238,22 @@ object RealtimeSocket {
                 StoatAPI.serverCache.putAll(serverMap)
 
                 // Cache servers in persistent local database
-                readyFrame.servers.map {
-                    if (it.id == null || it.owner == null || it.name == null) {
-                        return@map
-                    }
+                database.transaction {
+                    readyFrame.servers.forEach {
+                        if (it.id == null || it.owner == null || it.name == null) {
+                            return@forEach
+                        }
 
-                    database.serverQueries.upsert(
-                        it.id!!,
-                        it.owner!!,
-                        it.name!!,
-                        it.description,
-                        it.icon?.id,
-                        it.banner?.id,
-                        it.flags
-                    )
+                        database.serverQueries.upsert(
+                            it.id!!,
+                            it.owner!!,
+                            it.name!!,
+                            it.description,
+                            it.icon?.id,
+                            it.banner?.id,
+                            it.flags
+                        )
+                    }
                 }
 
                 // Remove servers that are not in the ready frame
@@ -273,25 +275,27 @@ object RealtimeSocket {
                 StoatAPI.channelCache.putAll(channelMap)
 
                 // Cache channels in persistent local database
-                readyFrame.channels.map {
-                    if (it.id == null || it.name == null) {
-                        return@map
-                    }
+                database.transaction {
+                    readyFrame.channels.forEach {
+                        if (it.id == null || it.name == null) {
+                            return@forEach
+                        }
 
-                    database.channelQueries.upsert(
-                        it.id!!,
-                        it.channelType?.value ?: ChannelType.TextChannel.value,
-                        it.user,
-                        it.name,
-                        it.owner,
-                        it.description,
-                        if (it.channelType == ChannelType.DirectMessage) it.recipients?.firstOrNull { u -> u != StoatAPI.selfId } else null,
-                        it.icon?.id,
-                        it.lastMessageID,
-                        if (it.active == true) 1L else 0L,
-                        if (it.nsfw == true) 1L else 0L,
-                        it.server
-                    )
+                        database.channelQueries.upsert(
+                            it.id!!,
+                            it.channelType?.value ?: ChannelType.TextChannel.value,
+                            it.user,
+                            it.name,
+                            it.owner,
+                            it.description,
+                            if (it.channelType == ChannelType.DirectMessage) it.recipients?.firstOrNull { u -> u != StoatAPI.selfId } else null,
+                            it.icon?.id,
+                            it.lastMessageID,
+                            if (it.active == true) 1L else 0L,
+                            if (it.nsfw == true) 1L else 0L,
+                            it.server
+                        )
+                    }
                 }
 
                 // Remove channels that are not in the ready frame

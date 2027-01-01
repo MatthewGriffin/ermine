@@ -133,7 +133,7 @@ import chat.stoat.composables.chat.MessageField
 import chat.stoat.composables.chat.MessageMenuArea
 import chat.stoat.composables.chat.SpeakerButton
 import chat.stoat.composables.chat.SystemMessage
-import chat.stoat.composables.chat.receiveDroppedFiles
+import chat.stoat.composables.chat.ReceiveDroppedFiles
 import chat.stoat.composables.emoji.ComposerPicker
 import chat.stoat.composables.emoji.ComposerPickerButtons
 import chat.stoat.composables.emoji.ComposerPickerTab
@@ -176,7 +176,6 @@ import chat.stoat.shared.resources._new
 import chat.stoat.shared.resources.back
 import chat.stoat.shared.resources.channel_notes
 import chat.stoat.shared.resources.channel_search
-import chat.stoat.shared.resources.drop_files_hint
 import chat.stoat.shared.resources.drop_files_unreadable
 import chat.stoat.shared.resources.file_picker_chip_camera
 import chat.stoat.shared.resources.file_picker_chip_camera_failed
@@ -947,14 +946,13 @@ fun ChannelScreen(
     // </editor-fold>
     // <editor-fold desc="Begin UI composition">
     val dropUnreadable = stringResource(Res.string.drop_files_unreadable)
+    ReceiveDroppedFiles(
+        enabled = (channelPermissions has PermissionBit.UploadFiles) &&
+                viewModel.editingMessage == null && !viewModel.denyMessageField,
+    ) { files ->
+        if (files.isEmpty()) toaster.show(dropUnreadable) else files.forEach(processFile)
+    }
     Scaffold(
-        modifier = Modifier.receiveDroppedFiles(
-            enabled = (channelPermissions has PermissionBit.UploadFiles) &&
-                    viewModel.editingMessage == null && !viewModel.denyMessageField,
-            hint = stringResource(Res.string.drop_files_hint),
-        ) { files ->
-            if (files.isEmpty()) toaster.show(dropUnreadable) else files.forEach(processFile)
-        },
         contentWindowInsets = WindowInsets.zero,
         topBar = {
             Column {
@@ -1849,6 +1847,7 @@ fun ChannelScreen(
                                                                         canRemove = true,
                                                                         canPreview = true,
                                                                         onRemove = {
+                                                                            viewModel.cancelUpload()
                                                                             viewModel.draftAttachments.remove(
                                                                                 it
                                                                             )

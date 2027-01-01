@@ -63,6 +63,8 @@ $window = (Get-Process Ermine | Where-Object MainWindowHandle -ne 0 | Select-Obj
 Write-Output "Room on the screen: $($area.Width)x$($area.Height)"
 
 Check "starts within the screen" { $width -le $area.Width + 20 -and $height -le $area.Height + 20 }
+# The first time the mouse gets there takes longest, as the app has only just started
+MoveMouse 300 200; Start-Sleep 1; MoveMouse 200 18; Start-Sleep 1
 Drag 0 ($area.Height / 2)
 Check "left side" { (Near $r.Left 0) -and (Near $width ($area.Width / 2)) -and (Near $height $area.Height) }
 Picture "windows-left"

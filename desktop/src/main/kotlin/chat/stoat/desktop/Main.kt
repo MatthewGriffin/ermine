@@ -37,6 +37,7 @@ import chat.stoat.api.StoatAPIStorage
 import chat.stoat.api.instance.InstanceStore
 import chat.stoat.api.settings.SettingsCache
 import chat.stoat.composables.chat.AttachmentViewer
+import chat.stoat.composables.chat.receiveDroppedFiles
 import chat.stoat.composables.markdown.prose.ChatMarkdownActions
 import chat.stoat.composables.media.AudioPlaybacks
 import chat.stoat.composables.media.LoopingVideos
@@ -68,11 +69,11 @@ import chat.stoat.shared.resources.tray_quit
 import chat.stoat.shared.resources.tray_still_running
 import chat.stoat.shared.resources.tray_still_running_hint
 import chat.stoat.voice.VoiceCalls
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
-import co.touchlab.kermit.Logger
-import co.touchlab.kermit.Severity
 import io.github.vinceglb.filekit.FileKit
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -256,7 +257,7 @@ fun main() {
             }
             UseBundledEmoji()
             languages.Provide { StoatAppTheme {
-                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Column(Modifier.fillMaxSize().receiveDroppedFiles().background(MaterialTheme.colorScheme.background)) {
                     TitleBar(windowState, onClose = close)
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         languages.ProvideDirection {

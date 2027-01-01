@@ -11,6 +11,7 @@ import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.onUpload
 import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.delete
 import io.ktor.client.request.forms.InputProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -23,6 +24,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.io.Buffer
 import kotlinx.io.Source
@@ -81,6 +83,18 @@ suspend fun uploadToAutumn(
         }
     }
     throw HitRateLimitException()
+}
+
+/** Has the server delete a file that isn't used anywhere. Servers that can't do this delete it after an hour. */
+suspend fun discardUpload(id: String, tag: String) {
+    try {
+        StoatHttp.delete("$STOAT_FILES/$tag/$id") {
+            header(StoatAPI.TOKEN_HEADER_NAME, StoatAPI.sessionToken)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+    }
 }
 
 private class UploadTooSoonException(val waitMillis: Long) : Exception()
