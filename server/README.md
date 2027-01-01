@@ -5,8 +5,8 @@ here are the changes. The app doesn't need them, and works with any Stoat server
 
 | File | Applies to | What it does |
 |---|---|---|
-| `file-server.patch` | [stoatchat/stoatchat](https://github.com/stoatchat/stoatchat) `v0.16.5` | Uploads of up to 6 GB without loading them into memory, an upload limit per person, and photos of up to 210 megapixels |
-| `web-app.patch` | [stoatchat/for-web](https://github.com/stoatchat/for-web) `7e46da7` | Files view, stickers, soundboard, own characters, friends that update by themselves, emoji codes typed in full, display names, login page, clearer upload errors, waiting when uploads come too fast |
+| `file-server.patch` | [stoatchat/stoatchat](https://github.com/stoatchat/stoatchat) `v0.16.5` | Uploads of up to 6 GB without loading them into memory, an upload limit per person, photos of up to 210 megapixels, cancelled uploads that leave nothing behind, and pictures, videos, sounds and PDFs that open in the browser instead of being downloaded |
+| `web-app.patch` | [stoatchat/for-web](https://github.com/stoatchat/for-web) `7e46da7` | Files view, stickers, soundboard, own characters, friends that update by themselves, emoji codes typed in full, display names, login page, clearer upload errors, waiting when uploads come too fast, cancelling uploads, and a third of the download at the first visit |
 | `uploads.sh` | | Keeps uploads in their own folder and moves them between drives |
 | `media.py`, `draw.py` | | Turns pictures and sounds into the files below. Our bot uses it |
 | `characters.py` | | Keeps the characters people post as, and reads them from Tupperbox and PluralKit. Our bot uses it |
@@ -14,6 +14,33 @@ here are the changes. The app doesn't need them, and works with any Stoat server
 
 Apply a patch with `git apply`, then build as the original project describes. `web-app.patch` also changes the
 `packages/stoat.js` submodule, so run `git submodule update --init packages/stoat.js` first.
+
+## A faster start of the web app
+
+Stoat's own Caddyfile sends the web app uncompressed, and browsers fetch all of it at every visit. This in place of
+the last `reverse_proxy` in it helps with both:
+
+```
+# The web app. Its files have new names whenever they change, so browsers can keep them.
+route {
+	encode zstd gzip
+	@kept path /assets/*
+	reverse_proxy @kept http://web:5000 {
+		@found header Content-Type *
+		@page header Content-Type text/html*
+		handle_response @page {
+			header Cache-Control no-cache
+			copy_response
+		}
+		handle_response @found {
+			header Cache-Control "public, max-age=31536000, immutable"
+			copy_response
+		}
+	}
+	header Cache-Control no-cache
+	reverse_proxy http://web:5000
+}
+```
 
 ## Stickers and sounds
 

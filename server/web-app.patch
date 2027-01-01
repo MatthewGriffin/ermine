@@ -1,8 +1,23 @@
 diff --git a/packages/client/components/app/interface/channels/text/DraftMessage.tsx b/packages/client/components/app/interface/channels/text/DraftMessage.tsx
-index f29fc8cc..a326f18b 100644
+index f29fc8cc..73287736 100644
 --- a/packages/client/components/app/interface/channels/text/DraftMessage.tsx
 +++ b/packages/client/components/app/interface/channels/text/DraftMessage.tsx
-@@ -40,18 +40,22 @@ export function DraftMessage(props: Props) {
+@@ -11,12 +11,14 @@ import { useState } from "@revolt/state";
+ import type { UnsentMessage } from "@revolt/state/stores/Draft";
+ import {
+   Avatar,
++  IconButton,
+   MessageContainer,
+   MessageReply,
+   SizedContent,
+   Text,
+   Username,
+ } from "@revolt/ui";
++import { Symbol } from "@revolt/ui/components";
+ 
+ import { DraftMessageContextMenu } from "../../../menus/DraftMessageContextMenu";
+ 
+@@ -40,18 +42,22 @@ export function DraftMessage(props: Props) {
        tail={
          props.tail && (!props.draft.replies || props.draft.replies.length === 0)
        }
@@ -28,6 +43,83 @@ index f29fc8cc..a326f18b 100644
        header={
          <For each={props.draft.replies}>
            {(reply) => (
+@@ -77,10 +83,27 @@ export function DraftMessage(props: Props) {
+ 
+           return (
+             <>
+-              <Text class="label">
+-                Uploading file `{file.file.name}`...{" "}
+-                {(file.uploadProgress[0]() * 100).toFixed()}%
+-              </Text>
++              <Progress>
++                <Text class="label">
++                  Uploading file `{file.file.name}`...{" "}
++                  {(file.uploadProgress[0]() * 100).toFixed()}%
++                </Text>
++                <Show when={props.draft.status === "sending"}>
++                  <IconButton
++                    size="xs"
++                    aria-label="Cancel"
++                    onPress={() =>
++                      state.draft.cancelSend(
++                        client(),
++                        props.channel,
++                        props.draft.idempotencyKey,
++                      )
++                    }
++                  >
++                    <Symbol>close</Symbol>
++                  </IconButton>
++                </Show>
++              </Progress>
+               <Switch>
+                 <Match when={file.dimensions}>
+                   <SizedContent
+@@ -104,6 +127,14 @@ export function DraftMessage(props: Props) {
+   );
+ }
+ 
++const Progress = styled("div", {
++  base: {
++    display: "flex",
++    alignItems: "center",
++    gap: "var(--gap-sm)",
++  },
++});
++
+ /**
+  * Break all text and prevent overflow from math blocks
+  */
+diff --git a/packages/client/components/app/menus/DraftMessageContextMenu.tsx b/packages/client/components/app/menus/DraftMessageContextMenu.tsx
+index 3f6ed0ac..93a9beb2 100644
+--- a/packages/client/components/app/menus/DraftMessageContextMenu.tsx
++++ b/packages/client/components/app/menus/DraftMessageContextMenu.tsx
+@@ -49,13 +49,22 @@ export function DraftMessageContextMenu(props: Props) {
+    * Delete the draft message
+    */
+   function deleteMessage() {
+-    state.draft.cancelSend(props.channel, props.draft.idempotencyKey);
++    state.draft.cancelSend(
++      client(),
++      props.channel,
++      props.draft.idempotencyKey,
++    );
+   }
+ 
+   return (
+-    <Show when={props.draft.status !== "sending"}>
++    <Show
++      when={
++        props.draft.status !== "sending" ||
++        state.draft.canCancel(props.draft.idempotencyKey)
++      }
++    >
+       <ContextMenu>
+-        <Show when={false}>
++        <Show when={props.draft.status === "sending"}>
+           <ContextMenuButton icon={MdClose} onClick={deleteMessage} destructive>
+             <Trans>Cancel message</Trans>
+           </ContextMenuButton>
 diff --git a/packages/client/components/auth/src/AuthPage.tsx b/packages/client/components/auth/src/AuthPage.tsx
 index dbd82251..5fd5284d 100644
 --- a/packages/client/components/auth/src/AuthPage.tsx
@@ -6184,7 +6276,7 @@ index aedb6d4e..441b132d 100644
      const track = this.room()?.localParticipant.getTrackPublication(
        Track.Source.Microphone,
 diff --git a/packages/client/components/state/stores/Draft.ts b/packages/client/components/state/stores/Draft.ts
-index 90be33cd..14461371 100644
+index 90be33cd..cf580724 100644
 --- a/packages/client/components/state/stores/Draft.ts
 +++ b/packages/client/components/state/stores/Draft.ts
 @@ -3,7 +3,7 @@ import { Accessor, Setter, batch, createSignal } from "solid-js";
@@ -6236,7 +6328,19 @@ index 90be33cd..14461371 100644
  } & DraftData;
  
  export interface TextSelection {
-@@ -217,6 +236,15 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -108,6 +127,11 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+     }
+   >;
+ 
++  /**
++   * How to stop each message that's being sent
++   */
++  private sending = new Map<string, AbortController>();
++
+   /**
+    * Current text selection
+    */
+@@ -217,6 +241,15 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
                  msg.replies = message.replies;
                }
  
@@ -6252,7 +6356,7 @@ index 90be33cd..14461371 100644
                messages.push(msg);
              }
            }
-@@ -287,7 +315,20 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -287,7 +320,20 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
     * @param existingDraft The existing draft to send
     */
    async sendDraft(client: Client, channel: Channel, existingDraft?: DraftData) {
@@ -6274,7 +6378,35 @@ index 90be33cd..14461371 100644
  
      // Check if this is something we can even send
      if (!draft.content && !draft.files?.length) return;
-@@ -315,6 +356,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -306,7 +352,26 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+       } as UnsentMessage,
+     ]);
+ 
+-    // Try sending the message
++    const abort = new AbortController();
++    this.sending.set(idempotencyKey, abort);
++
++    try {
++      await this.sendPending(client, channel, draft, idempotencyKey, abort.signal);
++    } finally {
++      this.sending.delete(idempotencyKey);
++    }
++  }
++
++  /**
++   * Upload the files of a message in the outbox, and then send it
++   */
++  private async sendPending(
++    client: Client,
++    channel: Channel,
++    draft: DraftData,
++    idempotencyKey: string,
++    signal: AbortSignal,
++  ) {
+     const { content, replies, files } = draft;
+ 
+     // Construct message object
+@@ -315,15 +380,14 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
        content,
        replies,
        attachments,
@@ -6282,7 +6414,18 @@ index 90be33cd..14461371 100644
      };
  
      // Add any files if attached
-@@ -340,33 +382,57 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+     if (files?.length) {
+-      // TODO: keep track of % upload progress
+-      // we could visually show this in chat like
+-      // on Discord mobile and allow individual
+-      // files to be cancelled
+       for (const fileId of files) {
++        if (signal.aborted) return;
++
+         // Prepare for upload
+         const body = new FormData();
+         const { file, autumnId, uploadProgress } = this.getFile(fileId);
+@@ -340,39 +404,80 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
            this.isFileSpoiler(fileId) ? `SPOILER_${file.name}` : file.name,
          );
  
@@ -6299,6 +6442,8 @@ index 90be33cd..14461371 100644
 +          new Promise<[number, UploadResponse]>((resolve) => {
 +            // We have to use XMLHttpRequest because modern fetch duplex streams require QUIC or HTTP/2
 +            const xhr = new XMLHttpRequest();
++            const stop = () => xhr.abort();
++            signal.addEventListener("abort", stop);
 +
 +            xhr.upload.addEventListener("progress", (event) => {
 +              if (event.lengthComputable) {
@@ -6315,7 +6460,8 @@ index 90be33cd..14461371 100644
 -            }
 -          });
 +            xhr.addEventListener("loadend", () => {
-+              uploadProgress[1](1);
++              signal.removeEventListener("abort", stop);
++              if (!signal.aborted) uploadProgress[1](1);
 +              resolve([xhr.readyState === 4 ? xhr.status : 0, xhr.response]);
 +            });
  
@@ -6324,30 +6470,41 @@ index 90be33cd..14461371 100644
 -            resolve([xhr.readyState === 4 && xhr.status === 200, xhr.response]);
 -          });
 +            xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
-+
+ 
+-          xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
 +            const [authHeader, authHeaderValue] = client.authenticationHeader;
 +            xhr.setRequestHeader(authHeader, authHeaderValue);
 +            xhr.responseType = "json";
  
--          xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
-+            xhr.send(body);
-+          });
- 
 -          const [authHeader, authHeaderValue] = client.authenticationHeader;
 -          xhr.setRequestHeader(authHeader, authHeaderValue);
 -          xhr.responseType = "json";
-+        let [status, response] = await upload();
++            xhr.send(body);
++          });
  
 -          xhr.send(body);
 -        });
++        let [status, response] = await upload();
++
 +        // Servers allow about ten uploads in ten seconds
-+        for (let waits = 0; status === 429 && waits < 5; waits++) {
++        for (
++          let waits = 0;
++          status === 429 && waits < 5 && !signal.aborted;
++          waits++
++        ) {
 +          const wait = Math.min(response?.retry_after ?? 10_000, 30_000) + 100;
 +          await new Promise((resolve) => setTimeout(resolve, wait));
++          if (signal.aborted) return;
 +          [status, response] = await upload();
 +        }
  
 -        if (!success) throw "Upload Error";
++        if (signal.aborted) {
++          // It was just finished
++          if (status === 200 && response) this.discardUpload(client, response.id);
++          return;
++        }
++
 +        if (status !== 200 || !response) {
 +          this.failMessage(
 +            channel.id,
@@ -6361,7 +6518,16 @@ index 90be33cd..14461371 100644
  
          attachments.push(response.id);
          this.fileCache[fileId].autumnId = response.id;
-@@ -396,21 +462,33 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+       }
+     }
+ 
++    // From here on it can't be taken back
++    this.sending.delete(idempotencyKey);
++
+     // TODO: fix bug with backend
+     if (!attachments.length) {
+       delete data.attachments;
+@@ -396,21 +501,33 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
          ),
        );
      } catch {
@@ -6407,7 +6573,68 @@ index 90be33cd..14461371 100644
    /**
     * Remove required objects for sending a new message
     * @param channelId Channel ID
-@@ -603,6 +681,46 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -446,17 +563,57 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+       );
+       // TODO: validation?
+ 
+-      this.cancelSend(channel, idempotencyKey);
++      this.removePending(channel, idempotencyKey);
+       this.sendDraft(client, channel, draft!);
+     });
+   }
+ 
+   /**
+-   * Cancel sending a message in a channel
++   * Whether a message can still be stopped, as only its files are on their way
++   * @param idempotencyKey Idempotency key
++   */
++  canCancel(idempotencyKey: string) {
++    return this.sending.has(idempotencyKey);
++  }
++
++  /**
++   * Cancel sending a message in a channel, and delete what's uploaded already
++   * @param client Client
+    * @param channel Channel
+    * @param idempotencyKey Idempotency key
+    */
+-  cancelSend(channel: Channel, idempotencyKey: string) {
++  cancelSend(client: Client, channel: Channel, idempotencyKey: string) {
++    const entry = this.getPendingMessages(channel.id).find(
++      (entry) => entry.idempotencyKey === idempotencyKey,
++    );
++    if (entry?.status === "sending" && !this.canCancel(idempotencyKey)) return;
++
++    this.sending.get(idempotencyKey)?.abort();
++    this.removePending(channel, idempotencyKey);
++
++    for (const fileId of entry?.files ?? []) {
++      const uploaded = this.getFile(fileId)?.autumnId;
++      if (uploaded) this.discardUpload(client, uploaded);
++      this.deleteFile(fileId);
++    }
++  }
++
++  /**
++   * Have the server delete a file that no message uses
++   */
++  private discardUpload(client: Client, id: string) {
++    const [header, value] = client.authenticationHeader;
++    // Servers that can't do this delete unused files after an hour
++    fetch(`${this.instance.mediaUrl}/attachments/${id}`, {
++      method: "DELETE",
++      headers: { [header]: value },
++    }).catch(() => {});
++  }
++
++  /**
++   * Remove a message from the outbox
++   */
++  private removePending(channel: Channel, idempotencyKey: string) {
+     this.set(
+       "outbox",
+       channel.id,
+@@ -603,6 +760,46 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
     * @param file File to add
     */
    async addFile(channelId: string, file: File) {
@@ -6454,7 +6681,7 @@ index 90be33cd..14461371 100644
      const id = insecureUniqueId();
      this.fileCache[id] = {
        file,
-@@ -632,9 +750,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -632,9 +829,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
          .catch(() => {});
      }
  
@@ -7474,6 +7701,22 @@ index 619d5e5f..eb630b5d 100644
        <Button
          size={props.size}
          variant="_error"
+diff --git a/packages/client/components/ui/components/utils/Symbol.tsx b/packages/client/components/ui/components/utils/Symbol.tsx
+index 065ca2a2..9c8db5c4 100644
+--- a/packages/client/components/ui/components/utils/Symbol.tsx
++++ b/packages/client/components/ui/components/utils/Symbol.tsx
+@@ -24,9 +24,9 @@ interface Props {
+    */
+   opticalSize?: number | "auto";
+   /**
+-   * The type of symbol to use. This can be "outlined", "rounded", or "sharp". Defaults to "outlined".
++   * The type of symbol to use. Only "outlined" comes with the app, see `index.tsx`.
+    */
+-  type?: "outlined" | "rounded" | "sharp";
++  type?: "outlined";
+   /**
+    * The weight of the symbol, which adjusts the thickness of the lines. This can be a number between 100 and 700.
+    */
 diff --git a/packages/client/components/ui/emojiMapping.json b/packages/client/components/ui/emojiMapping.json
 index 5615a6fc..abfad2f7 100644
 --- a/packages/client/components/ui/emojiMapping.json
@@ -7487,6 +7730,20 @@ index 5615a6fc..abfad2f7 100644
    ["🔘", "radio-button"],
    ["🔳", "white-square-button"],
    ["◼️", "black-square-medium"],
+diff --git a/packages/client/src/index.tsx b/packages/client/src/index.tsx
+index 635f248c..b349f9d7 100644
+--- a/packages/client/src/index.tsx
++++ b/packages/client/src/index.tsx
+@@ -9,7 +9,8 @@ import { render } from "solid-js/web";
+ import { attachDevtoolsOverlay } from "@solid-devtools/overlay";
+ import { Navigate, Route, Router, useParams } from "@solidjs/router";
+ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
+-import "material-symbols";
++// The other two styles are megabytes that nothing here uses
++import "material-symbols/outlined.css";
+ import "mdui/mdui.css";
+ import { PublicBot, PublicChannelInvite } from "stoat.js";
+ 
 diff --git a/packages/client/src/interface/channels/ChannelHeader.tsx b/packages/client/src/interface/channels/ChannelHeader.tsx
 index 2d5d886f..91fbae10 100644
 --- a/packages/client/src/interface/channels/ChannelHeader.tsx

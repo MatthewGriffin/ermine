@@ -38,6 +38,84 @@ index d3225b7..bb48224 100644
  
  [files.preview]
  # Maximum image resolution
+diff --git a/crates/core/database/src/models/files/ops.rs b/crates/core/database/src/models/files/ops.rs
+index f699438..aa208c9 100644
+--- a/crates/core/database/src/models/files/ops.rs
++++ b/crates/core/database/src/models/files/ops.rs
+@@ -41,6 +41,9 @@ pub trait AbstractAttachments: Sync + Send {
+     /// Mark an attachment as having been deleted.
+     async fn mark_attachment_as_deleted(&self, id: &str) -> Result<()>;
+ 
++    /// Mark an attachment as deleted for the person who uploaded it, unless it is used somewhere.
++    async fn discard_attachment(&self, id: &str, uploader_id: &str) -> Result<()>;
++
+     /// Mark multiple attachments as having been deleted.
+     async fn mark_attachments_as_deleted(&self, ids: &[String]) -> Result<()>;
+ 
+diff --git a/crates/core/database/src/models/files/ops/mongodb.rs b/crates/core/database/src/models/files/ops/mongodb.rs
+index c498bf5..92b365a 100644
+--- a/crates/core/database/src/models/files/ops/mongodb.rs
++++ b/crates/core/database/src/models/files/ops/mongodb.rs
+@@ -156,6 +156,34 @@ impl AbstractAttachments for MongoDb {
+             .map_err(|_| create_database_error!("update_one", COL))
+     }
+ 
++    /// Mark an attachment as deleted for the person who uploaded it, unless it is used somewhere.
++    async fn discard_attachment(&self, id: &str, uploader_id: &str) -> Result<()> {
++        let result = self
++            .col::<Document>(COL)
++            .update_one(
++                doc! {
++                    "_id": id,
++                    "uploader_id": uploader_id,
++                    "used_for": {
++                        "$exists": false
++                    }
++                },
++                doc! {
++                    "$set": {
++                        "deleted": true
++                    }
++                },
++            )
++            .await
++            .map_err(|_| create_database_error!("update_one", COL))?;
++
++        if result.matched_count == 0 {
++            return Err(create_error!(NotFound));
++        }
++
++        Ok(())
++    }
++
+     /// Mark multiple attachments as having been deleted.
+     async fn mark_attachments_as_deleted(&self, ids: &[String]) -> Result<()> {
+         self.col::<Document>(COL)
+diff --git a/crates/core/database/src/models/files/ops/reference.rs b/crates/core/database/src/models/files/ops/reference.rs
+index 911f19f..c2ac550 100644
+--- a/crates/core/database/src/models/files/ops/reference.rs
++++ b/crates/core/database/src/models/files/ops/reference.rs
+@@ -117,6 +117,20 @@ impl AbstractAttachments for ReferenceDb {
+         }
+     }
+ 
++    /// Mark an attachment as deleted for the person who uploaded it, unless it is used somewhere.
++    async fn discard_attachment(&self, id: &str, uploader_id: &str) -> Result<()> {
++        let mut files = self.files.lock().await;
++        match files.get_mut(id) {
++            Some(file)
++                if file.used_for.is_none() && file.uploader_id.as_deref() == Some(uploader_id) =>
++            {
++                file.deleted = Some(true);
++                Ok(())
++            }
++            _ => Err(create_error!(NotFound)),
++        }
++    }
++
+     /// Mark multiple attachments as having been deleted.
+     async fn mark_attachments_as_deleted(&self, ids: &[String]) -> Result<()> {
+         let mut files = self.files.lock().await;
 diff --git a/crates/core/files/Cargo.toml b/crates/core/files/Cargo.toml
 index 190ccff..2447209 100644
 --- a/crates/core/files/Cargo.toml
@@ -596,184 +674,6 @@ index 0f71f09..562d820 100644
  /// Delete a file from S3 by path
  pub async fn delete_from_s3(bucket_id: &str, path: &str) -> Result<()> {
      let encryption = implementation::EncryptionKey::from_config().await;
-diff --git a/crates/core/files/tests/assets/oversized.jxl b/crates/core/files/tests/assets/oversized.jxl
-index 305f3e8d02a99b99ef3f3042da917a4c35e91796..dee56014bf51b4c33b66ec60eb5f3cdfb78104d3 100644
-GIT binary patch
-literal 4096
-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
-
-literal 4096
-zcmV+b5dZK03i|&88;T1707!r+0D+!0b&y@mQr(vQLIbpwmljw+1Iz(-{6PXe;SvA<
-z6)Lc8*ej(C_fis+lCY90z)0Z<=dik1*D(eo#1U+ahZuvQix^Wy9(NI8x&2b6atsj_
-z=Z~KLE&)2BejqpihUxqQRha7MWjnY4ES&UuTKOz6+^0w>{~+>lzxgDc!K2p?xL7*b
-zAaz+zZf~>Pe3d1RqI=|f%@0Q-`W1TqOHKTIUQmEDV***FuWC9yaxZ-z=5M%U8H?R>
-z{NSDSC`~Ynan*9DBJ($<ba&yp*oM>4d5*~{kNEatQRi`9WVAm@+4=W55*HE!JJAKP
-z&4nTv9(sb({VG)H1t@d|a|~a31^1o%%CG*LI&^Pp+p(`-od+Pgxst{Jf)G)RIp-jh
-zl2T)gt<M;YrG(Hq$29i~{oGd-*hnN+B8i2ayK@2&pE)a$rATPuib5o!pb$||h(sa^
-z3JQ@(M8QbG$jHdZNI?Nc3P8jt0w5BJL>T|Si!<!DE)2Wk;1(jRD<zZhaJNm~W#-K9
-z?k|eK1tMb72m{%yLQ>}btTI%1j*4SqRbeO}<80{xh9J;q;{p@~L0ospf*s6m2e4+{
-zY?F7F`4g8%nUlM_yEudn1^O-?D<uqT^_m(EW8TeAmKceMj2B~cWJGjiWDF;aj%K9-
-zkS6BD_%X)+xEnvl-xwF0COT$}F-Am1M8rl%M?}U7n<c3+sxeA2sxh`P)-k#<+A-QO
-zx-nWYRx#>gyo+&IYb&)ewlTIb$}zSv)-l>K)-kp*N-^qUyo>QC#`q2y&q55W&2HTo
-z+Zfvz>lob_+Zd}D)fmMXk1;Z1oQW}hj2~nC!d=63hP4hh9HSj$8>1Ry8>1AX7$Y;r
-zyBIUZm@&qf0qtssE&u?;XvZkUNRe}MmzOcdI1@)$X#m_9#TYMRj59fLCeE{<nwg*f
-zMS6&^h>?nMGRDamCkE?7Isn^lTUC-PiM-4>F@AiMwq3hK2>^hVtSbP!Ep_~iv+)*e
-z7AeJ{;z%)4F-kG2F}g9<G1@Wh80{GAcx{YijEA!=wH6#2GLP1+fiQGWtkN|A^x7NH
-z8U_F;pRsNLYL!anzjFb-n^vqU7l()_SyuqI?UtO36L2Bo8akkgRjH`E6TkpK4rDtq
-z;B>*@0O*H|MMHFZ7ybBY2}{}#Ru77>-)#Kf&}$NJWwhv@?#afRS-yYkyz(#(x6WvI
-zX0!oDPawA^kVx7w2K?-Z`=6N6fVNp9U_v@E;^vj6=ZvZlwRCoa@Q~0dlob3~l8`ry
-zv4F)gXPN0MhO)$CMgwv{l+}?YPgTGG!PG6{*(>4>2j#sw=>~0hpPfWhx&zo5wn+e9
-zKFWb{g;_ro61GQ_xeI4X(>w>l*OTclAiFNa84F<;-{FM9!_Ck5<G@Kc$4}SF!~#J`
-zkmDpfE-$h;qW99g|LgBnqYS-La9xWLI2K7$z>$3HjI9cSDxCdcJXE`9G))j?9~jlL
-zj0u(eNAFf=b3%i#0SE$9O-DG;o)U>m(9uMS1WOhj>p~HiLWAmL*fMC3>zb_S@>GIc
-zF@$I1DJO6RO+}=U!e#IyD<VH*_SlXA4S6?@b9bVjkSa(|D7U)Tx*{MkuZI6k>vJCo
-zV{F@g{W{9ru@)n`A_{6-U?^{p_yHS<4LB$@^A}EOx6C-n4EtG_0>B?8t~?yAieVSW
-z+=T58V@Knfcq(ttBVGa|5fFgzQ~(}-Q!zqQm|@2x66gsWb2cUgM3z=eV+?Fh#M|E)
-zxC_?mdgrRIMNeK>gH;Po>hQec9M-7E%v&y9i)rS#E-pa6+ezXn!3H4&DUl$#AWgl}
-zp~&h{mst$xERFv(e3T^qZPygqvCj1Jr59Mr@y+px)}Lb}B>}ut12_SGd(qj`S+Te}
-zTG*a_Kx+X5le8*SwBVwn0A!y;tD<x@*CC5@ih7}kd=@bf$r!ut9+DFu8AU;wp8DEh
-z1Pf}iVDN2cZUe{<B7{-VMEayd1qg=qJropLtk5Oa5)6L+6UJs)gqmUI0;`cBk}PMg
-zKFyiB3d9GpuYoVElRbnG2zJ&4g#$N@CKBOHHB!#%v!N|Y{oMcnmC``a@tU3I+|Hd!
-zw!o*grJTwC`3UW!7mbHPN-A~9NmdEC8vP+pc0s5-TUCEf<gaHy=zoNPmEhc_3M~F^
-zcTxNjkRS1S0r=;hkmI82lRJTPWl67roDHCf3WuLiNb`idiWFE~8#J;rOb)@%BS$C)
-zgW_ezsUQUl?8tcF@y;Fb>YDGPLLg(j<s=SHSw#@FRCP$lj7Wr(mz8X#HOc{ms*EX7
-z3&lL5&X+hOI=f>nq(w3`L4F)dy?-r58BHWn`bG>FP=_|vl0(p65Cib6z^AGG^l7AK
-z1fr*dOnNkcIFH*b<rOLlHc}>ksN5)G1PTvbg0LYZifvt|GntEOY>0Z$EPqt;@e`Np
-z*&}kGIVw?IEmnx45J3nCg{+Guo(^T=oO)jo(@j%QTU}xOSXXnr`9Ov;uO$7Yhusko
-ze^5a4rsC2%=PH3Dm=Q?|2vy)A?$Zwht?inyUQU2!o56Co7oLdci8YS1JT-@yR1dYN
-zV~pAd5&uu;6-^l4-w;@z=86DZF!~4L&<9AS4H$0ajLt{jNp=TXt}qqH19Vnc1Ol)N
-zuZcKycqF1CJlIXbT*|GkCd<#L;Ad3x&9O|=X9^5h0H0CB?c~G!P`=3JYF1%XFH1ax
-z0^|jPwaP#(Qo-*B`A`-COsSeBl3q(;EVQ9NH!Q*(feb{v7+kn>QNO@B(PEl`!DLtf
-zXDF(Qk&ZPRi<FPWpO31MPtE!q)saJ#+2nlmu?Q7EA1ZmH81UcNbm=4PXqZNyy4(c^
-zs5nG%g52Ixz`<wf8<}fAbjyySFs1!Lh2gZaO2b^0Yt)F6z`MbG_wxr>=z0?ATYcVk
-z?{K;dphveTsI$*g=zFpqDDodrQtS(dpKsc|&VwkuPL^`c1CKHXUQ!TztW3~K`#194
-zK8#tLQ02PFMek#^aP9!@jrbId7Cx2fB)P)_7LBAQ-GQb<3!8|3#Uu5+lEYNQZfl=P
-z3X7E^`ms{}!d7EyN8dN9kSS|+Vp;3_Y5uCRr^O#v7gN?eUs+0eO@neGGbN_q%2ej3
-zhKr2j$D*l-+4~bn+EMive0_k1TNA%(#_1l*01!aqpa(7`88CyKDbhQxfOWp(67t@8
-zqk@rVTGqm{k<<@oKsccW33v3bko4f}cyKwtMh7;DYj^?aNci>Z!sOFs69wf&$PJAt
-zWoKUB1l3@-m?V9yjko@{ffnt?USWp3Q0nOgQZL#D1s_>WYoSSm(Zd7EBK2-YMIw4t
-zW^bkVD643@B%|bIgV`N039&o*beyBW1t1`9^7-<7t-<#F@)0Hk!{Jx}NPU0UU$n)&
-zkM0CJaFZxpzvt5GQVQNv;m*VF`~%}$VDpTugIF3wnbb09rtPip<EW=tN3xgo0>mM5
-zZ1GND4HgPWdMSoW(s%Pz#ax!C*zPN=DBxBXZ=?XG_u-v8N}%8t_Cy%Z6pGT_mEX<_
-z*jj;Hc*YrKS3&y*a6#n>3{vz0TgAZO;ON<L*PbR75f_ULwC%}OaZfIqh2*LMO41s}
-zGB|Y?DGRU)j}%s=A-+c?J?o2~H4&St^(cbDbfK2A2<|3RqVNL|sVu|4zdK8b?P0(@
-z5~?5~PDfMkh6d>=0@{vh89w5cj+B8Im<X8ABNQ6dEb$bsu^9f4x)C44oNlmbY}Mit
-z-Xn^5;8ILS;_=m%&724Yce#!uz)Z=cYG2=d&Z3r*T2Q!A4aBcFRdLa$rECl6#H0`d
-zA=Wy#pO^4Gi7uG}On)h9GwFf;15$6PK)9gbP3+^M=>2{;-aPHV8==jj^0i7-s}v+w
-z4ecE(xPt}ivyxWQStwT}1#iGe$~TG}Tn?oCuK^(ZUrY<O91P__Y_utJ4%!Fio`uxX
-zF9nD(tb`y6h1#jOy77@a{lh?KnmFKiW!kx_q|kG{zg-<mJVxf6?J06X+&=0$y)6sr
-zI-}{32z|&6v`i3bNU>!@&dF}K9hu~wH34M&kyu^Jz`~V-6{W0S62ly;{MlX$4(j=X
-z$$-K;DGYrlZIW_HOTUsMsKtFTEw^nat&k0j8*PYDkivx^i8h08T~vlah7AfxO|iXA
-zV23}HcL#%PDaN(s=|9H`tbgIW%C+ILyuwu+f*?r(LC!HeTlqdB5aRxw@7Z$iQ2<3R
-z-<1xW<wdESnZ8Nry$#jB)oD=qlIW`onUi3}InZ6ML^UfkrPf-l4qJ${T0TG$hoi%t
-zPEeD!V$3D!2uK3snwq>_#vtHoGA=R^X_>^u^-}a`6G*zDz)`7KWGET=tA0-g|Hg_x
-z+mY><)A&KdpYlUMCHc41Jj#6`te26Wf)W^lFc$u{y0^OD$gIsk&xi7C8n@;+!w2>*
-zA-`&w0{|tN@-)8pRRW29<X_5W^#n3K1_FuxgkFq+TE8}B3LhZCUOY^DmhB>TNp!{C
-zYe~9cK+Xedw@v^i$atMZ*<yrfNcqJa_O``g7ApJK8QD(5cgTD>^<FT0ViCDki&%d(
-z8U+aY22;TE_F^nDIx=PuvsP{5mg+b7LA=Y3cueb@_#v~#u&Dsgwb1PSP1-QRVGg4g
-z+{Xv6;WVn!7%2@*(lqrz94FxjtH@ZnrNh7oGe81enJOD*2&5mltA%%>oQAJ)6x=ZU
-z!i8_RIk_#L^MC=YB5t-4-}W=Hi62i^r0)NiMkN7SMlr{SPbJ+szAdH^(`xH=SM5Fb
-zPxLTdiz8^dZiVs@O$B&f_ix8K3xqm0(LnchZTmo;Q|P^{N2R;}&Pd;RGeXy{LqqgV
-zz~h9mGC^uP?i@vI^WbMOl}6+Lws;`>+X#r}q1;NxFN&4$G_;36g@z*Kx2#701vBOn
-zZ}D3&Fw`Ee>5(R-1aoaV?tXyu)6Uckmi4>Aa!2is{Kevg2wu(4cB=<t@TGPS0*Jvj
-zSq3Od!BB@h541r543Dq0du<!ej1c&@cmKyB5)6>HoE@tj7$F|g3fM9=l&nc6Lec%y
-zqiPdCTMqQM)hzt46bz(xHGfalhAY5E!~wszipV}s^bxDa9Vk4KjvC~>J$2FB5KTD7
-zk>#E!=wU+(XR8J`w{b88;nx=qxDNccA5JpyDl#8A#i1Kt?Mpc$1UbhTqYG1>l*iTy
-zqe+Yh=76O<R|Ilr)*GUf1cP02>cDVzZ*c%k=U#*RxjM(_zXPJBNMXRPGR}KHp$9~Z
-zCn9=aczsxunu&DLe{?V-D1W~6-DvT~sK1$nfF4;m8sljU`F$58F7XL)iNNuB1G5<B
-ycM1NL%a~9ZmKl!0VM)Tt&PFveLogat>>=)(j}j6J4?-$N*8o+#()mH)NL{TPo0)k4
-
-diff --git a/crates/core/files/tests/assets/oversized.png b/crates/core/files/tests/assets/oversized.png
-index 7892b2f5e37f24825c65dadd6a6ed65221ff2a89..49db364d91ac6d99e4e72abd85f50ee39299a565 100644
-GIT binary patch
-literal 27385
-zcmeI)JxW7S5C+hBL?Hwct+mNAL<o}b{CQ0XVj2;Qt&LScNb^W4J4-i^RySaws}Nm-
-zSOqIFa^1y+b6}c*ftmhe?ncAoc59~<5$)=vJdN0YNL55ceBZ2^5!WwO*+0Ae_<Su=
-zx4!><`f8>D000000000WYxVo0@gEWBuHTMEV*mgE00000Aa_?=osE=csDCbZ`?((j
-y000000001tm%Y7idJM3=T2BuKn^`|O001CI^&)1CD3;F`=V|@wa9BPLCi6eprDA9R
-
-delta 92
-zcmex)m9b6Vsx!dPotI0Bi-CcG*VDr#h=D;m0)!bE7#J8fK4?>7U=a89ba4!+xb^m+
-qAxQMlg0KF$-1-YPI+}`$H*9B|HkpA@R_<RSNQ0-VpUXO@geCxCHW{P<
-
 diff --git a/crates/services/autumn/Cargo.toml b/crates/services/autumn/Cargo.toml
 index 1b9678c..f93975e 100644
 --- a/crates/services/autumn/Cargo.toml
@@ -788,10 +688,10 @@ index 1b9678c..f93975e 100644
  tower-http = { workspace = true, features = ["catch-panic", "cors"] }
  
 diff --git a/crates/services/autumn/src/api.rs b/crates/services/autumn/src/api.rs
-index 74afb49..af53d84 100644
+index 74afb49..2e268e4 100644
 --- a/crates/services/autumn/src/api.rs
 +++ b/crates/services/autumn/src/api.rs
-@@ -10,10 +10,10 @@ use axum::{
+@@ -10,7 +10,7 @@ use axum::{
      routing::{get, post},
      Json, Router,
  };
@@ -799,12 +699,8 @@ index 74afb49..af53d84 100644
 +use axum_typed_multipart::{FieldData, TryFromMultipart};
  use lazy_static::lazy_static;
  use revolt_config::{config, report_internal_error, FilesLimit};
--use revolt_database::{iso8601_timestamp::Timestamp, Database, FileHash, Metadata, User};
-+use revolt_database::{iso8601_timestamp::Timestamp, Database, FileHash, Metadata};
- use revolt_files::{
-     create_thumbnail, decode_image, fetch_from_s3, image_size, is_animated, upload_to_s3,
-     AUTHENTICATION_TAG_SIZE_BYTES,
-@@ -29,13 +29,17 @@ use url_escape::encode_component;
+ use revolt_database::{iso8601_timestamp::Timestamp, Database, FileHash, Metadata, User};
+@@ -29,15 +29,19 @@ use url_escape::encode_component;
  use utoipa::ToSchema;
  
  use crate::{
@@ -823,9 +719,12 @@ index 74afb49..af53d84 100644
 -    let config = config().await;
 -
      let cors = CorsLayer::new()
-         .allow_methods([Method::POST])
+-        .allow_methods([Method::POST])
++        .allow_methods([Method::POST, Method::DELETE])
          .allow_headers(AllowHeaders::mirror_request())
-@@ -55,9 +59,8 @@ pub async fn router() -> Router<AppState> {
+         .expose_headers(vec![
+             "X-RateLimit-Limit".try_into().unwrap(),
+@@ -55,11 +59,10 @@ pub async fn router() -> Router<AppState> {
              "/:tag",
              post(upload_file)
                  .options(options)
@@ -835,8 +734,11 @@ index 74afb49..af53d84 100644
 +                // LimitedUpload enforces each person's own limit instead
 +                .layer(DefaultBodyLimit::disable()),
          )
-         .route("/:tag/:file_id", get(fetch_preview))
+-        .route("/:tag/:file_id", get(fetch_preview))
++        .route("/:tag/:file_id", get(fetch_preview).delete(discard_upload))
          .route("/:tag/:file_id/:file_name", get(fetch_file))
+         .route("/mod/:tag/:file_id/:file_name", get(fetch_file_mod))
+         .layer(cors)
 @@ -141,8 +144,8 @@ pub enum Tag {
  pub struct UploadPayload {
      #[schema(format = Binary)]
@@ -848,23 +750,73 @@ index 74afb49..af53d84 100644
  }
  
  /// Successful upload response
-@@ -183,9 +186,12 @@ pub struct UploadResponse {
+@@ -183,12 +186,61 @@ pub struct UploadResponse {
  async fn upload_file(
      State(db): State<Database>,
      wide_context: WideContextRepository,
 -    user: User,
 -    Path(tag): Path<Tag>,
 -    TypedMultipart(UploadPayload { mut file }): TypedMultipart<UploadPayload>,
++    upload: LimitedUpload,
+ ) -> Result<Json<UploadResponse>> {
+-    wide_context.add("user_id", user.id.clone());
++    wide_context.add("user_id", upload.user.id.clone());
++
++    // This function stops when the sender goes away. The work must not, or it leaves half a file behind.
++    let (answer, waiting) = tokio::sync::oneshot::channel();
++    tokio::spawn(async move {
++        let uploader = upload.user.id.clone();
++        if let Err(Ok(Json(UploadResponse { id }))) = answer.send(store_upload(&db, upload).await) {
++            tracing::info!("Nobody is waiting for file {id} anymore");
++            if let Err(error) = db.discard_attachment(&id, &uploader).await {
++                tracing::error!("Could not discard file {id}: {error:?}");
++            }
++        }
++    });
++    waiting.await.to_internal_error()?
++}
++
++/// Discard an upload
++///
++/// Only for the person who uploaded it, and only until it's used somewhere.
++#[utoipa::path(
++    delete,
++    path = "/{tag}/{file_id}",
++    responses(
++        (status = 204, description = "The file will be deleted"),
++        (status = 404, description = "No such file, or it is in use")
++    ),
++    params(
++        ("tag" = Tag, Path, description = "Tag it was uploaded to"),
++        ("file_id" = String, Path, description = "File identifier")
++    ),
++    security(
++        ("session_token" = []),
++        ("bot_token" = [])
++    )
++)]
++async fn discard_upload(
++    State(db): State<Database>,
++    user: User,
++    Path((_tag, file_id)): Path<(Tag, String)>,
++) -> Result<StatusCode> {
++    db.discard_attachment(&file_id, &user.id).await?;
++    Ok(StatusCode::NO_CONTENT)
++}
+ 
++async fn store_upload(
++    db: &Database,
 +    LimitedUpload {
 +        user,
 +        tag,
 +        payload: UploadPayload { mut file },
 +        size_limit,
 +    }: LimitedUpload,
- ) -> Result<Json<UploadResponse>> {
-     wide_context.add("user_id", user.id.clone());
++) -> Result<Json<UploadResponse>> {
+     // Fetch configuration
+     let config = config().await;
  
-@@ -196,7 +202,25 @@ async fn upload_file(
+@@ -196,7 +248,20 @@ async fn upload_file(
      let now = Instant::now();
  
      // Extract the filename, or give it a generic name
@@ -876,22 +828,17 @@ index 74afb49..af53d84 100644
 +    if size_on_disk > LARGE_FILE
 +        && large::is_large_upload(size_on_disk, sniff_mime_type(&file.contents))?
 +    {
-+        // Finish even if the sender goes away, so nothing is left half stored
-+        return tokio::spawn(async move {
-+            let file_hash = large::store(&db, file.contents, &tag, &filename).await?;
-+            let id = nanoid::nanoid!(42);
-+            let tag: &'static str = tag.into();
-+            db.insert_attachment(&file_hash.into_file(id.clone(), tag.to_owned(), filename, user.id))
-+                .await?;
-+            Ok(Json(UploadResponse { id }))
-+        })
-+        .await
-+        .to_internal_error()?;
++        let file_hash = large::store(db, file.contents, &tag, &filename).await?;
++        let id = nanoid::nanoid!(42);
++        let tag: &'static str = tag.into();
++        db.insert_attachment(&file_hash.into_file(id.clone(), tag.to_owned(), filename, user.id))
++            .await?;
++        return Ok(Json(UploadResponse { id }));
 +    }
  
      // Load file to memory
      let mut buf = Vec::<u8>::new();
-@@ -210,13 +234,6 @@ async fn upload_file(
+@@ -210,13 +275,6 @@ async fn upload_file(
          return Err(create_error!(FileTooSmall));
      }
  
@@ -905,7 +852,7 @@ index 74afb49..af53d84 100644
      if original_file_size > size_limit {
          return Err(create_error!(FileTooLarge { max: size_limit }));
      }
-@@ -248,11 +265,13 @@ async fn upload_file(
+@@ -248,11 +306,13 @@ async fn upload_file(
          return Err(create_error!(FileTypeNotAllowed));
      }
  
@@ -924,7 +871,7 @@ index 74afb49..af53d84 100644
  
      // Determine metadata for the file
      let metadata = generate_metadata(&file.contents, mime_type);
-@@ -263,11 +282,10 @@ async fn upload_file(
+@@ -263,11 +323,10 @@ async fn upload_file(
      }
  
      // Find an existing hash and use that if possible
@@ -935,12 +882,12 @@ index 74afb49..af53d84 100644
 -        if !file_hash.iv.is_empty() {
 +    let original_hash = format!("{original_hash:02x}");
 +    let _turn = same_file::take_turn(&original_hash).await;
-+    let (hash_id, file_hash_exists) = match same_file::find(&db, &original_hash).await? {
++    let (hash_id, file_hash_exists) = match same_file::find(db, &original_hash).await? {
 +        Known::Stored(file_hash) => {
              let tag: &'static str = tag.into();
              db.insert_attachment(&file_hash.into_file(
                  id.clone(),
-@@ -279,10 +297,8 @@ async fn upload_file(
+@@ -279,10 +338,8 @@ async fn upload_file(
  
              return Ok(Json(UploadResponse { id }));
          }
@@ -953,7 +900,7 @@ index 74afb49..af53d84 100644
      };
  
      // Strip metadata
-@@ -307,17 +323,17 @@ async fn upload_file(
+@@ -307,17 +364,17 @@ async fn upload_file(
      let process_ratio = new_file_size as f32 / original_file_size as f32;
      let time_to_process = Instant::now() - now;
  
@@ -974,10 +921,21 @@ index 74afb49..af53d84 100644
          iv: String::new(), // indicates file is not uploaded yet
  
          metadata,
-@@ -347,6 +363,22 @@ async fn upload_file(
+@@ -347,6 +404,33 @@ async fn upload_file(
      Ok(Json(UploadResponse { id }))
  }
  
++/// Whether browsers show a file or download it. Anything that can contain scripts, such as HTML or SVG,
++/// has to be downloaded, as it could act for whoever opens it.
++pub fn disposition(content_type: &str) -> &'static str {
++    match content_type {
++        "image/png" | "image/jpeg" | "image/gif" | "image/webp" | "image/avif" | "image/bmp"
++        | "application/pdf" | "text/plain" => "inline",
++        other if other.starts_with("video/") || other.starts_with("audio/") => "inline",
++        _ => "attachment",
++    }
++}
++
 +/// Images with more pixels than this wait for each other
 +const BIG_IMAGE: usize = 40_000_000;
 +
@@ -997,7 +955,7 @@ index 74afb49..af53d84 100644
  /// Check whether the given image dimensions satisfy the configured file limits.
  fn image_within_limits(width: usize, height: usize, limits: &FilesLimit) -> bool {
      width <= limits.max_pixel_side
-@@ -361,7 +393,7 @@ pub static CACHE_CONTROL: &str = "public, max-age=604800, must-revalidate";
+@@ -361,7 +445,7 @@ pub static CACHE_CONTROL: &str = "public, max-age=604800, must-revalidate";
  
  /// Outcome of parsing a `Range` request header
  #[derive(Debug, PartialEq, Eq)]
@@ -1006,7 +964,7 @@ index 74afb49..af53d84 100644
      /// No usable range (absent, malformed, or multi-range): serve the whole file with 200
      Full,
      /// Inclusive byte range to serve with 206
-@@ -371,7 +403,7 @@ enum ByteRange {
+@@ -371,7 +455,7 @@ enum ByteRange {
  }
  
  /// Parse a single `bytes=` range per RFC 9110 §14
@@ -1015,7 +973,18 @@ index 74afb49..af53d84 100644
      let Some(spec) = header.and_then(|h| h.trim().strip_prefix("bytes=")) else {
          return ByteRange::Full;
      };
-@@ -560,6 +592,13 @@ async fn fetch_preview(
+@@ -443,8 +527,9 @@ fn serve_bytes(
+     };
+ 
+     let base = [
++        (header::CONTENT_DISPOSITION, disposition(&content_type).to_owned()),
+         (header::CONTENT_TYPE, content_type),
+-        (header::CONTENT_DISPOSITION, "attachment".to_owned()),
++        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+         (header::CACHE_CONTROL, cache_control.to_owned()),
+         (header::ACCEPT_RANGES, "bytes".to_owned()),
+     ];
+@@ -560,6 +645,13 @@ async fn fetch_preview(
          retrieve_file_by_hash(&hash).await?
      };
  
@@ -1029,7 +998,16 @@ index 74afb49..af53d84 100644
      // Read image and create thumbnail
      let data = create_thumbnail(
          decode_image(&mut Cursor::new(data), &file.content_type)?,
-@@ -631,6 +670,9 @@ async fn fetch_file(
+@@ -580,7 +672,7 @@ async fn fetch_preview(
+ 
+ /// Fetch original file
+ ///
+-/// Content disposition header will be set to 'attachment' to prevent browser from rendering anything.
++/// Browsers show media, and download everything else, see [`disposition`].
+ ///
+ /// Using `original` as the file name parameter will redirect you to the original file.
+ #[utoipa::path(
+@@ -631,6 +723,9 @@ async fn fetch_file(
      }
  
      let hash = file.as_hash(&db).await?;
@@ -1039,7 +1017,7 @@ index 74afb49..af53d84 100644
      let data = retrieve_file_by_hash(&hash).await?;
  
      Ok(serve_bytes(data, &method, &headers, hash.content_type, CACHE_CONTROL))
-@@ -685,6 +727,9 @@ async fn fetch_file_mod(
+@@ -685,6 +780,9 @@ async fn fetch_file_mod(
      }
  
      let hash = file.as_hash(&db).await?;
@@ -1049,10 +1027,20 @@ index 74afb49..af53d84 100644
      let data = retrieve_file_by_hash(&hash).await?;
  
      Ok(serve_bytes(
-@@ -719,6 +764,14 @@ mod tests {
+@@ -719,6 +817,24 @@ mod tests {
          assert!(image_within_limits(6324, 6324, &limits));
      }
  
++    #[test]
++    fn only_shows_what_has_no_scripts() {
++        for shown in ["image/png", "video/mp4", "audio/ogg", "application/pdf"] {
++            assert_eq!(super::disposition(shown), "inline");
++        }
++        for downloaded in ["text/html", "image/svg+xml", "application/xhtml+xml", "text/xml", ""] {
++            assert_eq!(super::disposition(downloaded), "attachment");
++        }
++    }
++
 +    #[tokio::test]
 +    async fn accepts_phone_photos_by_default() {
 +        let limits = revolt_config::config().await.files.limit;
@@ -1066,10 +1054,10 @@ index 74afb49..af53d84 100644
          assert!(!image_within_limits(10_001, 100, &limits()));
 diff --git a/crates/services/autumn/src/large.rs b/crates/services/autumn/src/large.rs
 new file mode 100644
-index 0000000..b32781c
+index 0000000..de906e1
 --- /dev/null
 +++ b/crates/services/autumn/src/large.rs
-@@ -0,0 +1,253 @@
+@@ -0,0 +1,254 @@
 +//! Uploads and downloads that are too big to hold in memory.
 +
 +use std::{
@@ -1309,7 +1297,8 @@ index 0000000..b32781c
 +        [
 +            (header::CONTENT_TYPE, hash.content_type.clone()),
 +            (header::CONTENT_LENGTH, (end + 1 - start).to_string()),
-+            (header::CONTENT_DISPOSITION, "attachment".to_owned()),
++            (header::CONTENT_DISPOSITION, crate::api::disposition(&hash.content_type).to_owned()),
++            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
 +            (header::CACHE_CONTROL, cache_control.to_owned()),
 +            (header::ACCEPT_RANGES, "bytes".to_owned()),
 +        ],

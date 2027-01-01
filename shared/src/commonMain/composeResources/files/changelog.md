@@ -6,13 +6,15 @@
 - Record a voice message by holding the microphone beside the message box.
 - Uploads stay with their chat: open another one meanwhile, and the progress is still there when you come back. Before, the message could end up in the chat you had opened.
 - Taking a file away while it's being uploaded stops the upload, and the server deletes what it has of it.
+- Videos and pictures open whatever their file is called, for example with Japanese characters in the name. Before, that was an error on computers.
 - A message the server refuses now says so, instead of staying grey. Select it to change it and try again.
 
 For Windows and Linux:
 
 - Share your screen or your camera in a call.
 - Videos play inside the app, with a preview picture, full screen and sound volume.
-- Drop files anywhere in the window to attach them, not only on the messages.
+- Drop files anywhere in the window to attach them, not only on the messages. Big files are ready at once, as the app no longer copies them first.
+- Copy a picture with a right click on it, or from its full-size view.
 - Closing the window keeps Ermine running beside the clock. Right-click its icon to quit.
 - Lists have scroll bars, formulas are drawn, and a new theme follows your system's colour.
 - The app uses less memory.
