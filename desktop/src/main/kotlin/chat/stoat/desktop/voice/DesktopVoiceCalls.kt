@@ -15,7 +15,10 @@ import chat.stoat.platform.ToastDuration
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.voice_error_generic
 import chat.stoat.shared.resources.voice_error_not_supported
+import chat.stoat.shared.resources.voice_no_camera
 import chat.stoat.shared.resources.voice_removed
+import chat.stoat.shared.resources.voice_share_missing_parts
+import chat.stoat.shared.resources.voice_share_not_allowed
 import chat.stoat.voice.VoiceAudioSettings
 import chat.stoat.voice.VoiceAudioTarget
 import chat.stoat.voice.VoiceCalls
@@ -25,7 +28,9 @@ import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -158,6 +163,9 @@ class DesktopVoiceCalls(private val storage: KVStorage) : VoiceCalls {
     private fun end() {
         session?.cancel()
         session = null
+        captures.values.forEach(Capture::stop)
+        captures.clear()
+        screensToChoose = emptyList()
         room?.let(::close)
         room = null
         activeChannelId = null
@@ -177,6 +185,7 @@ class DesktopVoiceCalls(private val storage: KVStorage) : VoiceCalls {
     fun leaveNow() {
         val leaving = room ?: return
         room = null
+        captures.values.forEach(Capture::stop)
         leaving.leave()
     }
 
@@ -205,6 +214,74 @@ class DesktopVoiceCalls(private val storage: KVStorage) : VoiceCalls {
         isMuted = muted
         if (muted) soundPlaying = null
         scope.launch(Dispatchers.IO) { room.setMuted(muted) }
+    }
+
+    /** What's being shown to the others, or about to be, by kind of [Publication]. */
+    private val captures = mutableStateMapOf<Int, Capture>()
+    val isShowingScreen get() = Publication.SCREEN in captures
+    val isShowingCamera get() = Publication.CAMERA in captures
+
+    /** Screens to choose from, if the system doesn't ask that itself. Empty once it does. */
+    internal var screensToChoose: List<CaptureChoice> by mutableStateOf(emptyList())
+
+    fun toggleScreen() {
+        captures[Publication.SCREEN]?.let { return stopShowing(Publication.SCREEN, it) }
+        show(Publication.SCREEN) {
+            Captures.askForScreen() ?: run {
+                val screens = Captures.screens()
+                withContext(Dispatchers.Main) { screensToChoose = screens }
+                null
+            }
+        }
+    }
+
+    internal fun showScreen(choice: CaptureChoice) {
+        screensToChoose = emptyList()
+        if (!isShowingScreen) show(Publication.SCREEN) { choice.capture() }
+    }
+
+    fun toggleCamera() {
+        captures[Publication.CAMERA]?.let { return stopShowing(Publication.CAMERA, it) }
+        show(Publication.CAMERA) { Captures.camera(null) }
+    }
+
+    /** At once for the person, while the device takes a moment longer. */
+    private fun stopShowing(kind: Int, capture: Capture) {
+        capture.stop()
+        captures.remove(kind, capture)
+    }
+
+    private fun show(kind: Int, find: suspend () -> Capture?) {
+        val room = room ?: return
+        scope.launch {
+            var capture: Capture? = null
+            try {
+                capture = withContext(Dispatchers.IO) { find() } ?: return@launch
+                if (this@DesktopVoiceCalls.room !== room || kind in captures) return@launch
+                captures[kind] = capture
+                // Its own thread, as GLib ties what it does to one
+                val ended = CompletableDeferred<Throwable?>()
+                thread(name = "capture-$kind", isDaemon = true) {
+                    ended.complete(runCatching { room.show(kind, capture) }.exceptionOrNull())
+                }
+                ended.await()?.let { throw it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) { // A missing library is an Error
+                val reason = (e as? CaptureFailed)?.reason
+                if (reason == CaptureFailed.Reason.CANCELLED || this@DesktopVoiceCalls.room !== room) return@launch
+                log.w(e) { "Could not show $kind" }
+                val text = when (reason) {
+                    CaptureFailed.Reason.MISSING_PARTS -> Res.string.voice_share_missing_parts
+                    CaptureFailed.Reason.NOT_ALLOWED -> Res.string.voice_share_not_allowed
+                    CaptureFailed.Reason.NO_CAMERA -> Res.string.voice_no_camera
+                    else -> Res.string.voice_error_generic
+                }
+                DesktopToasts.show(getString(text), ToastDuration.Long)
+            } finally {
+                capture?.let { captures.remove(kind, it) }
+            }
+        }
     }
 
     fun chooseMicrophone(name: String?) {

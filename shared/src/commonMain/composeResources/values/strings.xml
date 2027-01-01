@@ -841,6 +841,11 @@
     <string name="voice_action_undeafen">Undeafen</string>
     <string name="voice_action_video">Video</string>
     <string name="voice_action_screen_share">Share screen</string>
+    <string name="voice_action_screen_share_stop">Stop sharing</string>
+    <string name="voice_screen_choice">Screen %1$s (%2$d × %3$d)</string>
+    <string name="voice_share_missing_parts">This needs GStreamer with its PipeWire plugin. Install it from your system's software app, where it's called pipewire-gstreamer or gstreamer1.0-pipewire.</string>
+    <string name="voice_share_not_allowed">Your system didn't allow that</string>
+    <string name="voice_no_camera">No camera found</string>
     <string name="voice_action_flip_camera">Flip camera</string>
     <string name="voice_soundboard">Soundboard</string>
     <string name="voice_soundboard_muted">Unmute to play sounds</string>

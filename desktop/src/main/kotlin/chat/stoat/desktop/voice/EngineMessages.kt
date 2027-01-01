@@ -14,9 +14,13 @@ data class EngineRequest(
     @N(3) val connect: Connect? = null,
     @N(4) val disconnect: Disconnect? = null,
     @N(5) val publishTrack: PublishTrack? = null,
-    @N(16) val createAudioTrack: CreateAudioTrack? = null,
+    @N(6) val unpublishTrack: UnpublishTrack? = null,
+    @N(15) val createVideoTrack: CreateTrack? = null,
+    @N(16) val createAudioTrack: CreateTrack? = null,
     @N(17) val localTrackMute: LocalTrackMute? = null,
     @N(20) val newVideoStream: NewVideoStream? = null,
+    @N(21) val newVideoSource: NewVideoSource? = null,
+    @N(22) val captureVideoFrame: CaptureVideoFrame? = null,
     @N(25) val newAudioStream: NewAudioStream? = null,
     @N(26) val newAudioSource: NewAudioSource? = null,
     @N(27) val captureAudioFrame: CaptureAudioFrame? = null,
@@ -49,10 +53,27 @@ data class EngineRequest(
     )
 
     @Serializable
-    data class PublishOptions(@N(4) val dtx: Boolean, @N(5) val red: Boolean, @N(7) val source: Int)
+    data class PublishOptions(
+        @N(1) val video: VideoEncoding? = null,
+        @N(4) val dtx: Boolean? = null,
+        @N(5) val red: Boolean? = null,
+        @N(6) val simulcast: Boolean? = null,
+        @N(7) val source: Int,
+    )
 
     @Serializable
-    data class CreateAudioTrack(@N(1) val name: String, @N(2) val source: Long)
+    data class VideoEncoding(@N(1) val maxBitrate: Long, @N(2) val maxFramerate: Double)
+
+    @Serializable
+    data class UnpublishTrack(
+        @N(1) val participant: Long,
+        @N(2) val sid: String,
+        @N(3) val stop: Boolean,
+        @N(4) val asyncId: Long,
+    )
+
+    @Serializable
+    data class CreateTrack(@N(1) val name: String, @N(2) val source: Long)
 
     @Serializable
     data class LocalTrackMute(@N(1) val track: Long, @N(2) val mute: Boolean)
@@ -64,6 +85,29 @@ data class EngineRequest(
         @N(3) val format: Int,
         @N(4) val normalizeStride: Boolean,
         @N(5) val queueSize: Int,
+    )
+
+    @Serializable
+    data class NewVideoSource(@N(1) val type: Int, @N(2) val size: Size, @N(3) val isScreen: Boolean)
+
+    @Serializable
+    data class Size(@N(1) val width: Int, @N(2) val height: Int)
+
+    @Serializable
+    data class CaptureVideoFrame(
+        @N(1) val source: Long,
+        @N(2) val buffer: VideoBuffer,
+        @N(3) val micros: Long,
+        @N(4) val rotation: Int,
+    )
+
+    @Serializable
+    data class VideoBuffer(
+        @N(1) val format: Int,
+        @N(2) val width: Int,
+        @N(3) val height: Int,
+        @N(4) val data: Long,
+        @N(6) val stride: Int,
     )
 
     @Serializable
@@ -140,8 +184,10 @@ data class AudioBuffer(
 
 @Serializable
 data class EngineResponse(
+    @N(15) val createVideoTrack: CreatedTrack? = null,
     @N(16) val createAudioTrack: CreatedTrack? = null,
     @N(20) val newVideoStream: Created? = null,
+    @N(21) val newVideoSource: Created? = null,
     @N(25) val newAudioStream: Created? = null,
     @N(26) val newAudioSource: Created? = null,
     @N(49) val newApm: Created? = null,
@@ -200,6 +246,7 @@ data class EngineEvent(
     @N(5) val connected: Connected? = null,
     @N(7) val disconnected: Done? = null,
     @N(9) val published: Published? = null,
+    @N(10) val unpublished: Done? = null,
     @N(13) val captured: Done? = null,
 ) {
     @Serializable

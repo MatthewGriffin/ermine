@@ -73,8 +73,11 @@ import chat.stoat.shared.resources.media_viewer_fullscreen
 import chat.stoat.shared.resources.voice_action_deafen
 import chat.stoat.shared.resources.voice_action_disconnect
 import chat.stoat.shared.resources.voice_action_mute
+import chat.stoat.shared.resources.voice_action_screen_share
+import chat.stoat.shared.resources.voice_action_screen_share_stop
 import chat.stoat.shared.resources.voice_action_undeafen
 import chat.stoat.shared.resources.voice_action_unmute
+import chat.stoat.shared.resources.voice_action_video
 import chat.stoat.shared.resources.voice_audio_input
 import chat.stoat.shared.resources.voice_audio_output
 import chat.stoat.shared.resources.voice_audio_settings_mute_stream
@@ -84,6 +87,7 @@ import chat.stoat.shared.resources.voice_audio_settings_stream_title
 import chat.stoat.shared.resources.voice_audio_settings_volume_percent
 import chat.stoat.shared.resources.voice_audio_system_default
 import chat.stoat.shared.resources.voice_no_microphone
+import chat.stoat.shared.resources.voice_screen_choice
 import chat.stoat.shared.resources.voice_soundboard
 import chat.stoat.shared.resources.voice_status_connecting
 import chat.stoat.shared.resources.voice_status_reconnecting
@@ -352,6 +356,33 @@ private fun Controls(calls: DesktopVoiceCalls, onDisconnect: () -> Unit) {
             onClick = { calls.toggleDeafen() },
             modifier = Modifier.weight(1f),
         )
+        CallButton(
+            if (calls.isShowingCamera) StoatIcons.CallCamera else StoatIcons.CallCameraOff,
+            stringResource(Res.string.voice_action_video),
+            isOn = calls.isShowingCamera,
+            enabled = connected,
+            onClick = calls::toggleCamera,
+            modifier = Modifier.weight(1f),
+        )
+        Box(Modifier.weight(1f)) {
+            CallButton(
+                StoatIcons.StartScreenShare,
+                stringResource(if (calls.isShowingScreen) Res.string.voice_action_screen_share_stop else Res.string.voice_action_screen_share),
+                isOn = calls.isShowingScreen,
+                enabled = connected,
+                onClick = calls::toggleScreen,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            DropdownMenu(calls.screensToChoose.isNotEmpty(), onDismissRequest = { calls.screensToChoose = emptyList() }) {
+                calls.screensToChoose.forEach { screen ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.voice_screen_choice, screen.name, screen.width, screen.height)) },
+                        leadingIcon = { Icon(StoatIcons.StartScreenShare.painter(), null) },
+                        onClick = { calls.showScreen(screen) },
+                    )
+                }
+            }
+        }
         var soundboardOpen by remember { mutableStateOf(false) }
         // Again when it opens, as there may be new ones since the call started
         val sounds by produceState(emptyList<ServerSound>(), soundboardOpen) {

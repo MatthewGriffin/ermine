@@ -37,6 +37,7 @@ class CallRoom(
     private val handles = ConcurrentHashMap.newKeySet<Long>()
     private val listener: (EngineEvent) -> Unit = ::onEvent
     private var room = 0L
+    private var participant = 0L
     private var source = 0L
     private var microphone = 0L
 
@@ -78,30 +79,77 @@ class CallRoom(
         // Events are kept back until now, so that none is missed
         CallEngine.request(EngineRequest(readyForRoomEvent = EngineRequest.RoomReady(room)))
         sound.start()
-        publishMicrophone(result.self.handle.id)
+        participant = result.self.handle.id
+        publishMicrophone()
     }
 
-    private fun publishMicrophone(participant: Long) {
+    private fun publish(track: Long, options: EngineRequest.PublishOptions): Publication {
+        val id = CallEngine.nextId()
+        val answer = CompletableFuture<EngineEvent>().also { answers[id] = it }
+        CallEngine.request(EngineRequest(publishTrack = EngineRequest.PublishTrack(participant, track, options, id)))
+        val published = answer.get(CONNECT_SECONDS, TimeUnit.SECONDS).published
+        return published?.publication?.also { handles += it.handle.id } ?: error("Could not send: ${published?.error}")
+    }
+
+    /**
+     * Shows [capture] to the others as a [kind] of [Publication], until it ends or [Capture.stop] is called.
+     * Blocks all that time. Others see nothing until there's a first picture.
+     */
+    internal fun show(kind: Int, capture: Capture) {
+        val isScreen = kind == Publication.SCREEN
+        val owned = ArrayList<Long>()
+        var videoSource = 0L
+        var sid: String? = null
+        var previewed = 0L
+        try {
+            capture.run { address, width, height ->
+                if (sid == null) {
+                    videoSource = CallEngine.request(
+                        EngineRequest(newVideoSource = EngineRequest.NewVideoSource(0, EngineRequest.Size(width, height), isScreen))
+                    ).newVideoSource!!.item.handle.id
+                    owned += videoSource
+                    val track = CallEngine.request(
+                        EngineRequest(createVideoTrack = EngineRequest.CreateTrack(if (isScreen) "screen" else "camera", videoSource))
+                    ).createVideoTrack!!.track.handle.id
+                    owned += track
+                    val encoding = EngineRequest.VideoEncoding(if (isScreen) SCREEN_BITS else CAMERA_BITS, FRAMES_PER_SECOND.toDouble())
+                    val publication = publish(track, EngineRequest.PublishOptions(encoding, simulcast = false, source = kind))
+                    sid = publication.info.sid
+                    change(self) { it.copy(tracks = it.tracks + (publication.info.sid to RoomState.Track(publication.info.sid, kind, false))) }
+                }
+                val now = System.nanoTime()
+                val buffer = EngineRequest.VideoBuffer(BGRA, width, height, address, width * 4)
+                CallEngine.request(EngineRequest(captureVideoFrame = EngineRequest.CaptureVideoFrame(videoSource, buffer, now / 1000, 0)))
+                // People know what's on their own screen, so a few pictures are enough
+                if (now - previewed >= if (isScreen) SCREEN_PREVIEW_NANOS else 0) {
+                    previewed = now
+                    onPicture(sid, Picture(width, height, Pointer(address).getByteArray(0, width * height * 4), 0))
+                }
+            }
+        } finally {
+            sid?.let { published ->
+                change(self) { it.copy(tracks = it.tracks - published) }
+                runCatching {
+                    val id = CallEngine.nextId()
+                    val answer = CompletableFuture<EngineEvent>().also { answers[id] = it }
+                    CallEngine.request(EngineRequest(unpublishTrack = EngineRequest.UnpublishTrack(participant, published, true, id)))
+                    answer.get(3, TimeUnit.SECONDS)
+                }
+            }
+            owned.asReversed().forEach(CallEngine::release)
+        }
+    }
+
+    private fun publishMicrophone() {
         val none = EngineRequest.AudioSourceOptions(false, false, false)
         source = CallEngine.request(
             EngineRequest(newAudioSource = EngineRequest.NewAudioSource(0, none, SAMPLE_RATE, 1, 100))
         ).newAudioSource!!.item.handle.id
         microphone = CallEngine.request(
-            EngineRequest(createAudioTrack = EngineRequest.CreateAudioTrack("microphone", source))
+            EngineRequest(createAudioTrack = EngineRequest.CreateTrack("microphone", source))
         ).createAudioTrack!!.track.handle.id
         handles += listOf(source, microphone)
-        val id = CallEngine.nextId()
-        val answer = CompletableFuture<EngineEvent>().also { answers[id] = it }
-        CallEngine.request(
-            EngineRequest(
-                publishTrack = EngineRequest.PublishTrack(
-                    participant, microphone, EngineRequest.PublishOptions(true, true, Publication.MICROPHONE), id
-                )
-            )
-        )
-        val published = answer.get(CONNECT_SECONDS, TimeUnit.SECONDS).published
-        val publication = published?.publication ?: error("Could not send sound: ${published?.error}")
-        handles += publication.handle.id
+        val publication = publish(microphone, EngineRequest.PublishOptions(dtx = true, red = true, source = Publication.MICROPHONE))
         change(self) { it.copy(tracks = it.tracks + (publication.info.sid to publication.toTrack().copy(isMuted = sound.isMuted))) }
     }
 
@@ -110,7 +158,11 @@ class CallRoom(
         if (microphone != 0L) {
             CallEngine.request(EngineRequest(localTrackMute = EngineRequest.LocalTrackMute(microphone, muted)))
         }
-        change(self) { person -> person.copy(tracks = person.tracks.mapValues { it.value.copy(isMuted = muted) }) }
+        change(self) { person ->
+            person.copy(tracks = person.tracks.mapValues { (_, track) ->
+                if (track.source == Publication.MICROPHONE) track.copy(isMuted = muted) else track
+            })
+        }
     }
 
     /** Sets how loud each person and each shared screen is. Call again when that changes. */
@@ -156,7 +208,7 @@ class CallRoom(
         event.captured?.let { sent[it.asyncId]?.complete(Unit) }
         event.audio?.let(::onSound)
         event.video?.let(::onVideo)
-        (event.connected?.asyncId ?: event.published?.asyncId ?: event.disconnected?.asyncId)
+        (event.connected?.asyncId ?: event.published?.asyncId ?: event.unpublished?.asyncId ?: event.disconnected?.asyncId)
             ?.let { answers.remove(it)?.complete(event) }
         event.room?.takeIf { it.room == room }?.let(::onRoom)
     }
@@ -259,5 +311,8 @@ class CallRoom(
     private companion object {
         const val CONNECT_SECONDS = 20L
         const val BGRA = 3
+        const val SCREEN_BITS = 5_000_000L
+        const val CAMERA_BITS = 2_000_000L
+        const val SCREEN_PREVIEW_NANOS = 500_000_000L
     }
 }
