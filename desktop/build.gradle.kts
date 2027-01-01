@@ -48,6 +48,11 @@ dependencies {
     implementation(libs.dbus.java)
     implementation(libs.dbus.java.unixsocket)
     implementation(libs.jna)
+    implementation(libs.ffmpeg)
+    val natives = if (System.getProperty("os.name").startsWith("Windows")) "windows-x86_64" else "linux-x86_64"
+    listOf(libs.ffmpeg, libs.javacpp).forEach { library ->
+        runtimeOnly(variantOf(library) { classifier(natives) })
+    }
     implementation(libs.kermit)
     implementation(libs.kotlin.serialization.json)
     implementation(libs.kotlin.serialization.protobuf)
@@ -106,6 +111,10 @@ compose.desktop {
 
         // Tells the app that it's a real build, see Main.kt
         jvmArgs("-Dermine.version=$appLabel", "--enable-native-access=ALL-UNNAMED")
+        // Where the app looks for updates. GitHub Actions sets it to the repository it runs in.
+        System.getenv("GITHUB_REPOSITORY")?.takeIf { it.isNotBlank() }?.let {
+            jvmArgs("-Dermine.updates=https://api.github.com/repos/$it/releases/latest")
+        }
 
         nativeDistributions {
             packageName = "Ermine"
@@ -187,7 +196,11 @@ val listLicences = tasks.register("listLicences") {
     doLast {
         val (first, second) = listOf(found.get(), shipped).map { JsonSlurper().parse(it.asFile) as Map<*, *> }
         val all = mapOf(
-            "libraries" to (first["libraries"] as List<*>) + (second["libraries"] as List<*>),
+            "libraries" to (first["libraries"] as List<*>).map { library ->
+                // Offered under several licences, of which this is the one used
+                if ((library as Map<*, *>)["uniqueId"].toString().startsWith("org.bytedeco:")) library + ("licenses" to listOf("Apache-2.0"))
+                else library
+            } + (second["libraries"] as List<*>),
             "licenses" to (first["licenses"] as Map<*, *>) + (second["licenses"] as Map<*, *>),
         )
         output.get().file("licences.json").asFile.writeText(JsonOutput.toJson(all))

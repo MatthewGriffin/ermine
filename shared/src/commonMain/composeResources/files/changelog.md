@@ -1,3 +1,11 @@
+## 1.0.11
+
+- The Windows and Linux app now looks for updates when it starts, and has Check for updates in Settings.
+- On Windows, and with the AppImage, it also installs them. The others get the right download to install.
+- Audio files play inside the Windows and Linux app, instead of opening your browser.
+- Drag files from your computer into a chat to attach them.
+- The app stays dark after a restart if you never picked a theme.
+
 ## 1.0.10
 
 - Pictures and videos in chat are a sensible size in a wide window, instead of filling it.

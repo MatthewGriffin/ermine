@@ -20,3 +20,10 @@ expect fun rememberMicrophonePermission(onDenied: () -> Unit): MicrophonePermiss
 
 /** Accepts files committed into a text field, such as images from the keyboard. */
 expect fun Modifier.receiveCommittedFiles(onFile: (PlatformFile) -> Unit): Modifier
+
+/**
+ * Accepts files dragged here from other apps, where there's a mouse. [onFiles] gets none if they
+ * can't be read, as with folders. [hint] shows while they're held over it.
+ */
+@Composable
+expect fun Modifier.receiveDroppedFiles(enabled: Boolean, hint: String, onFiles: (List<PlatformFile>) -> Unit): Modifier

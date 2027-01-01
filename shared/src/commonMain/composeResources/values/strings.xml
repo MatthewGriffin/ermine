@@ -1035,6 +1035,11 @@
     <string name="update_check">Check for updates</string>
     <string name="update_available">Version %1$s is available</string>
     <string name="update_available_body">The app closes for a moment while it is installed. You stay logged in.</string>
+    <string name="update_manual_body">Download it, then install it over this version. You stay logged in.</string>
+    <string name="update_command_body">Download it, run this in a terminal, then close Ermine and open it again. You stay logged in.</string>
+    <string name="update_download">Download</string>
+    <string name="drop_files_hint">Drop to attach</string>
+    <string name="drop_files_unreadable">That can't be attached here. Try the + button instead.</string>
     <string name="update_whats_new">See what changed</string>
     <string name="update_install">Update</string>
     <string name="update_later">Later</string>

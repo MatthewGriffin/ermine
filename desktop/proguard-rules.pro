@@ -31,3 +31,7 @@
 -keep class * implements com.sun.jna.** { *; }
 -keep class org.freedesktop.dbus.** { *; }
 -keep class io.github.vinceglb.filekit.** { *; }
+
+# FFmpeg's libraries find their classes by name
+-keep class org.bytedeco.** { *; }
+-dontwarn org.bytedeco.**

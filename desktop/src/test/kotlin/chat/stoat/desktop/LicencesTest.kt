@@ -17,7 +17,7 @@ class LicencesTest {
         )
         val names = all.libraries.map { it.name }
         assertTrue(names.size > 100)
-        assertTrue(names.toString(), names.containsAll(listOf("JetBrains Runtime", "LiveKit", "Noto Color Emoji")))
+        assertTrue(names.toString(), names.containsAll(listOf("JetBrains Runtime", "LiveKit", "FFmpeg", "Noto Color Emoji")))
         val missing = all.libraries.filter { library ->
             library.licenses.isEmpty() || library.licenses.any { all.licenses[it]?.content.isNullOrBlank() }
         }

@@ -94,10 +94,15 @@ kotlin {
             api(libs.filekit.dialogs.compose)
         }
 
+        // For Android and desktop, which both run on a JVM
+        androidMain { kotlin.srcDir("src/jvmShared/kotlin") }
+
         if (desktopEnabled) {
+            jvmMain { kotlin.srcDir("src/jvmShared/kotlin") }
             jvmMain.dependencies {
                 implementation(libs.coil.compose)
                 implementation(libs.kotlin.coroutines.swing)
+                implementation(libs.dbus.java)
             }
         }
 

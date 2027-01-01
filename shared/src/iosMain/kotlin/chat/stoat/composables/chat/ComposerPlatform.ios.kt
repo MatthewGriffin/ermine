@@ -28,3 +28,10 @@ actual fun rememberMicrophonePermission(onDenied: () -> Unit): MicrophonePermiss
 }
 
 actual fun Modifier.receiveCommittedFiles(onFile: (PlatformFile) -> Unit): Modifier = this
+
+@Composable
+actual fun Modifier.receiveDroppedFiles(
+    enabled: Boolean,
+    hint: String,
+    onFiles: (List<PlatformFile>) -> Unit,
+): Modifier = this

@@ -61,12 +61,7 @@ private fun pastedFiles(): List<File> {
     val contents = runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }
         .getOrNull() ?: return emptyList()
 
-    if (contents.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-        val files =
-            runCatching { contents.getTransferData(DataFlavor.javaFileListFlavor) as List<*> }
-                .getOrNull().orEmpty()
-        return files.filterIsInstance<File>().filter { it.isFile }
-    }
+    if (contents.hasFiles()) return contents.readableFiles()
 
     if (contents.isDataFlavorSupported(DataFlavor.imageFlavor)) {
         val image = runCatching { contents.getTransferData(DataFlavor.imageFlavor) as? Image }

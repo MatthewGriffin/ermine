@@ -10,27 +10,11 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import chat.stoat.BuildConfig
-import chat.stoat.api.StoatJson
 import chat.stoat.persistence.KVStorage
-import chat.stoat.platform.AppUpdates
 import chat.stoat.platform.UpdateState
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
 
 /**
  * Updates from the GitHub releases of the repository that built this app. Android only accepts an
@@ -38,132 +22,20 @@ import kotlin.time.Duration.Companion.hours
  */
 class ReleaseUpdates(
     private val context: Context,
-    private val storage: KVStorage,
-) : AppUpdates {
-    private val log = Logger.withTag("Updates")
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var job: Job? = null
-    private var found: Release? = null
-    @Volatile
-    private var downloading: HttpURLConnection? = null
+    storage: KVStorage,
+) : GitHubUpdates(
+    storage = storage,
+    feed = BuildConfig.UPDATE_FEED,
+    currentVersionCode = BuildConfig.VERSION_CODE,
+    allowHttp = BuildConfig.ALLOW_HTTP,
+    downloads = File(context.cacheDir, "updates"),
+    checkOnStart = false,
+) {
+    override fun assetOf(release: Release) = release.apkFor(Build.SUPPORTED_ABIS.toList())
 
-    /** Unfinished and not yet installed updates, named after their checksum. */
-    private val downloads = File(context.cacheDir, "updates")
-
-    override val isSupported = BuildConfig.UPDATE_FEED.isNotEmpty()
-    override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
-
-    override fun checkQuietly() {
-        if (!isSupported || job?.isActive == true || state.value != UpdateState.Idle) return
-        job = scope.launch {
-            val now = System.currentTimeMillis()
-            if (isWithin(CHECK_EVERY, storage.get(LAST_CHECK), now)) return@launch
-            try {
-                val update = findUpdate() ?: return@launch
-                val putOff = storage.get(LATER_VERSION) == update.version &&
-                    isWithin(LATER_FOR, storage.get(LATER_SINCE), now)
-                if (!putOff) state.value = update
-            } catch (e: IOException) {
-                log.i { "Could not check for updates: ${e.message}" }
-            } catch (e: IllegalArgumentException) {
-                log.w(e) { "Unreadable release" }
-            }
-        }
-    }
-
-    override fun check() {
-        if (state.value == UpdateState.Checking) return
-        start(UpdateState.Checking) { state.value = findUpdate() ?: UpdateState.UpToDate }
-    }
-
-    override fun install() {
-        val release = found ?: return
-        start(UpdateState.Downloading(release.version, 0)) { download(release) }
-    }
-
-    override fun acknowledge(result: UpdateState) = state.compareAndSet(result, UpdateState.Idle)
-
-    override fun later() {
-        val version = (state.value as? UpdateState.Available)?.version ?: return
-        state.value = UpdateState.Idle
-        scope.launch {
-            storage.set(LATER_SINCE, System.currentTimeMillis().toString())
-            storage.set(LATER_VERSION, version)
-        }
-    }
-
-    override fun dismiss() {
-        stop()
-        state.value = UpdateState.Idle
-    }
-
-    private fun stop() {
-        job?.cancel()
-        // Otherwise it could wait for data for half a minute before it notices.
-        downloading?.let { scope.launch { it.disconnect() } }
-    }
-
-    private fun start(initial: UpdateState, block: suspend () -> Unit) {
-        val previous = job
-        stop()
-        state.value = initial
-        job = scope.launch {
-            // Two downloads must never write to the same file.
-            previous?.join()
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                ensureActive() // Stopping a download also ends up here.
-                log.w(e) { "Update failed" }
-                state.value = UpdateState.Failed
-            }
-        }
-    }
-
-    private fun open(url: String): HttpURLConnection {
-        val target = URL(url)
-        if (target.protocol != "https" && !BuildConfig.ALLOW_HTTP) throw IOException("Not HTTPS: $url")
-        return (target.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-        }
-    }
-
-    private suspend fun findUpdate(): UpdateState.Available? {
-        val connection = open(BuildConfig.UPDATE_FEED)
-        val body = try {
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
-            when (val status = connection.responseCode) {
-                200 -> connection.inputStream.bufferedReader().readText()
-                404 -> null // Nothing has been released yet.
-                else -> throw IOException("Status $status")
-            }
-        } finally {
-            connection.disconnect()
-        }
-        storage.set(LAST_CHECK, System.currentTimeMillis().toString())
-
-        val release = body?.let { StoatJson.decodeFromString(Release.serializer(), it) } ?: return null
-        val isNewer = (release.versionCode ?: 0) > BuildConfig.VERSION_CODE
-        if (!isNewer || release.apkFor(Build.SUPPORTED_ABIS.toList()) == null) {
-            downloads.deleteRecursively()
-            return null
-        }
-        found = release
-        return UpdateState.Available(release.version, release.page, release.notes)
-    }
-
-    private suspend fun download(release: Release) {
-        val apk = checkNotNull(release.apkFor(Build.SUPPORTED_ABIS.toList()))
-        val expected = checkNotNull(apk.sha256) { "The release has no checksum" }
-        val file = File(downloads, "$expected.apk")
-        downloads.listFiles()?.forEach { if (it != file) it.delete() }
-        downloadResuming(file, apk.size, connect = { open(apk.url).also { downloading = it } }) { done ->
-            val percent = (done * 100 / apk.size.coerceAtLeast(1)).toInt().coerceIn(0, 100)
-            state.value = UpdateState.Downloading(release.version, percent)
-        }
+    override suspend fun install(release: Release) {
+        val apk = checkNotNull(assetOf(release))
+        val file = download(release, apk)
 
         val installer = context.packageManager.packageInstaller
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -179,7 +51,6 @@ class ReleaseUpdates(
         val id = installer.createSession(params)
         try {
             installer.openSession(id).use { session ->
-                val hash = MessageDigest.getInstance("SHA-256")
                 file.inputStream().use { input ->
                     session.openWrite("update", 0, apk.size).use { output ->
                         val buffer = ByteArray(128 * 1024)
@@ -188,15 +59,9 @@ class ReleaseUpdates(
                             val read = input.read(buffer)
                             if (read < 0) break
                             output.write(buffer, 0, read)
-                            hash.update(buffer, 0, read)
                         }
                         session.fsync(output)
                     }
-                }
-                val actual = hash.digest().joinToString("") { "%02x".format(it) }
-                if (actual != expected) {
-                    file.delete()
-                    throw IOException("The download is damaged")
                 }
                 coroutineContext.ensureActive()
                 session.commit(resultSender(id, release))
@@ -243,18 +108,4 @@ class ReleaseUpdates(
                 context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable
             ).intentSender
         }
-
-    private companion object {
-        const val LAST_CHECK = "lastUpdateCheck"
-        const val LATER_VERSION = "updateLaterVersion"
-        const val LATER_SINCE = "updateLaterSince"
-        val CHECK_EVERY = 1.hours
-        val LATER_FOR = 24.hours
-    }
-}
-
-/** False if [since] is in the future, as a clock that was set back would otherwise stop the checks. */
-internal fun isWithin(period: Duration, since: String?, now: Long): Boolean {
-    val start = since?.toLongOrNull() ?: return false
-    return now - start in 0..<period.inWholeMilliseconds
 }

@@ -2,6 +2,7 @@ package chat.stoat.composables.media
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -11,21 +12,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import chat.stoat.api.routes.microservices.gifbox.GifboxLinks
 import chat.stoat.core.designsystem.components.RemoteImage
+import org.koin.compose.koinInject
 
-/** No playback on desktop yet: the duration stays unknown and play opens the file in the browser. */
+interface ClosableAudioPlayback : AudioPlayback, AutoCloseable
+
+/** Plays audio files. [open] calls `onUnplayable` when someone wants to hear one that can't be played. */
+interface AudioPlaybacks {
+    fun open(url: String, onUnplayable: () -> Unit): ClosableAudioPlayback
+}
+
 @Composable
 actual fun rememberAudioPlayback(url: String): AudioPlayback {
+    val playbacks = koinInject<AudioPlaybacks>()
     val uriHandler = LocalUriHandler.current
-    return remember(url, uriHandler) {
-        object : AudioPlayback {
-            override val currentTimeMillis = 0L
-            override val durationMillis = -1L
-            override val isPlaying = false
-            override val isBuffering = false
-            override fun seekTo(positionMillis: Long) = Unit
-            override fun togglePlayback() = uriHandler.openUri(url)
-        }
-    }
+    val playback = remember(url, playbacks) { playbacks.open(url, onUnplayable = { uriHandler.openUri(url) }) }
+    DisposableEffect(playback) { onDispose(playback::close) }
+    return playback
 }
 
 @Composable

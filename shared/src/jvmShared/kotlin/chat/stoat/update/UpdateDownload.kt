@@ -11,7 +11,7 @@ import kotlin.coroutines.coroutineContext
  * Downloads [size] bytes to [file], going on from what an earlier try left there.
  * It does not check the contents, so compare the checksum before using them.
  */
-internal suspend fun downloadResuming(
+suspend fun downloadResuming(
     file: File,
     size: Long,
     connect: () -> HttpURLConnection,

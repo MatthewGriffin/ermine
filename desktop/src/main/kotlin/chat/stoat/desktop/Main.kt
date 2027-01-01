@@ -40,6 +40,7 @@ import chat.stoat.di.sharedViewModelModule
 import chat.stoat.persistence.KVStorage
 import chat.stoat.persistence.createDatabaseDriver
 import chat.stoat.platform.AppLanguages
+import chat.stoat.platform.AppUpdates
 import chat.stoat.platform.DebugTools
 import chat.stoat.platform.DesktopToasts
 import chat.stoat.platform.ErrorReporter
@@ -49,6 +50,8 @@ import chat.stoat.platform.PushNotifications
 import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.ToastDuration
 import chat.stoat.screens.about.AttributionSource
+import chat.stoat.composables.media.AudioPlaybacks
+import chat.stoat.desktop.media.ClipPlayers
 import chat.stoat.desktop.voice.DesktopVoiceCalls
 import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
@@ -61,6 +64,7 @@ import java.awt.GraphicsEnvironment
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
+import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -117,18 +121,27 @@ private val desktopModule = module {
     single<ChatMarkdownActions> { DesktopChatMarkdownActions() }
     single<AttachmentViewer> { DesktopAttachmentViewer() }
     single<VoiceCalls> { calls }
+    single<AudioPlaybacks> { ClipPlayers(speaker = { calls.speaker }) }
     single<ErrorReporter> { DesktopErrorReporter() }
     single<InviteLinks> { DesktopInviteLinks() }
     single<PushNotifications> { DesktopPushNotifications() }
     single<DebugTools> { DesktopDebugTools() }
     single<AppLanguages> { languages }
     single<AttributionSource> { DesktopAttributionSource() }
+    single<AppUpdates> {
+        DesktopUpdates(kvStorage, appVersion, File(dataDirectory, "updates")) {
+            calls.leaveNow()
+            exitProcess(0)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 fun main() {
     if (!isOnlyInstance()) return
     FileKit.init(appId = APP_ID)
+    // Where FFmpeg's libraries are unpacked. Otherwise it makes a folder of its own in the home folder.
+    System.setProperty("org.bytedeco.javacpp.cachedir", File(dataDirectory, "libraries").path)
     StoatAPIHost.install(
         config = StoatAPIConfig(
             versionName = appVersion ?: "desktop-dev",

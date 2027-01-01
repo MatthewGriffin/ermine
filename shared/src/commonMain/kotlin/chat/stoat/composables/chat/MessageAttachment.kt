@@ -216,7 +216,11 @@ fun MessageAttachment(
     Box(
         modifier = Modifier
             .clip(if (waveform != null) CircleShape else MaterialTheme.shapes.medium)
-            .clickable { onAttachmentClick(attachment) }
+            // A player has its own buttons
+            .then(
+                if (waveform != null || attachment.metadata?.type == "Audio") Modifier
+                else Modifier.clickable { onAttachmentClick(attachment) }
+            )
     ) {
         if (waveform != null) {
             VoiceMessageAttachment(

@@ -8,6 +8,8 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import java.io.File
+import java.net.URI
 
 @Composable
 internal actual fun PlatformRemoteImage(
@@ -21,7 +23,8 @@ internal actual fun PlatformRemoteImage(
 ) {
     AsyncImage(
         model = ImageRequest.Builder(LocalPlatformContext.current)
-            .data(url)
+            // As a file, since an address with a space or an accent in it isn't found
+            .data(if (url.startsWith("file:")) File(URI(url)) else url)
             .crossfade(!blurred && allowAnimation)
             .decoderFactory(DesktopImageDecoder.Factory(animate = allowAnimation && !blurred))
             .memoryCacheKeyExtra("animated", (allowAnimation && !blurred).toString())

@@ -7,14 +7,22 @@ sealed interface UpdateState {
     data object Checking : UpdateState
     data object UpToDate : UpdateState
     /** [notes] is Markdown. It is empty for releases without any, which only have a page at [notesUrl]. */
-    data class Available(val version: String, val notesUrl: String, val notes: String = "") : UpdateState
+    data class Available(
+        val version: String,
+        val notesUrl: String,
+        val notes: String = "",
+        val manual: ManualInstall? = null,
+    ) : UpdateState
 
     /** [percent] reaches 100 while the system is asked to install. */
     data class Downloading(val version: String, val percent: Int) : UpdateState
     data object Failed : UpdateState
 }
 
-/** Updates the app from its published releases. Only provided where the app can install them itself. */
+/** For copies of the app that can't replace themselves. [command] installs the file from [url], if it takes one. */
+data class ManualInstall(val url: String, val command: String? = null)
+
+/** Updates the app from its published releases. */
 interface AppUpdates {
     /** False for builds that do not know where their updates are published. */
     val isSupported: Boolean

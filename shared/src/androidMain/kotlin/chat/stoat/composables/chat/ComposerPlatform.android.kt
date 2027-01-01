@@ -54,3 +54,10 @@ actual fun Modifier.receiveCommittedFiles(onFile: (PlatformFile) -> Unit): Modif
             }
         }
     )
+
+@Composable
+actual fun Modifier.receiveDroppedFiles(
+    enabled: Boolean,
+    hint: String,
+    onFiles: (List<PlatformFile>) -> Unit,
+): Modifier = this

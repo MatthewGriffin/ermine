@@ -13,7 +13,8 @@ with Jetpack Compose. It is not made or endorsed by the Stoat team.
   servers support out of the box. Google Play services deliver them. Phones without those can use a
   UnifiedPush app such as ntfy, but then servers up to 0.16.6 only produce a generic "something new"
   notice, because the message text is encrypted in a format ntfy cannot pass on.
-- **Updates itself** from the GitHub releases of the repository that built it.
+- **Updates itself** from the GitHub releases of the repository that built it. The Flatpak, RPM and tar.gz
+  only tell you about a new version and download it.
 - **Your login stays with your server.** The session token is only sent to the server that issued it.
 - **Its own look**, in light and dark, with an accent colour everyone can change under
   Settings > Appearance.

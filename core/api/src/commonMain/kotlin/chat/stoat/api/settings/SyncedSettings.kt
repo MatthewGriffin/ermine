@@ -53,7 +53,7 @@ object SyncedSettings {
     private val _ordering = mutableStateOf(OrderingSettings())
     private val _android = mutableStateOf(
         AndroidSpecificSettings(
-            theme = "None",
+            theme = null,
             font = "Default",
             colourOverrides = null,
             messageReplyStyle = "None"
@@ -254,7 +254,7 @@ object SyncedSettings {
     /** Loads [value] on this device only, without sending it to the server. */
     internal fun loadAndroid(value: AndroidSpecificSettings?) {
         _android.value = value ?: AndroidSpecificSettings(
-            theme = "None",
+            theme = null,
             font = "Default",
             colourOverrides = null,
             messageReplyStyle = "None"

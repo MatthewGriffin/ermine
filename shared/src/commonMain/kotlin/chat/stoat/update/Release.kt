@@ -31,14 +31,15 @@ data class Release(
         get() = body?.replace("\r\n", "\n")?.substringBefore(NOTES_END, "")?.trim().orEmpty()
 
     /** Same numbering as `appVersionCode` in the build script. Null for tags that are not versions. */
-    val versionCode: Int?
-        get() {
-            val parts = version.split(".").map { it.toIntOrNull() ?: return null }
-            if (parts.size != 3 || parts.any { it < 0 } || parts[1] > 99 || parts[2] > 99) return null
-            return parts[0] * 10_000 + parts[1] * 100 + parts[2]
-        }
+    val versionCode: Int? get() = versionCodeOf(version)
 
     /** The APK for the first of [abis] that has one. They are listed best first. */
     fun apkFor(abis: List<String>): Asset? =
         abis.firstNotNullOfOrNull { abi -> assets.firstOrNull { it.name.endsWith("-$abi.apk") } }
+}
+
+fun versionCodeOf(version: String): Int? {
+    val parts = version.split(".").map { it.toIntOrNull() ?: return null }
+    if (parts.size != 3 || parts.any { it < 0 } || parts[1] > 99 || parts[2] > 99) return null
+    return parts[0] * 10_000 + parts[1] * 100 + parts[2]
 }
