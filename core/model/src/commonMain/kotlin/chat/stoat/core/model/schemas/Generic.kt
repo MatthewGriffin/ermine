@@ -36,7 +36,9 @@ data class AutumnResource(
 data class Metadata(
     val type: String? = null,
     val width: Long? = null,
-    val height: Long? = null
+    val height: Long? = null,
+    /** Unknown until the server has looked */
+    val animated: Boolean? = null,
 )
 
 @Serializable

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,7 +89,7 @@ fun FileAttachment(attachment: AutumnResource) {
 
 @Composable
 fun ImageAttachment(attachment: AutumnResource) {
-    val url = "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
+    val url = attachment.chatImageUrl
     var spoilerShown by remember { mutableStateOf(false) }
     val isSpoiler = attachment.filename?.startsWith("SPOILER_") == true
 
@@ -104,25 +103,20 @@ fun ImageAttachment(attachment: AutumnResource) {
         return
     }
 
-    BoxWithConstraints {
+    val size = chatMediaSize(attachment.metadata?.width, attachment.metadata?.height)
+    Box {
         RemoteImage(
             url = url,
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .width(attachment.metadata?.width?.toInt()?.dp ?: maxWidth)
-                .aspectRatio(
-                    attachment.metadata!!.width!!.toFloat() / attachment.metadata!!.height!!.toFloat()
-                ),
+                .chatMedia(size),
             description = attachment.filename ?: "Image",
             blurred = isSpoiler && !spoilerShown
         )
         if (isSpoiler && !spoilerShown) {
             Box(
                 modifier = Modifier
-                    .width(attachment.metadata?.width?.toInt()?.dp ?: maxWidth)
-                    .aspectRatio(
-                        attachment.metadata!!.width!!.toFloat() / attachment.metadata!!.height!!.toFloat()
-                    )
+                    .chatMedia(size)
                     .clickable { spoilerShown = true },
                 contentAlignment = Alignment.Center
             ) {
@@ -162,29 +156,21 @@ fun VideoPlayButton() {
 fun VideoAttachment(attachment: AutumnResource) {
     val url = "$STOAT_FILES/attachments/${attachment.id}/${attachment.filename}"
 
-    BoxWithConstraints {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .width(attachment.metadata?.width?.toInt()?.dp ?: maxWidth)
-                .aspectRatio(
-                    attachment.metadata!!.width!!.toFloat() / attachment.metadata!!.height!!.toFloat()
-                )
-        ) {
-            // Turns out that when you give Glide a video URL, you get a perfectly cromulent thumbnail.
-            RemoteImage(
-                url = url,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(
-                        attachment.metadata!!.width!!.toFloat() / attachment.metadata!!.height!!.toFloat()
-                    ),
-                description = attachment.filename ?: "Video"
-            )
+    val size = chatMediaSize(attachment.metadata?.width, attachment.metadata?.height)
 
-            VideoPlayButton()
-        }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.chatMedia(size)
+    ) {
+        // Turns out that when you give Glide a video URL, you get a perfectly cromulent thumbnail.
+        RemoteImage(
+            url = url,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.chatMedia(size),
+            description = attachment.filename ?: "Video"
+        )
+
+        VideoPlayButton()
     }
 }
 

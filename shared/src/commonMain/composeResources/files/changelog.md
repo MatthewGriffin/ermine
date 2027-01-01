@@ -1,3 +1,8 @@
+## 1.0.10
+
+- Pictures and videos in chat are a sensible size in a wide window, instead of filling it.
+- Big photos load faster in chat. Click one to see the original.
+
 ## 1.0.9
 
 - In a wide window, a call opens in a column beside your chats, instead of shrinking the app and covering it.

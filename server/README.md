@@ -5,7 +5,7 @@ here are the changes. The app doesn't need them, and works with any Stoat server
 
 | File | Applies to | What it does |
 |---|---|---|
-| `file-server.patch` | [stoatchat/stoatchat](https://github.com/stoatchat/stoatchat) `v0.16.5` | Uploads of up to 6 GB without loading them into memory, and an upload limit per person |
+| `file-server.patch` | [stoatchat/stoatchat](https://github.com/stoatchat/stoatchat) `v0.16.5` | Uploads of up to 6 GB without loading them into memory, an upload limit per person, and photos of up to 210 megapixels |
 | `web-app.patch` | [stoatchat/for-web](https://github.com/stoatchat/for-web) `7e46da7` | Files view, stickers, soundboard, display names, login page, clearer upload errors, waiting when uploads come too fast |
 | `uploads.sh` | | Keeps uploads in their own folder and moves them between drives |
 | `media.py`, `draw.py` | | Turns pictures and sounds into the files below. Our bot uses it |
