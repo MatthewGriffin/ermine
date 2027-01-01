@@ -1,8 +1,14 @@
 diff --git a/packages/client/components/app/interface/channels/text/DraftMessage.tsx b/packages/client/components/app/interface/channels/text/DraftMessage.tsx
-index f29fc8cc..b44e8766 100644
+index f29fc8cc..a326f18b 100644
 --- a/packages/client/components/app/interface/channels/text/DraftMessage.tsx
 +++ b/packages/client/components/app/interface/channels/text/DraftMessage.tsx
-@@ -45,7 +45,7 @@ export function DraftMessage(props: Props) {
+@@ -40,18 +40,22 @@ export function DraftMessage(props: Props) {
+       tail={
+         props.tail && (!props.draft.replies || props.draft.replies.length === 0)
+       }
+-      avatar={<Avatar src={userInfo().avatar} size={36} />}
++      avatar={<Avatar src={props.draft.masquerade ? props.draft.masquerade.avatar : userInfo().avatar} size={36} />}
+       timestamp={
          props.draft.status === "sending" ? (
            <Trans>Sending...</Trans>
          ) : props.draft.status === "failed" ? (
@@ -11,6 +17,17 @@ index f29fc8cc..b44e8766 100644
          ) : (
            <Trans>Unsent message</Trans>
          )
+       }
+       sendStatus={props.draft.status === "sending" ? "sending" : "failed"}
+-      username={<Username username={userInfo().username} />}
++      username={
++        <Username
++          username={props.draft.masquerade?.name ?? userInfo().username}
++        />
++      }
+       header={
+         <For each={props.draft.replies}>
+           {(reply) => (
 diff --git a/packages/client/components/auth/src/AuthPage.tsx b/packages/client/components/auth/src/AuthPage.tsx
 index dbd82251..5fd5284d 100644
 --- a/packages/client/components/auth/src/AuthPage.tsx
@@ -5651,10 +5668,10 @@ index 89a42ede..31b8c09b 100644
            icon = (message.systemMessage as MessagePinnedSystemMessage).by
              ?.avatarURL;
 diff --git a/packages/client/components/common/index.tsx b/packages/client/components/common/index.tsx
-index d989b053..fe70421f 100644
+index d989b053..a5b5f2e1 100644
 --- a/packages/client/components/common/index.tsx
 +++ b/packages/client/components/common/index.tsx
-@@ -2,4 +2,13 @@ export * from "./Device";
+@@ -2,4 +2,22 @@ export * from "./Device";
  export { getChannelIcon } from "./lib/channels";
  export { debounce } from "./lib/debounce";
  export { default as CONFIGURATION } from "./lib/env";
@@ -5668,6 +5685,142 @@ index d989b053..fe70421f 100644
 +  type ServerSticker,
 +} from "./lib/serverMedia";
  export { insecureUniqueId } from "./lib/unique";
++export {
++  characterAvatar,
++  charactersIn,
++  type OwnCharacter,
++  refreshCharacters,
++  speakAs,
++  speakerIn,
++  spoken,
++} from "./lib/characters";
+diff --git a/packages/client/components/common/lib/characters.ts b/packages/client/components/common/lib/characters.ts
+new file mode 100644
+index 00000000..370777da
+--- /dev/null
++++ b/packages/client/components/common/lib/characters.ts
+@@ -0,0 +1,121 @@
++import { createSignal } from "solid-js";
++
++import type { Channel, Client } from "stoat.js";
++
++/**
++ * Someone this person posts as. The bot keeps them in the account's settings.
++ */
++export type OwnCharacter = {
++  name: string;
++  file?: string;
++  /** Messages that start and end with these come from them without picking them */
++  before?: string;
++  after?: string;
++};
++
++type Masquerade = { name: string; avatar?: string };
++
++const FOLDER = "/stoat-assets/custom/";
++const KEY = "own_characters";
++const PICKED = "speakers";
++const FILE = /^faces\/[0-9a-f]{32}\.webp$/;
++
++const [own, setOwn] = createSignal<{ user?: string; list: OwnCharacter[] }>({
++  list: [],
++});
++
++const stored = (): Record<string, string> => {
++  try {
++    return JSON.parse(localStorage.getItem(PICKED) ?? "{}") ?? {};
++  } catch {
++    return {};
++  }
++};
++const [picked, setPicked] = createSignal(stored());
++
++export async function refreshCharacters(client: Client | undefined) {
++  const user = client?.user?.id;
++  if (!user) return;
++  try {
++    const response = (await client.api.post("/sync/settings/fetch", {
++      keys: [KEY],
++    })) as Record<string, [number, string]>;
++    const text = response[KEY]?.[1];
++    const found = text ? JSON.parse(text).characters : [];
++    // Somebody else may have logged in meanwhile
++    if (client.user?.id !== user) return;
++    setOwn({
++      user,
++      list: (Array.isArray(found) ? found : []).filter(
++        (c) =>
++          typeof c?.name === "string" &&
++          c.name.length >= 1 &&
++          c.name.length <= 32 &&
++          (c.file === undefined || FILE.test(c.file)),
++      ),
++    });
++  } catch {
++    // Keep what we had, and try again next time
++  }
++}
++
++/**
++ * The characters that can be used in this channel
++ */
++export const charactersIn = (channel: Channel, user?: string) =>
++  user && own().user === user && channel.havePermission("Masquerade")
++    ? own().list
++    : [];
++
++export const characterAvatar = (character?: OwnCharacter) =>
++  character?.file ? location.origin + FOLDER + character.file : undefined;
++
++/**
++ * Who messages in this channel come from, or nothing for the person themselves
++ */
++export const speakerIn = (channel: Channel, user?: string) =>
++  charactersIn(channel, user).find((c) => c.name === picked()[channel.id]);
++
++export function speakAs(channel: Channel, character?: OwnCharacter) {
++  const { [channel.id]: _, ...others } = picked();
++  setPicked(
++    character ? { ...others, [channel.id]: character.name } : others,
++  );
++  localStorage.setItem(PICKED, JSON.stringify(picked()));
++}
++
++/**
++ * Who a message comes from, and what they say
++ */
++export function spoken(
++  channel: Channel,
++  user: string | undefined,
++  content: string | undefined,
++): { content: string | undefined; masquerade?: Masquerade } {
++  const text = content ?? "";
++  const lower = text.toLowerCase();
++  const tagged = charactersIn(channel, user)
++    .map((c) => ({ c, before: c.before ?? "", after: c.after ?? "" }))
++    .filter(({ before, after }) => before || after)
++    .sort(
++      (a, b) =>
++        b.before.length + b.after.length - a.before.length - a.after.length,
++    )
++    .map(({ c, before, after }) => ({
++      c,
++      said:
++        text.length > before.length + after.length &&
++        lower.startsWith(before.toLowerCase()) &&
++        lower.endsWith(after.toLowerCase())
++          ? text.slice(before.length, text.length - after.length).trim()
++          : "",
++    }))
++    .find(({ said }) => said);
++
++  const character = tagged?.c ?? speakerIn(channel, user);
++  if (!character) return { content };
++  return {
++    content: tagged?.said ?? content,
++    masquerade: { name: character.name, avatar: characterAvatar(character) },
++  };
++}
 diff --git a/packages/client/components/common/lib/serverMedia.ts b/packages/client/components/common/lib/serverMedia.ts
 new file mode 100644
 index 00000000..03e05ea1
@@ -6031,10 +6184,31 @@ index aedb6d4e..441b132d 100644
      const track = this.room()?.localParticipant.getTrackPublication(
        Track.Source.Microphone,
 diff --git a/packages/client/components/state/stores/Draft.ts b/packages/client/components/state/stores/Draft.ts
-index 90be33cd..772f947a 100644
+index 90be33cd..14461371 100644
 --- a/packages/client/components/state/stores/Draft.ts
 +++ b/packages/client/components/state/stores/Draft.ts
-@@ -27,6 +27,15 @@ export interface DraftData {
+@@ -3,7 +3,7 @@ import { Accessor, Setter, batch, createSignal } from "solid-js";
+ import { API, Channel, Client, Message } from "stoat.js";
+ import { ulid } from "ulid";
+ 
+-import { insecureUniqueId } from "@revolt/common";
++import { insecureUniqueId, spoken } from "@revolt/common";
+ import { useInstance } from "@revolt/instance";
+ 
+ import { AbstractStore } from ".";
+@@ -11,6 +11,11 @@ import { State } from "..";
+ import { LAYOUT_SECTIONS } from "./Layout";
+ 
+ export interface DraftData {
++  /**
++   * Who it comes from, if not the person themselves
++   */
++  masquerade?: { name: string; avatar?: string };
++
+   /**
+    * Message content
+    */
+@@ -27,6 +32,15 @@ export interface DraftData {
    files?: string[];
  }
  
@@ -6050,7 +6224,7 @@ index 90be33cd..772f947a 100644
  export type UnsentMessage = {
    /**
     * Idempotency key
-@@ -37,6 +46,11 @@ export type UnsentMessage = {
+@@ -37,6 +51,11 @@ export type UnsentMessage = {
     * Status
     */
    status: "sending" | "unsent" | "failed";
@@ -6062,7 +6236,53 @@ index 90be33cd..772f947a 100644
  } & DraftData;
  
  export interface TextSelection {
-@@ -340,33 +354,57 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -217,6 +236,15 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+                 msg.replies = message.replies;
+               }
+ 
++              const { name, avatar } = message.masquerade ?? {};
++              msg.masquerade =
++                typeof name === "string"
++                  ? {
++                      name,
++                      avatar: typeof avatar === "string" ? avatar : undefined,
++                    }
++                  : undefined;
++
+               messages.push(msg);
+             }
+           }
+@@ -287,7 +315,20 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+    * @param existingDraft The existing draft to send
+    */
+   async sendDraft(client: Client, channel: Channel, existingDraft?: DraftData) {
+-    const draft = existingDraft ?? this.popDraft(channel.id);
++    const draft: DraftData = {
++      ...(existingDraft ?? this.popDraft(channel.id)),
++    };
++
++    // Trying again keeps who it was from
++    if (!("masquerade" in draft)) {
++      const { content, masquerade } = spoken(
++        channel,
++        client.user?.id,
++        draft.content,
++      );
++      draft.content = content;
++      draft.masquerade = masquerade;
++    }
+ 
+     // Check if this is something we can even send
+     if (!draft.content && !draft.files?.length) return;
+@@ -315,6 +356,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+       content,
+       replies,
+       attachments,
++      masquerade: draft.masquerade,
+     };
+ 
+     // Add any files if attached
+@@ -340,33 +382,57 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
            this.isFileSpoiler(fileId) ? `SPOILER_${file.name}` : file.name,
          );
  
@@ -6104,30 +6324,30 @@ index 90be33cd..772f947a 100644
 -            resolve([xhr.readyState === 4 && xhr.status === 200, xhr.response]);
 -          });
 +            xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
- 
--          xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
++
 +            const [authHeader, authHeaderValue] = client.authenticationHeader;
 +            xhr.setRequestHeader(authHeader, authHeaderValue);
 +            xhr.responseType = "json";
  
--          const [authHeader, authHeaderValue] = client.authenticationHeader;
--          xhr.setRequestHeader(authHeader, authHeaderValue);
--          xhr.responseType = "json";
+-          xhr.open("POST", `${this.instance.mediaUrl}/attachments`, true);
 +            xhr.send(body);
 +          });
  
--          xhr.send(body);
--        });
+-          const [authHeader, authHeaderValue] = client.authenticationHeader;
+-          xhr.setRequestHeader(authHeader, authHeaderValue);
+-          xhr.responseType = "json";
 +        let [status, response] = await upload();
  
--        if (!success) throw "Upload Error";
+-          xhr.send(body);
+-        });
 +        // Servers allow about ten uploads in ten seconds
 +        for (let waits = 0; status === 429 && waits < 5; waits++) {
 +          const wait = Math.min(response?.retry_after ?? 10_000, 30_000) + 100;
 +          await new Promise((resolve) => setTimeout(resolve, wait));
 +          [status, response] = await upload();
 +        }
-+
+ 
+-        if (!success) throw "Upload Error";
 +        if (status !== 200 || !response) {
 +          this.failMessage(
 +            channel.id,
@@ -6141,7 +6361,7 @@ index 90be33cd..772f947a 100644
  
          attachments.push(response.id);
          this.fileCache[fileId].autumnId = response.id;
-@@ -396,21 +434,33 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -396,21 +462,33 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
          ),
        );
      } catch {
@@ -6187,7 +6407,7 @@ index 90be33cd..772f947a 100644
    /**
     * Remove required objects for sending a new message
     * @param channelId Channel ID
-@@ -603,6 +653,46 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -603,6 +681,46 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
     * @param file File to add
     */
    async addFile(channelId: string, file: File) {
@@ -6234,7 +6454,7 @@ index 90be33cd..772f947a 100644
      const id = insecureUniqueId();
      this.fileCache[id] = {
        file,
-@@ -632,9 +722,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
+@@ -632,9 +750,7 @@ export class Draft extends AbstractStore<"draft", TypeDraft> {
          .catch(() => {});
      }
  
@@ -6894,6 +7114,88 @@ index 9e66efca..9e1cf918 100644
          </Text>
        </Show>
        <Text class="title">
+diff --git a/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx b/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx
+index 8e68a4f4..4f3c02fe 100644
+--- a/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx
++++ b/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx
+@@ -11,6 +11,7 @@ import { AutoCompleteSearchSpace } from "../../utils/autoComplete";
+ 
+ import { useDevice } from "@revolt/common";
+ import { codeMirrorAutoComplete } from "./codeMirrorAutoComplete";
++import { codeMirrorTypedEmoji } from "./codeMirrorAutoCompleteSource";
+ import { isInFencedCodeBlock } from "./codeMirrorCommon";
+ import { smartLineWrapping } from "./codeMirrorLineWrap";
+ import { markPlugins } from "./codeMirrorMarks";
+@@ -155,6 +156,7 @@ export function TextEditor2(props: Props) {
+         /* Autocomplete */
+         // eslint-disable-next-line solid/reactivity
+         codeMirrorAutoComplete(props.autoCompleteSearchSpace),
++        codeMirrorTypedEmoji(),
+ 
+         /* Custom items */
+         codeMirrorWidgets(),
+diff --git a/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts b/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
+index 30ce15c8..6fcc4e49 100644
+--- a/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
++++ b/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
+@@ -5,6 +5,7 @@ import type {
+   CompletionContext,
+   CompletionResult,
+ } from "@codemirror/autocomplete";
++import { EditorView } from "@codemirror/view";
+ import { User } from "stoat.js";
+ 
+ import { useClient } from "@revolt/client";
+@@ -32,12 +33,40 @@ const MAPPED_EMOJI_KEYS = EMOJI_KEYS.values()
+       }) as Completion,
+   );
+ 
++const RE_typedEmoji = /(?<![\p{L}\w:]):([\w\-+]+)$/u;
+ const RE_match = /(?<!\p{L}\w)[:@%#][\p{L}\w\-+]*/u;
+ const RE_emojiValidFor = /(?<!\p{L}\w):[\p{L}\w\-+]*/u;
+ const RE_mentionValidFor = /(?<!\p{L}\w)@[\p{L}\w\-+]*/u;
+ const RE_roleValidFor = /(?<!\p{L}\w)@[\p{L}\w\-+]*/u;
+ const RE_channelValidFor = /(?<!\p{L}\w)#[\p{L}\w\-+]*/u;
+ 
++function inChosenPack(state: ReturnType<typeof useState>, emoji: string) {
++  return `${UNICODE_EMOJI_PACK_PUA[state.settings.getValue("appearance:unicode_emoji")!] ?? ""}${isRegionalIndicator(emoji) ? UNICODE_ZWNJ : ""}${emoji}`;
++}
++
++/** Turns a code such as :TM: into its emoji once it's typed in full */
++export function codeMirrorTypedEmoji() {
++  const state = useState();
++
++  return EditorView.inputHandler.of((view, from, to, text) => {
++    if (text !== ":") return false;
++
++    const line = view.state.doc.lineAt(from);
++    const code = RE_typedEmoji.exec(line.text.slice(0, from - line.from))?.[1];
++    const emoji = code && EMOJI_KEYS.has(code) && getEmojiByShorthand(code);
++    if (!emoji || isInCodeBlock(view.state, from, from)) return false;
++
++    const start = from - code.length - 1;
++    const insert = inChosenPack(state, emoji.emoji);
++    view.dispatch({
++      changes: { from: start, to, insert },
++      selection: { anchor: start + insert.length },
++      userEvent: "input.complete",
++    });
++    return true;
++  });
++}
++
+ export function codeMirrorAutoCompleteSource(
+   searchSpace: Accessor<AutoCompleteSearchSpace>,
+ ) {
+@@ -48,7 +77,7 @@ export function codeMirrorAutoCompleteSource(
+     return ([] as Completion[]).concat(
+       MAPPED_EMOJI_KEYS.map((emoji) => ({
+         ...emoji,
+-        apply: `${UNICODE_EMOJI_PACK_PUA[state.settings.getValue("appearance:unicode_emoji")!] ?? ""}${isRegionalIndicator(emoji.apply as string) ? UNICODE_ZWNJ : ""}${emoji.apply as string}`,
++        apply: inChosenPack(state, emoji.apply as string),
+         url: unicodeEmojiUrl(
+           state.settings.getValue("appearance:unicode_emoji"),
+           emoji.apply as string,
 diff --git a/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
 new file mode 100644
 index 00000000..818e8bd3
@@ -7168,6 +7470,19 @@ index 619d5e5f..eb630b5d 100644
        <Button
          size={props.size}
          variant="_error"
+diff --git a/packages/client/components/ui/emojiMapping.json b/packages/client/components/ui/emojiMapping.json
+index 5615a6fc..abfad2f7 100644
+--- a/packages/client/components/ui/emojiMapping.json
++++ b/packages/client/components/ui/emojiMapping.json
+@@ -1493,7 +1493,7 @@
+   ["〰️", "wavy-dash"],
+   ["©️", "copyright", "c"],
+   ["®️", "registered", "r"],
+-  ["™️", "trade-mark", "tm"],
++  ["™️", "TM", "tm"],
+   ["🔘", "radio-button"],
+   ["🔳", "white-square-button"],
+   ["◼️", "black-square-medium"],
 diff --git a/packages/client/src/interface/channels/ChannelHeader.tsx b/packages/client/src/interface/channels/ChannelHeader.tsx
 index 2d5d886f..91fbae10 100644
 --- a/packages/client/src/interface/channels/ChannelHeader.tsx
@@ -7205,10 +7520,10 @@ index 2d5d886f..91fbae10 100644
  
        <Show when={props.sidebarState && canIHasSidebar(props.channel)}>
 diff --git a/packages/client/src/interface/channels/text/Composition.tsx b/packages/client/src/interface/channels/text/Composition.tsx
-index a0cef24c..41cd17c0 100644
+index a0cef24c..5d65d299 100644
 --- a/packages/client/src/interface/channels/text/Composition.tsx
 +++ b/packages/client/src/interface/channels/text/Composition.tsx
-@@ -12,7 +12,11 @@ import { useLingui } from "@lingui/solid/macro";
+@@ -12,7 +12,12 @@ import { useLingui } from "@lingui/solid/macro";
  import { Channel } from "stoat.js";
  
  import { useClient } from "@revolt/client";
@@ -7217,11 +7532,12 @@ index a0cef24c..41cd17c0 100644
 +  debounce,
 +  type ServerSticker,
 +  serverMediaUrl,
++  spoken,
 +} from "@revolt/common";
  import { createIsTimedOut } from "@revolt/common/lib/createIsTimedOut";
  import { useInstance } from "@revolt/instance";
  import { createKeybind, Keybind, KeybindAction } from "@revolt/keybinds";
-@@ -23,7 +27,6 @@ import {
+@@ -23,7 +28,6 @@ import {
    FileCarousel,
    FileDropAnywhereCollector,
    FilePasteCollector,
@@ -7229,7 +7545,16 @@ index a0cef24c..41cd17c0 100644
    IconButton,
    MessageBox,
    MessageReplyPreview,
-@@ -51,7 +54,7 @@ export function MessageComposition(props: Props) {
+@@ -31,6 +35,8 @@ import {
+ import { Symbol } from "@revolt/ui/components/utils/Symbol";
+ import { useSearchSpace } from "@revolt/ui/components/utils/autoComplete";
+ 
++import { SpeakerButton } from "./SpeakerButton";
++
+ interface Props {
+   /**
+    * Channel to compose for
+@@ -51,7 +57,7 @@ export function MessageComposition(props: Props) {
    const { t } = useLingui();
    const client = useClient();
    const { limits } = useInstance();
@@ -7238,7 +7563,15 @@ index a0cef24c..41cd17c0 100644
  
    const isTimedOut = createIsTimedOut(
      () => props.channel.server?.member?.timeout,
-@@ -214,6 +217,27 @@ export function MessageComposition(props: Props) {
+@@ -208,12 +214,34 @@ export function MessageComposition(props: Props) {
+         });
+         return state.draft.sendDraft(client(), props.channel);
+       }
+-      return props.channel.sendMessage(useContent);
++      const { masquerade } = spoken(props.channel, client().user?.id, undefined);
++      return props.channel.sendMessage({ content: useContent, masquerade });
+     }
+ 
      state.draft.sendDraft(client(), props.channel);
    }
  
@@ -7266,7 +7599,7 @@ index a0cef24c..41cd17c0 100644
    /**
     * Shorthand for updating the draft
     */
-@@ -228,41 +252,10 @@ export function MessageComposition(props: Props) {
+@@ -228,41 +256,10 @@ export function MessageComposition(props: Props) {
     */
    function onFiles(files: File[]) {
      if (!canUploadFiles()) return;
@@ -7311,7 +7644,24 @@ index a0cef24c..41cd17c0 100644
    }
  
    /**
-@@ -402,6 +395,7 @@ export function MessageComposition(props: Props) {
+@@ -375,6 +372,7 @@ export function MessageComposition(props: Props) {
+         content={draft()?.content ?? ""}
+         setContent={setContent}
+         actionsStart={
++          <>
+           <Show
+             when={props.channel.havePermission("UploadFiles")}
+             fallback={<MessageBox.InlineIcon size="short" />}
+@@ -385,6 +383,8 @@ export function MessageComposition(props: Props) {
+               </IconButton>
+             </MessageBox.InlineIcon>
+           </Show>
++          <SpeakerButton channel={props.channel} />
++          </>
+         }
+         actionsEnd={
+           <MessageBox.ActionContainer column>
+@@ -402,6 +402,7 @@ export function MessageComposition(props: Props) {
                <CompositionMediaPicker
                  onMessage={sendMessage}
                  onTextReplacement={(text) => setNodeReplacement([text])}
@@ -7319,7 +7669,7 @@ index a0cef24c..41cd17c0 100644
                  channel={props.channel}
                >
                  {(triggerProps) => (
-@@ -433,7 +427,7 @@ export function MessageComposition(props: Props) {
+@@ -433,7 +434,7 @@ export function MessageComposition(props: Props) {
            props.channel.type === "SavedMessages"
              ? t`Save to your notes`
              : props.channel.type === "DirectMessage"
@@ -7623,6 +7973,115 @@ index 00000000..f0afde7f
 +    padding: "var(--gap-lg)",
 +  },
 +});
+diff --git a/packages/client/src/interface/channels/text/SpeakerButton.tsx b/packages/client/src/interface/channels/text/SpeakerButton.tsx
+new file mode 100644
+index 00000000..d7e36f85
+--- /dev/null
++++ b/packages/client/src/interface/channels/text/SpeakerButton.tsx
+@@ -0,0 +1,103 @@
++import { For, Show, createEffect, on } from "solid-js";
++
++import { Channel } from "stoat.js";
++import { cva } from "styled-system/css";
++import { styled } from "styled-system/jsx";
++
++import {
++  ContextMenu,
++  ContextMenuItem,
++} from "@revolt/app/menus/ContextMenu";
++import { useClient } from "@revolt/client";
++import {
++  characterAvatar,
++  charactersIn,
++  type OwnCharacter,
++  refreshCharacters,
++  speakAs,
++  speakerIn,
++} from "@revolt/common";
++import { Avatar, MessageBox } from "@revolt/ui";
++
++/**
++ * Chooses who messages come from: one of this person's characters, or themselves
++ */
++export function SpeakerButton(props: { channel: Channel }) {
++  const client = useClient();
++  const user = () => client().user;
++
++  createEffect(
++    on(
++      () => props.channel.id,
++      () => void refreshCharacters(client()),
++    ),
++  );
++
++  const characters = () => charactersIn(props.channel, user()?.id);
++  const speaker = () => speakerIn(props.channel, user()?.id);
++  const face = (character?: OwnCharacter) =>
++    character ? characterAvatar(character) : user()?.animatedAvatarURL;
++  const name = (character?: OwnCharacter) =>
++    character?.name ?? user()?.displayName ?? "";
++
++  return (
++    <Show when={characters().length}>
++      <MessageBox.InlineIcon>
++        {/* A plain element, as directives do nothing on components */}
++        <button
++          type="button"
++          class={button()}
++          aria-label={name(speaker())}
++          use:floating={{
++            contextMenu: () => (
++              <ContextMenu class="speakers">
++                <List>
++                  <For each={[undefined, ...characters()]}>
++                    {(character) => (
++                      <ContextMenuItem
++                        button
++                        onClick={() => speakAs(props.channel, character)}
++                      >
++                        <Avatar
++                          src={face(character)}
++                          fallback={name(character)}
++                          size={24}
++                        />
++                        <span>{name(character)}</span>
++                        <Tags>
++                          {[character?.before, character?.after]
++                            .filter(Boolean)
++                            .join(" … ")}
++                        </Tags>
++                      </ContextMenuItem>
++                    )}
++                  </For>
++                </List>
++              </ContextMenu>
++            ),
++            contextMenuHandler: "click",
++          }}
++        >
++          <Avatar
++            src={face(speaker())}
++            fallback={name(speaker())}
++            size={24}
++          />
++        </button>
++      </MessageBox.InlineIcon>
++    </Show>
++  );
++}
++
++const button = cva({
++  // As high as the buttons beside it
++  base: { cursor: "pointer", display: "flex", padding: "8px" },
++});
++
++const List = styled("div", {
++  base: { maxHeight: "50vh", overflowY: "auto" },
++});
++
++const Tags = styled("span", {
++  base: { marginInlineStart: "auto", opacity: 0.6 },
++});
 diff --git a/packages/client/src/interface/channels/text/TextChannel.tsx b/packages/client/src/interface/channels/text/TextChannel.tsx
 index cf00ff12..67a411a7 100644
 --- a/packages/client/src/interface/channels/text/TextChannel.tsx
@@ -7675,3 +8134,80 @@ index 19774e42..90323422 100644
                    }
                    interactive
                  />
+Submodule packages/stoat.js contains modified content
+diff --git a/packages/stoat.js/src/classes/Message.ts b/packages/stoat.js/src/classes/Message.ts
+index 44e4b07..4d20b12 100644
+--- a/packages/stoat.js/src/classes/Message.ts
++++ b/packages/stoat.js/src/classes/Message.ts
+@@ -315,6 +315,12 @@ export class Message {
+    */
+   get masqueradeAvatarURL(): string | undefined {
+     const avatar = this.masquerade?.avatar;
++    // The server's own files need no detour past the proxy
++    if (
++      typeof location !== "undefined" &&
++      avatar?.startsWith(location.origin + "/stoat-assets/custom/")
++    )
++      return avatar;
+     return avatar ? this.#collection.client.proxyFile(avatar) : undefined;
+   }
+ 
+diff --git a/packages/stoat.js/src/events/v1.ts b/packages/stoat.js/src/events/v1.ts
+index c52441c..78a06ba 100644
+--- a/packages/stoat.js/src/events/v1.ts
++++ b/packages/stoat.js/src/events/v1.ts
+@@ -311,7 +311,30 @@ export async function handleEvent(
+     case "Ready": {
+       batch(() => {
+         if (event.users) {
++          // People we know already may have changed while we were disconnected
++          const listed = new Set(event.users.map((user) => user._id));
++          for (const user of client.users.toList()) {
++            if (
++              !listed.has(user.id) &&
++              ["Friend", "Incoming", "Outgoing", "Blocked", "BlockedOther"].includes(
++                user.relationship,
++              )
++            ) {
++              client.users.updateUnderlyingObject(user.id, {
++                relationship: "None",
++                online: false,
++              } as never);
++            }
++          }
++
+           for (const user of event.users) {
++            if (client.users.has(user._id)) {
++              client.users.updateUnderlyingObject(user._id, {
++                relationship: user.relationship,
++                online: user.online,
++              } as never);
++            }
++
+             const u = client.users.getOrCreate(user._id, user);
+ 
+             if (u.relationship === "User") {
+@@ -983,6 +1006,7 @@ export async function handleEvent(
+           id: event.user._id,
+           data: {
+             relationship: event.user.relationship,
++            online: event.user.online,
+           },
+         },
+         setReady,
+diff --git a/packages/stoat.js/src/permissions/definitions.ts b/packages/stoat.js/src/permissions/definitions.ts
+index 809cdd7..67ac7c5 100644
+--- a/packages/stoat.js/src/permissions/definitions.ts
++++ b/packages/stoat.js/src/permissions/definitions.ts
+@@ -147,7 +147,10 @@ export const DEFAULT_PERMISSION_SAVED_MESSAGES = Permission.GrantAllSafe;
+  * Permissions in direct message channels / default permissions for group DMs
+  */
+ export const DEFAULT_PERMISSION_DIRECT_MESSAGE =
+-  DEFAULT_PERMISSION + Permission.React + Permission.ManageChannel;
++  DEFAULT_PERMISSION +
++  Permission.React +
++  Permission.ManageChannel +
++  Permission.Masquerade;
+ 
+ /**
+  * Permissions in server text / voice channel
