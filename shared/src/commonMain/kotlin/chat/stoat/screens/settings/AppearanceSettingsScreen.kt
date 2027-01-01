@@ -1,5 +1,6 @@
 package chat.stoat.screens.settings
 
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.shared.resources.settings_appearance_accent_description
 import chat.stoat.shared.resources.settings_appearance_accent_description_desktop
 import chat.stoat.shared.resources.settings_appearance_accent
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -107,6 +107,7 @@ import chat.stoat.shared.resources.settings_appearance_theme_default
 import chat.stoat.shared.resources.settings_appearance_theme_light
 import chat.stoat.shared.resources.settings_appearance_theme_light_mode
 import chat.stoat.shared.resources.settings_appearance_theme_m3dynamic
+import chat.stoat.shared.resources.settings_appearance_theme_system_colour
 import chat.stoat.shared.resources.settings_appearance_theme_m3dynamic_unsupported
 import chat.stoat.shared.resources.settings_appearance_theme_m3dynamic_unsupported_toast
 import chat.stoat.shared.resources.settings_appearance_typeface
@@ -413,7 +414,7 @@ fun AppearanceSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithBar()
             ) {
                 ListHeader {
                     Text(stringResource(Res.string.settings_appearance_theme))
@@ -705,12 +706,15 @@ private fun ThemeModeRow(
             ThemePreview(
                 scheme = dynamicColorScheme(forDarkMode),
                 selected = selected == Theme.M3Dynamic,
-                label = stringResource(Res.string.settings_appearance_theme_m3dynamic),
+                label = stringResource(
+                    if (Platform.usesMouseAndKeyboard()) Res.string.settings_appearance_theme_system_colour
+                    else Res.string.settings_appearance_theme_m3dynamic
+                ),
                 onClick = { onSelect(Theme.M3Dynamic) },
                 modifier = Modifier.testTag(if (forDarkMode) "set_dark_theme_m3dynamic" else "set_light_theme_m3dynamic"),
             )
         } else if (!Platform.usesMouseAndKeyboard()) {
-            // Newer versions of Android have it, but desktops never do
+            // Newer versions of Android have it. On desktop, it depends on the system's settings, not its age.
             ThemePreview(
                 scheme = if (forDarkMode) dark else light,
                 selected = false,

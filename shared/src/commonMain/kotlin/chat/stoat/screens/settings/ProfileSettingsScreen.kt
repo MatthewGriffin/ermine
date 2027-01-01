@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +44,7 @@ import chat.stoat.api.routes.user.fetchUserProfile
 import chat.stoat.api.routes.user.patchSelf
 import chat.stoat.composables.generic.InlineMediaPicker
 import chat.stoat.composables.generic.uploadPickedFile
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.composables.screens.settings.RawUserOverview
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -294,7 +294,7 @@ fun ProfileSettingsScreen(
                         if (viewModel.isLoading) {
                             Modifier
                         } else {
-                            Modifier.verticalScroll(scrollState)
+                            Modifier.verticalScrollWithBar(scrollState)
                         }
                     ),
                 verticalArrangement = if (viewModel.isLoading) {

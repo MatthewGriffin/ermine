@@ -1,8 +1,6 @@
 package chat.stoat.sheets
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -17,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import chat.stoat.api.settings.ServerFolders
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.SheetButton
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -137,7 +136,7 @@ fun ServerFolderPickerSheet(
     val coroutineScope = rememberCoroutineScope()
     val newFolderName = stringResource(Res.string.server_folder_default_name)
 
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column(Modifier.verticalScrollWithBar()) {
         ServerFolders.folders.forEach { folder ->
             SheetButton(
                 leadingContent = {

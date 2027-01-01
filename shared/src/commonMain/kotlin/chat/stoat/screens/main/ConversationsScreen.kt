@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,6 +57,7 @@ import chat.stoat.api.routes.user.openDM
 import chat.stoat.api.settings.LoadedSettings
 import chat.stoat.api.settings.NotificationSettingsProvider
 import chat.stoat.composables.generic.GroupIcon
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.generic.presenceFromStatus
 import chat.stoat.composables.screens.chat.ChannelUnreadOrPingIndicator
@@ -166,7 +166,7 @@ fun ConversationsScreen(
         },
     ) { pv ->
         val layoutDirection = LocalLayoutDirection.current
-        LazyColumn(
+        ScrollingColumn(
             state = listState,
             contentPadding = PaddingValues(
                 start = pv.calculateStartPadding(layoutDirection) + contentPadding.calculateStartPadding(layoutDirection),

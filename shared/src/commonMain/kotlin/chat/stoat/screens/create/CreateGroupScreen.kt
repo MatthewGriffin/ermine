@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -41,6 +40,7 @@ import chat.stoat.api.routes.channel.createGroupDM
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
 import chat.stoat.composables.chat.MemberListItem
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.StoatTweenFloat
@@ -182,7 +182,7 @@ fun CreateGroupScreen(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             )
-            LazyColumn(contentPadding = PaddingValues(bottom = 78.0.dp)) {
+            ScrollingColumn(contentPadding = PaddingValues(bottom = 78.0.dp)) {
                 items(viewModel.friendsFilteredBySearch.size) { index ->
                     val friend = StoatAPI.userCache[viewModel.friendsFilteredBySearch[index]]
                         ?: return@items

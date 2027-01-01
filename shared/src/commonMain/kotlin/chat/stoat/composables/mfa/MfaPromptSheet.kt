@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.NonIdealState
 import chat.stoat.core.designsystem.components.passwordKeyboard
 import chat.stoat.core.designsystem.components.rememberSubmit
@@ -99,7 +99,7 @@ fun MfaPromptSheet(state: MfaPromptState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScrollWithBar()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
                 .imePadding()

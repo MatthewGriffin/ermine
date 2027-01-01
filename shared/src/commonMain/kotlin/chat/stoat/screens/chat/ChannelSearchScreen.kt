@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -46,6 +45,7 @@ import androidx.navigation3.runtime.result.LocalResultEventBus
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.routes.channel.searchChannel
 import chat.stoat.composables.chat.SystemMessage
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.schemas.Message
@@ -295,7 +295,7 @@ private fun SearchResults(
                     )
                 }
 
-                else -> LazyColumn(
+                else -> ScrollingColumn(
                     contentPadding = WindowInsets.navigationBars
                         .union(WindowInsets.ime)
                         .asPaddingValues()

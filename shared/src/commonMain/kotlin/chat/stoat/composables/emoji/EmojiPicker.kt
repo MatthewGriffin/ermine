@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +63,7 @@ import chat.stoat.api.StoatAPI
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
 import chat.stoat.composables.generic.InfoNotice
+import chat.stoat.composables.generic.ScrollingGrid
 import chat.stoat.core.designsystem.components.IconPlaceholder
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcon
@@ -555,7 +555,7 @@ fun EmojiPicker(
             }
         }
 
-        LazyVerticalGrid(
+        ScrollingGrid(
             state = gridState,
             columns = GridCells.Fixed(spanCount),
             horizontalArrangement = Arrangement.spacedBy(4.dp),

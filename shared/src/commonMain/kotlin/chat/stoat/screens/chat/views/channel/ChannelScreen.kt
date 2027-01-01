@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
@@ -141,6 +140,7 @@ import chat.stoat.composables.emoji.ComposerPickerTab
 import chat.stoat.composables.emoji.rememberComposerPickerContent
 import chat.stoat.composables.generic.GroupIcon
 import chat.stoat.composables.generic.PresenceBadge
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.generic.UserAvatarWidthPlaceholder
 import chat.stoat.composables.generic.presenceFromStatus
@@ -184,7 +184,7 @@ import chat.stoat.shared.resources.file_picker_chip_camera_none_installed
 import chat.stoat.shared.resources.file_picker_chip_documents
 import chat.stoat.shared.resources.file_picker_chip_photo_picker
 import chat.stoat.shared.resources.menu
-import chat.stoat.shared.resources.message_failed_to_send
+import chat.stoat.shared.resources.message_not_sent_edit
 import chat.stoat.shared.resources.message_field_editing_message
 import chat.stoat.shared.resources.message_field_editing_message_cancel_alt
 import chat.stoat.shared.resources.message_jump_failed
@@ -1161,7 +1161,7 @@ fun ChannelScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.BottomCenter
                             ) {
-                                LazyColumn(
+                                ScrollingColumn(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .dismissKeyboardOnScroll()
@@ -1297,6 +1297,7 @@ fun ChannelScreen(
 
                                                 is ChannelScreenItem.FailedMessage -> {
                                                     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.error) {
+                                                        Box {
                                                         Column {
                                                             Message(
                                                                 message = item.message,
@@ -1311,7 +1312,7 @@ fun ChannelScreen(
                                                             Row {
                                                                 UserAvatarWidthPlaceholder()
                                                                 Text(
-                                                                    stringResource(Res.string.message_failed_to_send),
+                                                                    stringResource(Res.string.message_not_sent_edit),
                                                                     style = MaterialTheme.typography.bodyMedium,
                                                                     color = MaterialTheme.colorScheme.error.copy(
                                                                         alpha = 0.8f
@@ -1323,6 +1324,9 @@ fun ChannelScreen(
                                                                     )
                                                                 )
                                                             }
+                                                        }
+                                                        // Over all of it, as the message has clicks of its own
+                                                        Box(Modifier.matchParentSize().clickable { viewModel.takeBack(item) })
                                                         }
                                                     }
                                                 }

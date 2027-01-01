@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +50,7 @@ import chat.stoat.composables.chat.MessageAttachment
 import chat.stoat.composables.chat.authorName
 import chat.stoat.composables.chat.formatLongAsTime
 import chat.stoat.composables.chat.rememberFileOpener
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.data.STOAT_FILES
@@ -258,7 +258,7 @@ fun ChannelFilesScreen(
         },
         contentWindowInsets = WindowInsets.zero,
     ) { pv ->
-        LazyColumn(
+        ScrollingColumn(
             modifier = Modifier.padding(pv).fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,

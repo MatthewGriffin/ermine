@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,6 +43,7 @@ import chat.stoat.api.realtime.frames.receivable.MessageDeleteFrame
 import chat.stoat.api.realtime.frames.receivable.MessageUpdateFrame
 import chat.stoat.api.routes.channel.searchChannel
 import chat.stoat.composables.chat.SystemMessage
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.schemas.Message
@@ -268,7 +268,7 @@ internal fun PinnedMessageList(
     messages: List<Message>,
     onMessageSelected: (String) -> Unit,
 ) {
-    LazyColumn(contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    ScrollingColumn(contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         items(
             messages.size,
             key = { index -> messages[index].id ?: index },

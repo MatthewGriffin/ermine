@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +38,7 @@ import chat.stoat.api.StoatAPI
 import chat.stoat.api.routes.safety.putMessageReport
 import chat.stoat.api.routes.user.blockUser
 import chat.stoat.composables.chat.Message
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.FormTextField
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -152,7 +151,7 @@ fun ReportMessageDialog(onDismiss: () -> Unit, messageId: String) {
                             modifier = Modifier
                                 .clip(MaterialTheme.shapes.medium)
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScrollWithBar()
                                 .heightIn(max = 200.dp)
                                 .padding(bottom = 8.dp)
                         ) {

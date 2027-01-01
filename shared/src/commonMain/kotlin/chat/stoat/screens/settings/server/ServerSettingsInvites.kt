@@ -1,5 +1,6 @@
 package chat.stoat.screens.settings.server
 
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.internals.extensions.inviteDisplayPrefix
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -452,7 +452,7 @@ private fun InviteList(
     onRetry: () -> Unit,
     onInviteClick: (ServerInvite) -> Unit,
 ) {
-    LazyColumn(
+    ScrollingColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -678,7 +678,7 @@ private fun CreateInviteSheet(
                     }
                 }
 
-                LazyColumn(
+                ScrollingColumn(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .fillMaxWidth(),

@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.ListHeader
 import chat.stoat.core.designsystem.components.RadioItem
 import chat.stoat.core.designsystem.icons.StoatIcons
@@ -148,7 +147,7 @@ fun SettingsPage(
                     .fillMaxSize()
                     .then(
                         if (scrollable) {
-                            Modifier.verticalScroll(rememberScrollState())
+                            Modifier.verticalScrollWithBar()
                         } else {
                             Modifier
                         }

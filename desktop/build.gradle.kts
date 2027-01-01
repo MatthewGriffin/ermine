@@ -54,6 +54,7 @@ dependencies {
     listOf(libs.ffmpeg, libs.javacpp).forEach { library ->
         runtimeOnly(variantOf(library) { classifier(natives) })
     }
+    runtimeOnly(if (natives.startsWith("windows")) libs.ratex.windows else libs.ratex.linux)
     implementation(libs.kermit)
     implementation(libs.kotlin.serialization.json)
     implementation(libs.kotlin.serialization.protobuf)
@@ -63,6 +64,7 @@ dependencies {
     implementation(libs.android.datastore.preferences.core)
     implementation(libs.filekit.dialogs.compose)
     testImplementation(libs.junit4)
+    testImplementation(libs.ratex)
 }
 
 aboutLibraries {
@@ -112,6 +114,9 @@ compose.desktop {
 
         // Tells the app that it's a real build, see Main.kt
         jvmArgs("-Dermine.version=$appLabel", "--enable-native-access=ALL-UNNAMED")
+        // Java would otherwise prepare for using a quarter of the computer's memory, and keep what it once needed
+        jvmArgs("-Xmx1g", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30")
+        if (!System.getProperty("os.name").startsWith("Windows")) jvmArgs("-XX:TrimNativeHeapInterval=30000")
         // Where the app looks for updates. GitHub Actions sets it to the repository it runs in.
         System.getenv("GITHUB_REPOSITORY")?.takeIf { it.isNotBlank() }?.let {
             jvmArgs("-Dermine.updates=https://api.github.com/repos/$it/releases/latest")

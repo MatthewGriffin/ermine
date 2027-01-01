@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,6 +34,7 @@ import chat.stoat.api.settings.LoadedSettings
 import chat.stoat.api.settings.MessageReplyStyle
 import chat.stoat.api.settings.SpecialEmbedSettings
 import chat.stoat.api.settings.SyncedSettings
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.ListHeader
 import chat.stoat.core.designsystem.components.RadioItem
 import chat.stoat.core.designsystem.icons.StoatIcons
@@ -130,7 +130,7 @@ fun ChatSettingsScreen(
                 .padding(pv)
                 .imePadding()
                 .fillMaxSize()
-                .verticalScroll(scrollState)
+                .verticalScrollWithBar(scrollState)
         ) {
             if (LoadedSettings.poorlyFormedSettingsKeys.isNotEmpty()) {
                 Card(

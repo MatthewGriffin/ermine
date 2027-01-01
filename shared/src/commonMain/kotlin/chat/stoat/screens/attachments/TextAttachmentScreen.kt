@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -60,6 +59,7 @@ import androidx.lifecycle.viewModelScope
 import chat.stoat.api.routes.microservices.autumn.AttachmentTooLargeException
 import chat.stoat.api.routes.microservices.autumn.fetchAttachmentText
 import chat.stoat.composables.generic.InfoNotice
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.markdown.untrusted.UntrustedMarkdown
 import chat.stoat.composables.markdown.untrusted.UntrustedMarkdownLimits
 import chat.stoat.composables.markdown.untrusted.parseUntrustedMarkdown
@@ -446,7 +446,7 @@ private fun SourceView(
     val gutterColour = MaterialTheme.colorScheme.onSurfaceVariant
 
     SelectionContainer {
-        LazyColumn(
+        ScrollingColumn(
             contentPadding = contentPadding,
             modifier = Modifier.fillMaxSize(),
         ) {

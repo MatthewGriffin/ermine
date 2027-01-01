@@ -106,6 +106,7 @@ import chat.stoat.api.settings.ServerSidebarEntry
 import chat.stoat.api.settings.SyncedSettings
 import chat.stoat.api.settings.resolveServerSidebar
 import chat.stoat.composables.generic.GroupIcon
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.generic.presenceFromStatus
 import chat.stoat.composables.screens.chat.ChannelIcon
@@ -933,7 +934,7 @@ fun ColumnScope.DirectMessagesChannelListRenderer(
             .sortedBy { it.lastMessageID ?: it.id }
             .reversed()
 
-    LazyColumn(
+    ScrollingColumn(
         state = channelListState,
         modifier = Modifier
             .fillMaxSize()
@@ -1113,7 +1114,7 @@ fun ColumnScope.ServerChannelListRenderer(
 ) {
     val scope = rememberCoroutineScope()
 
-    LazyColumn(
+    ScrollingColumn(
         state = channelListState,
         contentPadding = PaddingValues(top = 8.dp),
         modifier = Modifier

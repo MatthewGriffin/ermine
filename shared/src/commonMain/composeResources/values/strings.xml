@@ -70,6 +70,7 @@
     <string name="register_email_verification_hint">We'll send you a verification email to confirm your account.</string>
     <string name="register_password">Password</string>
     <string name="register_password_rules">Eight or more, common ones are bad. Symbols and numbers recommended.</string>
+    <string name="captcha_needs_browser">This server checks that you\'re human, which needs a browser. Create your account at %1$s, then log in here.</string>
     <string name="captcha_title">Confirm You're Human</string>
 
     <string name="check_mail">Check your mail!</string>
@@ -316,7 +317,8 @@
     <string name="reply_message_empty_has_attachments">Sent attachments</string>
 
     <string name="message_blocked">Blocked message</string>
-    <string name="message_failed_to_send">Failed to send, long press for options</string>
+    <string name="message_not_sent">Couldn\'t send the message.</string>
+    <string name="message_not_sent_edit">Not sent. Select it to change it and try again.</string>
     <string name="upload_failed">Couldn’t send %1$s. Check your connection and try again.</string>
     <string name="upload_rejected">The server didn’t accept %1$s.</string>
     <string name="upload_too_large">%1$s is too big for this server.</string>
@@ -1033,6 +1035,7 @@
     <string name="settings_appearance_theme_light">Light</string>
     <string name="settings_appearance_theme_amoled">Pure Black</string>
     <string name="settings_appearance_theme_m3dynamic">Material You</string>
+    <string name="settings_appearance_theme_system_colour">System colours</string>
     <string name="settings_appearance_theme_m3dynamic_unsupported">Material You (unsupported)</string>
     <string name="settings_appearance_theme_m3dynamic_unsupported_toast">Material You is not supported on this device.</string>
     <string name="settings_appearance_theme_dark_mode">In dark mode</string>

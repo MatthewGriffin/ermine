@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.Icon
@@ -35,6 +33,7 @@ import chat.stoat.api.routes.account.MfaResponseRecoveryCode
 import chat.stoat.api.routes.account.MfaResponseTotpCode
 import chat.stoat.api.routes.account.authenticateWithMfaRecoveryCode
 import chat.stoat.api.routes.account.authenticateWithMfaTotpCode
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.CollapsibleCard
 import chat.stoat.core.designsystem.components.FormTextField
 import chat.stoat.core.designsystem.components.rememberSubmit
@@ -171,7 +170,7 @@ fun MfaScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScrollWithBar(),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

@@ -81,9 +81,9 @@ jobs:
         run: |
           # A forward slash would start an option of msiexec
           $old = "$env:RUNNER_TEMP\old.msi"
-          Invoke-WebRequest https://github.com/MatthewGriffin/ermine/releases/download/v1.0.10/Ermine-1.0.10-windows-x64.msi -OutFile $old
+          Invoke-WebRequest https://github.com/MatthewGriffin/ermine/releases/download/v1.0.11/Ermine-1.0.11-windows-x64.msi -OutFile $old
           $install = Start-Process msiexec -ArgumentList "/i `"$old`" /qn /l*v old.log" -Wait -PassThru
-          if ($install.ExitCode -ne 0) { Get-Content old.log -Tail 40; Write-Output "::error::1.0.10 was not installed ($($install.ExitCode))"; exit 1 }
+          if ($install.ExitCode -ne 0) { Get-Content old.log -Tail 40; Write-Output "::error::1.0.11 was not installed ($($install.ExitCode))"; exit 1 }
           $exe = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Ermine.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
           $running = Start-Process $exe -PassThru
           Start-Sleep 5
@@ -98,7 +98,7 @@ jobs:
           if (-not (Get-Process Ermine -ErrorAction SilentlyContinue)) { Write-Output "::error::Ermine didn't open again"; exit 1 }
           $label = if ($env:APP_LABEL) { $env:APP_LABEL } else { $env:APP_VERSION }
           if (-not (Select-String -Path "$(Split-Path $exe)/app/Ermine.cfg" -SimpleMatch "ermine.version=$label")) { Write-Output "::error::It's still the old version"; exit 1 }
-          Write-Output "ok   updated from 1.0.10 and opened again"
+          Write-Output "ok   updated from 1.0.11 and opened again"
           Get-Process Ermine | Stop-Process
 
       - name: Try the installed Windows app

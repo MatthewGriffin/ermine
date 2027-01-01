@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +38,7 @@ import chat.stoat.api.StoatAPI
 import chat.stoat.api.routes.user.patchSelf
 import chat.stoat.composables.generic.asApiName
 import chat.stoat.composables.generic.presenceFromStatus
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.composables.screens.settings.UserOverview
 import chat.stoat.composables.settings.profile.StatusPicker
 import chat.stoat.core.designsystem.components.SheetButton
@@ -255,7 +254,7 @@ fun StatusSheet(onBeforeNavigation: () -> Unit, onGoSettings: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalScrollWithBar()
     ) {
         UserOverview(selfUser, internalPadding = false)
 

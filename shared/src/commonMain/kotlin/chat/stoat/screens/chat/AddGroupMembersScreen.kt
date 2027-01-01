@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +39,7 @@ import chat.stoat.api.internals.FriendRequests
 import chat.stoat.api.routes.channel.MAX_PEOPLE_IN_GROUP
 import chat.stoat.api.routes.channel.addMember
 import chat.stoat.composables.chat.MemberListItem
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.StoatTweenFloat
@@ -222,7 +222,7 @@ fun AddGroupMembersScreen(
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
             )
-            LazyColumn(contentPadding = PaddingValues(bottom = 78.dp)) {
+            ScrollingColumn(contentPadding = PaddingValues(bottom = 78.dp)) {
                 itemsIndexed(shownFriends, key = { _, friend -> friend.id!! }) { index, friend ->
                     val userId = friend.id!!
                     val isSelected = userId in viewModel.selected

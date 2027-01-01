@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -74,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
 import chat.stoat.api.routes.microservices.gifbox.GifboxLinks
 import chat.stoat.api.routes.microservices.gifbox.GifboxMediaSet
+import chat.stoat.composables.generic.ScrollingGrid
 import chat.stoat.composables.media.LoopingVideo
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
@@ -276,7 +276,7 @@ private fun GifCategories(state: GifPickerState, bottomInset: Dp) {
         return
     }
 
-    LazyVerticalGrid(
+    ScrollingGrid(
         columns = if (Platform.usesMouseAndKeyboard()) GridCells.Adaptive(WideCell) else GridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -479,7 +479,7 @@ private fun GifFavouritesGrid(
     val haptics = LocalHapticFeedback.current
     val favourites = GifFavourites.gifs().distinctBy { it.url }
 
-    LazyVerticalGrid(
+    ScrollingGrid(
         columns = if (Platform.usesMouseAndKeyboard()) GridCells.Adaptive(WideCell) else GridCells.Fixed(2),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

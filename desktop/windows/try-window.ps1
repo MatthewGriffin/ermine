@@ -8,6 +8,7 @@ Add-Type -Namespace Win -Name Api -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
 [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -95,5 +96,12 @@ Picture "windows-end"
 $r = Rect
 Click ($r.Right - 30) ($r.Top + 18)
 Start-Sleep 3
-Write-Output "$(if ($app.HasExited) { 'ok  ' } else { 'FAIL' }) close button"
-if ($script:failed -or -not $app.HasExited) { Write-Output "::error::The window doesn't behave"; exit 1 }
+# It keeps running beside the clock, and opens again from there or by starting it a second time
+Check "close button" { -not [Win.Api]::IsWindowVisible($window) -and -not $app.HasExited }
+Start-Process $Exe
+Start-Sleep 8
+$window = (Get-Process Ermine | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
+Check "opens again" { $window -and [Win.Api]::IsWindowVisible($window) -and -not $app.HasExited }
+Picture "windows-again"
+Get-Process Ermine | Stop-Process
+if ($script:failed) { Write-Output "::error::The window doesn't behave"; exit 1 }

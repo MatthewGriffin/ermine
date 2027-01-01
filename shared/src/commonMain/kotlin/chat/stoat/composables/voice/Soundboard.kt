@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import chat.stoat.api.routes.custom.ServerSound
 import chat.stoat.composables.emoji.FoldHeading
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.settings.providers.FoldedStickersProvider
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.sticker_picker_everyone
@@ -71,7 +71,7 @@ fun Soundboard(
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { FoldedStickersProvider.load() }
 
-        LazyColumn(
+        ScrollingColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {

@@ -316,7 +316,7 @@ fun ChatMarkdown(
 
                 GFMElementTypes.INLINE_MATH -> {
                     val latex = child.getTextInNode(content).toString().removeSurrounding("$")
-                    if (!Platform.supportsMathRendering()) {
+                    if (MathCache.isUnreadable(MathKey(latex, displayMode = false))) {
                         withStyle(codeSpanStyle) { append(child.getTextInNode(content)) }
                     } else if (latex.isNotEmpty()) {
                         val prefix =
@@ -329,7 +329,7 @@ fun ChatMarkdown(
                 GFMElementTypes.BLOCK_MATH -> {
                     val latex =
                         child.getTextInNode(content).toString().removeSurrounding("$$").trim()
-                    if (!Platform.supportsMathRendering()) {
+                    if (MathCache.isUnreadable(MathKey(latex, displayMode = true))) {
                         withStyle(codeSpanStyle) { append(child.getTextInNode(content)) }
                     } else if (latex.isNotEmpty()) {
                         val prefix =

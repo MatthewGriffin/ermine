@@ -70,6 +70,7 @@ import chat.stoat.shared.resources.tray_still_running_hint
 import chat.stoat.voice.VoiceCalls
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import io.github.vinceglb.filekit.FileKit
@@ -155,11 +156,20 @@ private val desktopModule = module {
     }
 }
 
+/** Enough for a few screens full of pictures. The rest comes back from the disk. */
+private const val IMAGE_CACHE_BYTES = 96L * 1024 * 1024
+
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 fun main() {
     if (!instance.claim()) return
     FileKit.init(appId = APP_ID)
-    SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).components { add(VideoPreviews.Factory()) }.build() }
+    SingletonImageLoader.setSafe { context -> 
+        ImageLoader.Builder(context)
+            .components { add(VideoPreviews.Factory()) }
+            .memoryCache { MemoryCache.Builder().maxSizeBytes(IMAGE_CACHE_BYTES).build() }
+            .build()
+    }
+    readSystemAccent()
     // Where FFmpeg's libraries are unpacked. Otherwise it makes a folder of its own in the home folder.
     System.setProperty("org.bytedeco.javacpp.cachedir", File(dataDirectory, "libraries").path)
     StoatAPIHost.install(

@@ -3,7 +3,6 @@ package chat.stoat.screens.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -20,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.components.ListHeader
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -91,7 +91,7 @@ fun ShortcutsSettingsScreen(navigator: Navigator) {
             )
         },
     ) { padding ->
-        LazyColumn(contentPadding = padding) {
+        ScrollingColumn(contentPadding = padding) {
             item { ListHeader { Text(stringResource(Res.string.keyboard_shortcut_messaging)) } }
             items(if (onDesktop) desktopMessaging else mobileMessaging) { ShortcutItem(it) }
             if (onDesktop) {

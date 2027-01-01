@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +40,7 @@ import chat.stoat.callbacks.UiCallbacks
 import chat.stoat.composables.chat.Message
 import chat.stoat.composables.chat.textWithNames
 import chat.stoat.composables.chat.webLinkTo
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.components.SheetButton
 import chat.stoat.core.designsystem.components.StoatButtonDefaults
 import chat.stoat.core.designsystem.icons.StoatIcons
@@ -130,7 +129,7 @@ fun MessageContextSheet(
         ) {
             Column(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithBar()
             ) {
                 SheetButton(
                     leadingContent = {
@@ -321,7 +320,7 @@ fun MessageContextSheet(
 
     Column(
         modifier = Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScrollWithBar()
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),

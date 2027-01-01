@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedButton
@@ -38,6 +36,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import chat.stoat.api.StoatAPIHost
 import chat.stoat.api.routes.push.subscribePush
+import chat.stoat.composables.generic.ScrollingColumn
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.designsystem.theme.FragmentMono
@@ -183,7 +183,7 @@ fun DebugSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithBar()
                     .padding(20.dp)
             ) {
                 Text(
@@ -242,7 +242,7 @@ fun DebugSettingsScreen(
                     text = "Servers: ${viewModel.serverQueries.size}",
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
-                LazyColumn(modifier = Modifier.height(200.dp)) {
+                ScrollingColumn(modifier = Modifier.height(200.dp)) {
                     items(viewModel.serverQueries.size) { index ->
                         Text(
                             text = viewModel.serverQueries[index].toString(),
@@ -257,7 +257,7 @@ fun DebugSettingsScreen(
                     text = "Channels: ${viewModel.channelQueries.size}",
                     modifier = Modifier.padding(bottom = 10.dp)
                 )
-                LazyColumn(modifier = Modifier.height(200.dp)) {
+                ScrollingColumn(modifier = Modifier.height(200.dp)) {
                     items(viewModel.channelQueries.size) { index ->
                         Text(
                             text = viewModel.channelQueries[index].toString(),

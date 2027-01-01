@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import chat.stoat.api.routes.custom.ServerSticker
+import chat.stoat.composables.generic.ScrollingGrid
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -68,7 +68,7 @@ fun StickerPicker(
     val toggle = { part: String -> scope.launch { FoldedStickersProvider.toggle(part) }; Unit }
     LaunchedEffect(Unit) { FoldedStickersProvider.load() }
 
-    LazyVerticalGrid(
+    ScrollingGrid(
         columns = GridCells.Adaptive(88.dp),
         contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp + bottomInset),
         horizontalArrangement = Arrangement.spacedBy(4.dp),

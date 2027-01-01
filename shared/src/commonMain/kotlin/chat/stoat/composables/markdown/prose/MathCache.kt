@@ -22,6 +22,7 @@ internal data class MathKey(val latex: String, val displayMode: Boolean)
  */
 internal object MathCache {
     private val layouts = mutableStateMapOf<MathKey, DisplayList>()
+    private val unreadable = mutableStateMapOf<MathKey, Unit>()
     private val coloured = mutableStateMapOf<Pair<MathKey, Int>, DisplayList>()
 
     fun size(key: MathKey, fontSizePx: Float): Size? =
@@ -33,6 +34,9 @@ internal object MathCache {
                     it.totalHeightPx.coerceIn(0f, MAX_MATH_DIMENSION_PX),
                 )
             }
+
+    /** Not a formula after all, such as one with a mistake in it. */
+    fun isUnreadable(key: MathKey): Boolean = !Platform.supportsMathRendering() || key in unreadable
 
     fun coloured(key: MathKey, colourArgb: Int): DisplayList? = coloured[key to colourArgb]
 
@@ -61,6 +65,8 @@ internal object MathCache {
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        if (unreadable.size >= MAX_CACHED_FORMULAS) unreadable.clear()
+        unreadable[key] = Unit
         null
     }
 }

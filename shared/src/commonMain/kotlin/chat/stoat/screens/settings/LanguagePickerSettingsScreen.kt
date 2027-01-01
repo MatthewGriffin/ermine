@@ -1,7 +1,6 @@
 package chat.stoat.screens.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.ViewModel
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.navigation.LocalDetailBesideList
@@ -97,7 +97,7 @@ fun LanguagePickerSettingsScreen(
             )
         },
     ) { pv ->
-        LazyColumn(
+        ScrollingColumn(
             contentPadding = pv,
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
         ) {

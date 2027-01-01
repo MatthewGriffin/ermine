@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.composables.markdown.prose.ProseMarkdown
 import chat.stoat.core.designsystem.theme.FragmentMono
 import chat.stoat.platform.AppUpdates
@@ -104,7 +103,7 @@ fun UpdateDialog(updates: AppUpdates) {
                         )
                         ProseMarkdown(
                             current.notes,
-                            Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                            Modifier.heightIn(max = 280.dp).verticalScrollWithBar(),
                         )
                     }
                 }

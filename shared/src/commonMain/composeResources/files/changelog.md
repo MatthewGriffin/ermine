@@ -1,3 +1,19 @@
+## 1.1.0
+
+- Post as your own characters. Make them with your server's bot (send it `!help`), then pick one beside the message box, or start a message with its prefix. In servers, a role needs the Masquerade permission for this.
+- Accepting a friend request shows your new friend right away. The same goes for removing, blocking and cancelled requests.
+- The trademark emoji is now `:TM:`.
+- Record a voice message by holding the microphone beside the message box.
+- A message the server refuses now says so, instead of staying grey. Select it to change it and try again.
+
+For Windows and Linux:
+
+- Share your screen or your camera in a call.
+- Videos play inside the app, with a preview picture, full screen and sound volume.
+- Closing the window keeps Ermine running beside the clock. Right-click its icon to quit.
+- Lists have scroll bars, formulas are drawn, and a new theme follows your system's colour.
+- The app uses less memory.
+
 ## 1.0.11
 
 - The Windows and Linux app now looks for updates when it starts, and has Check for updates in Settings.

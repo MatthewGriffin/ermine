@@ -14,11 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,7 +50,9 @@ import chat.stoat.api.internals.PermissionBit
 import chat.stoat.api.internals.hasPermission
 import chat.stoat.api.routes.server.fetchServerBans
 import chat.stoat.api.routes.server.unbanMember
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.generic.UserAvatar
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.composables.settings.ServerSettingsEmptyState
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.model.schemas.BanListResult
@@ -297,7 +296,7 @@ private fun BanList(
     onDetails: (BanListEntry) -> Unit,
     onUnban: (BanListEntry) -> Unit,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    ScrollingColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "count") {
             Text(
                 text = pluralStringResource(
@@ -447,7 +446,7 @@ private fun BanDetailsSheet(
         verticalArrangement = Arrangement.spacedBy(20.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .verticalScrollWithBar()
             .navigationBarsPadding()
             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
     ) {

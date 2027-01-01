@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -62,6 +61,7 @@ import chat.stoat.api.routes.user.fetchUser
 import chat.stoat.api.routes.user.MutualResponse
 import chat.stoat.api.routes.user.fetchMutual
 import chat.stoat.api.settings.Experiments
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.core.designsystem.components.NonIdealState
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -378,7 +378,7 @@ internal fun UserInfoSheetContent(
         )
     }
 
-    LazyColumn(
+    ScrollingColumn(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,

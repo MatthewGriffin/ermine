@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerSize
@@ -84,6 +83,7 @@ import chat.stoat.api.internals.ULID
 import chat.stoat.api.internals.hasPermission
 import chat.stoat.api.routes.server.createServerChannel
 import chat.stoat.api.routes.server.patchServer
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.screens.chat.ChannelIcon
 import chat.stoat.composables.settings.ServerSettingsEmptyState
 import chat.stoat.core.designsystem.icons.StoatIcons
@@ -754,7 +754,7 @@ fun ServerSettingsChannels(
         val hasChannelLayoutItems = displayedSections.any { section ->
             section.id != UncategorisedChannelSectionId || section.channelIds.isNotEmpty()
         }
-        LazyColumn(
+        ScrollingColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize()
         ) {

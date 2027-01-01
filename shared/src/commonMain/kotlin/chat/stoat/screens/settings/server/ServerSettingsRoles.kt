@@ -59,6 +59,7 @@ import androidx.lifecycle.viewModelScope
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.routes.server.createServerRole
 import chat.stoat.api.routes.server.reorderServerRoles
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.server.RoleColourIndicator
 import chat.stoat.composables.settings.ServerSettingsEmptyState
 import chat.stoat.core.designsystem.components.RemoteImage
@@ -346,7 +347,7 @@ fun ServerSettingsRoles(
             return@SettingsPage
         }
 
-        LazyColumn(
+        ScrollingColumn(
             modifier = Modifier.fillMaxSize(),
             state = lazyListState,
         ) {

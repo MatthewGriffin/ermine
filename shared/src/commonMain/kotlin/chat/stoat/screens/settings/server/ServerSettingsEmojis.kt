@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -59,6 +58,7 @@ import chat.stoat.api.routes.custom.createEmoji
 import chat.stoat.api.routes.custom.deleteEmoji
 import chat.stoat.api.routes.microservices.autumn.uploadToAutumn
 import chat.stoat.api.routes.misc.getRootRoute
+import chat.stoat.composables.generic.ScrollingColumn
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.generic.previewUrl
 import chat.stoat.composables.settings.ServerSettingsEmptyState
@@ -500,7 +500,7 @@ private fun EmojiList(
     enabled: Boolean,
     onEmojiClick: (Emoji) -> Unit,
 ) {
-    LazyColumn(
+    ScrollingColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
     ) {

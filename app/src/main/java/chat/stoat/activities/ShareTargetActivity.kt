@@ -73,7 +73,7 @@ import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.show
 import chat.stoat.screens.chat.views.channel.ChannelScreenActivePane
 import chat.stoat.shared.resources.Res
-import chat.stoat.shared.resources.message_failed_to_send
+import chat.stoat.shared.resources.message_not_sent
 import chat.stoat.shared.resources.share
 import chat.stoat.shared.resources.share_target_invalid_intent
 import chat.stoat.shared.resources.share_target_login_first
@@ -265,7 +265,7 @@ class ShareTargetScreenViewModel(
                 if (e is CancellationException) throw e
                 attachmentProgress = 0f
                 isSending = false
-                onError(getString(Res.string.message_failed_to_send))
+                onError(getString(Res.string.message_not_sent))
                 return@launch
             }
 

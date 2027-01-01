@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.shared.resources.Res
@@ -32,7 +31,7 @@ import org.jetbrains.compose.resources.stringResource
 fun EarlyAccessSheet(onClose: () -> Unit) {
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScrollWithBar()
             .padding(16.dp)
             .padding(horizontal = 8.dp)
             .padding(top = 8.dp),

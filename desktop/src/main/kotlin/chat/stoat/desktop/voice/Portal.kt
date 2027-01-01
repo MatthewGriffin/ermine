@@ -106,6 +106,12 @@ internal class Portal : AutoCloseable {
         return Shared(null, openPipeWire(CAMERA, "(@a{sv} {},)"))
     }
 
+    /** As red, green and blue from 0 to 1. Outside of that, none was chosen. */
+    fun accentColour(): List<Float>? {
+        val answer = call(PORTAL_PATH, "org.freedesktop.portal.Settings", "Read", "('org.freedesktop.appearance', 'accent-color')")
+        return colour.find(answer)?.groupValues?.drop(1)?.map { it.toFloat() }?.takeIf { parts -> parts.all { it in 0f..1f } }
+    }
+
     /** Lets signals arrive. Doesn't wait for them. */
     fun listen() {
         while (glib.g_main_context_iteration(context, 0) != 0) Unit
@@ -206,6 +212,7 @@ internal class Portal : AutoCloseable {
         private val sessionHandle = Regex("'session_handle': <(?:objectpath )?'([^']+)'>")
         private val streamNode = Regex("'streams': <(?:@a\\(ua\\{sv\\}\\) )?\\[\\((?:uint32 )?(\\d+)")
         private val responseCode = Regex("^\\(uint32 (\\d+)")
+        private val colour = Regex("\\(([\\d.e-]+), ([\\d.e-]+), ([\\d.e-]+)\\)")
         private val uint = Regex("uint32 (\\d+)")
 
         val glib: GLib by lazy { Native.load("libglib-2.0.so.0", GLib::class.java) }

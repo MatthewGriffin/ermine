@@ -466,6 +466,18 @@ class ChannelScreenViewModel(
      * Puts the draft content in the KV storage, the in-memory state of the message content,
      * and, if [setInitial] is true, updates the text field to say the new [content].
      */
+    /** Files of messages that couldn't be sent, by their nonce. */
+    private val unsentAttachments = mutableMapOf<String, List<FileArgs>>()
+
+    /** Puts a message that couldn't be sent back into the message box, together with what's there already. */
+    fun takeBack(failed: ChannelScreenItem.FailedMessage) {
+        if (editingMessage != null) return
+        updateItems(failed.message.channel) { current -> current.filter { it !== failed } }
+        val parts = listOf(failed.message.content.orEmpty(), draftContent)
+        putDraftContent(parts.filter { it.isNotBlank() }.joinToString("\n"), true)
+        unsentAttachments.remove(failed.message.nonce)?.let { files -> draftAttachments.addAll(files) }
+    }
+
     fun putDraftContent(content: String, setInitial: Boolean = false) {
         viewModelScope.launch {
             kvStorage.set("draftContent/${channel?.id}", content)
@@ -712,6 +724,7 @@ class ChannelScreenViewModel(
                 )
             } catch (e: Exception) {
                 Logger.withTag("ChannelScreenViewModel").e("Failed to send message", e)
+                if (attachmentsOverride == null) unsentAttachments[nonce] = takenAttachments
                 updateItems(prospectiveMessage.channel) { current ->
                     listOf(
                         ChannelScreenItem.FailedMessage(

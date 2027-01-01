@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -82,6 +80,7 @@ import chat.stoat.composables.chat.MemberListItem
 import chat.stoat.composables.generic.QrScanResult
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.generic.rememberQrScanner
+import chat.stoat.composables.generic.verticalScrollWithBar
 import chat.stoat.composables.vectorassets.HL_TAG
 import chat.stoat.composables.vectorassets.HL_USERNAME
 import chat.stoat.composables.vectorassets.Nametag
@@ -180,7 +179,7 @@ fun FriendsScreen(topNav: Navigator, useDrawer: Boolean, onDrawerClicked: () -> 
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier
                     .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScrollWithBar(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Image(

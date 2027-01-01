@@ -21,6 +21,9 @@ Requires:       libXtst.so.6()(64bit)
 Requires:       libasound.so.2()(64bit)
 Requires:       libfontconfig.so.1()(64bit)
 Requires:       xdg-utils
+# For sharing the screen or camera in a call. By file again, and openSUSE has a package of its own.
+Recommends:     libgstapp-1.0.so.0()(64bit)
+Recommends:     (pipewire-gstreamer or gstreamer-plugin-pipewire)
 
 %description
 Ermine is an app for Stoat servers, wherever they are hosted.
