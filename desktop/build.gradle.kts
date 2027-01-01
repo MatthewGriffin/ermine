@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.dbus.java.unixsocket)
     implementation(libs.jna)
     implementation(libs.ffmpeg)
+    implementation(libs.coil.compose)
     val natives = if (System.getProperty("os.name").startsWith("Windows")) "windows-x86_64" else "linux-x86_64"
     listOf(libs.ffmpeg, libs.javacpp).forEach { library ->
         runtimeOnly(variantOf(library) { classifier(natives) })

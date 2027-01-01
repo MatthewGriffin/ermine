@@ -158,6 +158,7 @@ import chat.stoat.core.designsystem.resources.ic_videocam_off_24dp
 import chat.stoat.core.designsystem.resources.ic_visibility_24dp
 import chat.stoat.core.designsystem.resources.ic_visibility_off_24dp
 import chat.stoat.core.designsystem.resources.ic_voice_chat_24dp
+import chat.stoat.core.designsystem.resources.ic_volume_off_24dp
 import chat.stoat.core.designsystem.resources.ic_volume_up_24dp
 import chat.stoat.core.designsystem.resources.ic_warning_24dp
 import chat.stoat.core.designsystem.resources.ic_waving_hand_24dp
@@ -192,6 +193,7 @@ object StoatIcons {
     val AgeGate = StoatIcon(Res.drawable.ic_front_hand_24dp, "hand.raised")
     val Appearance = StoatIcon(Res.drawable.ic_palette_24dp, "paintpalette")
     val AttachFile = StoatIcon(Res.drawable.ic_attach_file_24dp, "paperclip")
+    val AudioMuted = StoatIcon(Res.drawable.ic_volume_off_24dp, "speaker.slash")
     val AudioOutput = StoatIcon(Res.drawable.ic_volume_up_24dp, "speaker.wave.2")
     val Authenticator = StoatIcon(Res.drawable.ic_shield_lock_24dp, "lock.shield.fill")
     val Back = StoatIcon(Res.drawable.ic_arrow_back_24dp, "chevron.backward")

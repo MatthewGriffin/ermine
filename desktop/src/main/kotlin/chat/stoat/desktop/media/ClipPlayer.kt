@@ -27,6 +27,11 @@ internal fun encodeFileName(url: String): String {
 class ClipPlayers(private val speaker: () -> String?) : AudioPlaybacks {
     private val active = AtomicReference<ClipPlayer?>()
 
+    /** For when something else is going to make sound. */
+    fun pause() {
+        active.get()?.pause()
+    }
+
     override fun open(url: String, onUnplayable: () -> Unit): ClosableAudioPlayback =
         ClipPlayer(url, speaker, onUnplayable, onPlay = { player ->
             active.getAndSet(player)?.takeIf { it !== player }?.pause()

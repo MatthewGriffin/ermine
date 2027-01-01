@@ -39,9 +39,12 @@ import chat.stoat.api.settings.SettingsCache
 import chat.stoat.composables.chat.AttachmentViewer
 import chat.stoat.composables.markdown.prose.ChatMarkdownActions
 import chat.stoat.composables.media.AudioPlaybacks
+import chat.stoat.composables.media.LoopingVideos
 import chat.stoat.core.designsystem.theme.getDefaultFont
 import chat.stoat.core.model.settings.Theme
 import chat.stoat.desktop.media.ClipPlayers
+import chat.stoat.desktop.media.DesktopLoopingVideos
+import chat.stoat.desktop.media.VideoPreviews
 import chat.stoat.desktop.voice.DesktopVoiceCalls
 import chat.stoat.di.sharedViewModelModule
 import chat.stoat.persistence.KVStorage
@@ -63,6 +66,8 @@ import chat.stoat.shared.resources.tray_quit
 import chat.stoat.shared.resources.tray_still_running
 import chat.stoat.shared.resources.tray_still_running_hint
 import chat.stoat.voice.VoiceCalls
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import io.github.vinceglb.filekit.FileKit
@@ -129,7 +134,8 @@ private val desktopModule = module {
     single { kvStorage }
     single<NetworkStatus> { NetworkStatus { true } }
     single<ChatMarkdownActions> { DesktopChatMarkdownActions() }
-    single<AttachmentViewer> { DesktopAttachmentViewer() }
+    single<AttachmentViewer> { DesktopAttachmentViewer(speaker = { calls.speaker }, onVideo = { (get<AudioPlaybacks>() as ClipPlayers).pause() }) }
+    single<LoopingVideos> { DesktopLoopingVideos }
     single<VoiceCalls> { calls }
     single<AudioPlaybacks> { ClipPlayers(speaker = { calls.speaker }) }
     single<ErrorReporter> { DesktopErrorReporter() }
@@ -150,6 +156,7 @@ private val desktopModule = module {
 fun main() {
     if (!instance.claim()) return
     FileKit.init(appId = APP_ID)
+    SingletonImageLoader.setSafe { context -> ImageLoader.Builder(context).components { add(VideoPreviews.Factory()) }.build() }
     // Where FFmpeg's libraries are unpacked. Otherwise it makes a folder of its own in the home folder.
     System.setProperty("org.bytedeco.javacpp.cachedir", File(dataDirectory, "libraries").path)
     StoatAPIHost.install(

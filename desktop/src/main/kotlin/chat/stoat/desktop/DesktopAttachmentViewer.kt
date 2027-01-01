@@ -40,19 +40,23 @@ import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.data.STOAT_FILES
+import chat.stoat.desktop.media.VideoScreen
 import kotlin.math.pow
 
-class DesktopAttachmentViewer : AttachmentViewer {
+class DesktopAttachmentViewer(private val speaker: () -> String?, private val onVideo: () -> Unit) : AttachmentViewer {
     @Composable
     override fun Show(request: MediaViewerRequest, onClose: () -> Unit) {
         val uriHandler = LocalUriHandler.current
         val resource = request.resource
         val url = "$STOAT_FILES/${resource.tag ?: "attachments"}/${resource.id}/${resource.filename}"
-        if (resource.id == null || request.isVideo) {
-            // Videos can't be played inside the app yet
-            LaunchedEffect(request) {
-                if (resource.id != null) uriHandler.openUri(url)
-                onClose()
+        if (resource.id == null) {
+            LaunchedEffect(request) { onClose() }
+            return
+        }
+        if (request.isVideo) {
+            LaunchedEffect(request) { onVideo() }
+            MediaViewerDialog(onClose = onClose) { close ->
+                VideoScreen(url, resource.filename, speaker, onOpenInBrowser = { uriHandler.openUri(url) }, onClose = close)
             }
             return
         }

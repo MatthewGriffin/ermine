@@ -7,7 +7,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** One picture of a shared screen or camera. [pixels] are BGRA. */
-class Picture(val width: Int, val height: Int, val pixels: ByteArray, val rotation: Int)
+class Picture(
+    val width: Int,
+    val height: Int,
+    val pixels: ByteArray,
+    val rotation: Int,
+    /** How much wider than high each pixel is meant to be. */
+    val stretch: Float = 1f,
+)
 
 /** What the room looks like now. */
 data class RoomState(

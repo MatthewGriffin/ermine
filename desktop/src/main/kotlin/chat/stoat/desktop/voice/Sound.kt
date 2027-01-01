@@ -104,9 +104,9 @@ object SoundDevices {
             (line as TargetDataLine).apply { open(format(1), FRAME * 2 * 4) }
         }
 
-    internal fun openSpeaker(name: String?): SourceDataLine =
+    internal fun openSpeaker(name: String?, frames: Int = SPEAKER_FRAMES): SourceDataLine =
         open(name, DataLine.Info(SourceDataLine::class.java, format(2))) { line ->
-            (line as SourceDataLine).apply { open(format(2), FRAME * 4 * SPEAKER_FRAMES) }
+            (line as SourceDataLine).apply { open(format(2), FRAME * 4 * frames) }
         }
 
     /** The system's own choice if [name] can't be used, for instance because it was unplugged. */

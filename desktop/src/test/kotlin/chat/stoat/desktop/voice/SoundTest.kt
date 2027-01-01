@@ -93,7 +93,7 @@ class SoundTest {
         val source = CallEngine.request(
             EngineRequest(newAudioSource = EngineRequest.NewAudioSource(0, options, SAMPLE_RATE, 1, 100))
         ).newAudioSource!!.item.handle.id
-        val track = CallEngine.request(EngineRequest(createAudioTrack = EngineRequest.CreateAudioTrack("test", source)))
+        val track = CallEngine.request(EngineRequest(createAudioTrack = EngineRequest.CreateTrack("test", source)))
         assertEquals(Track.AUDIO, track.createAudioTrack!!.track.info.kind)
         listOf(track.createAudioTrack.track.handle.id, source, apm).forEach(CallEngine::release)
     }

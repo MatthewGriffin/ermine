@@ -1,7 +1,6 @@
 package chat.stoat.desktop.voice
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,14 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +64,7 @@ import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.util.UserVoiceState
 import chat.stoat.composables.voice.MANY_SOUNDS
 import chat.stoat.composables.voice.Soundboard
+import chat.stoat.desktop.media.PictureView
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.media_viewer_fullscreen
 import chat.stoat.shared.resources.voice_action_deafen
@@ -98,10 +95,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.ImageInfo
 
 /** The call, either sliding up over the chat or in a column beside it, with its buttons at the bottom. */
 @Composable
@@ -295,18 +288,7 @@ private fun VideoTile(
 @Composable
 private fun Video(calls: DesktopVoiceCalls, sid: String) {
     val picture by calls.pictures(sid).collectAsState()
-    val current = picture ?: return
-    val bitmap = remember(current) {
-        Bitmap().apply {
-            installPixels(
-                ImageInfo(current.width, current.height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE),
-                current.pixels,
-                current.width * 4,
-            )
-            setImmutable()
-        }.asComposeImageBitmap()
-    }
-    Image(bitmap, null, Modifier.fillMaxSize().rotate(current.rotation.toFloat()), contentScale = ContentScale.Fit)
+    PictureView(picture, Modifier.fillMaxSize())
 }
 
 /** A shared screen in a window of its own. It starts full screen; Esc closes it and a double click shrinks it. */

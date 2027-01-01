@@ -37,7 +37,9 @@ import org.bytedeco.ffmpeg.global.avutil.av_frame_free
 import org.bytedeco.ffmpeg.global.swscale.SWS_BILINEAR
 import org.bytedeco.ffmpeg.global.swscale.sws_freeContext
 import org.bytedeco.ffmpeg.global.swscale.sws_getCachedContext
+import org.bytedeco.ffmpeg.global.swscale.sws_getCoefficients
 import org.bytedeco.ffmpeg.global.swscale.sws_scale
+import org.bytedeco.ffmpeg.global.swscale.sws_setColorspaceDetails
 import org.bytedeco.ffmpeg.swscale.SwsContext
 import org.bytedeco.javacpp.BytePointer
 import org.bytedeco.javacpp.DoublePointer
@@ -45,14 +47,17 @@ import org.bytedeco.javacpp.IntPointer
 import org.bytedeco.javacpp.PointerPointer
 
 /** [width] by [height], made to fit what calls accept. Both are even, as video needs. */
-internal fun fitted(width: Int, height: Int): Pair<Int, Int> {
-    val scale = minOf(1.0, MAX_WIDTH.toDouble() / width, MAX_HEIGHT.toDouble() / height)
+internal fun fitted(width: Int, height: Int, maxWidth: Int = MAX_WIDTH, maxHeight: Int = MAX_HEIGHT): Pair<Int, Int> {
+    val scale = minOf(1.0, maxWidth.toDouble() / width, maxHeight.toDouble() / height)
     fun even(size: Int) = ((size * scale).roundToInt() and 1.inv()).coerceAtLeast(2)
     return even(width) to even(height)
 }
 
-/** Makes pictures of any size and format fit for a call. */
+/** Makes pictures of any size and format fit for a call, or for the place they're shown in. */
 internal class PictureFitter : AutoCloseable {
+    var maxWidth = MAX_WIDTH
+    var maxHeight = MAX_HEIGHT
+
     private class Address(at: Long) : BytePointer(null as org.bytedeco.javacpp.Pointer?) {
         init {
             address = at
@@ -66,17 +71,26 @@ internal class PictureFitter : AutoCloseable {
 
     /** For BGRA without gaps between its rows. */
     fun fit(address: Long, width: Int, height: Int, taker: PictureTaker) {
-        if (fitted(width, height) == width to height) return taker.take(address, width, height)
+        if (fitted(width, height, maxWidth, maxHeight) == width to height) return taker.take(address, width, height)
         PointerPointer<BytePointer>(4L).put(0L, Address(address)).use { from ->
             IntPointer(4L).put(width * 4, 0, 0, 0).use { stride -> fit(from, stride, AV_PIX_FMT_BGRA, width, height, taker) }
         }
     }
 
-    fun fit(from: PointerPointer<*>, stride: IntPointer, format: Int, width: Int, height: Int, taker: PictureTaker) {
-        val (newWidth, newHeight) = fitted(width, height)
+    /** [colours] is FFmpeg's number for how the colours were written down, and [fullRange] whether black is really 0. */
+    fun fit(
+        from: PointerPointer<*>, stride: IntPointer, format: Int, width: Int, height: Int, taker: PictureTaker,
+        colours: Int? = null, fullRange: Boolean = false,
+    ) {
+        val (newWidth, newHeight) = fitted(width, height, maxWidth, maxHeight)
+        val before = scaler
         val scaler = sws_getCachedContext(
-            scaler, width, height, format, newWidth, newHeight, AV_PIX_FMT_BGRA, SWS_BILINEAR, null, null, null as DoublePointer?,
+            before, width, height, format, newWidth, newHeight, AV_PIX_FMT_BGRA, SWS_BILINEAR, null, null, null as DoublePointer?,
         ).also { scaler = it } ?: throw CaptureFailed(CaptureFailed.Reason.OTHER, "Unknown colours")
+        if (colours != null && (before == null || before.address() != scaler.address())) {
+            val table = sws_getCoefficients(colours)
+            sws_setColorspaceDetails(scaler, table, if (fullRange) 1 else 0, table, 1, 0, 1 shl 16, 1 shl 16)
+        }
         val size = newWidth * 4L * newHeight
         // A little more, as the fastest ways of scaling write past the end
         val target = memory?.takeIf { it.capacity() >= size + SPARE } ?: BytePointer(size + SPARE).also {

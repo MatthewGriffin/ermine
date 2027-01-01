@@ -156,7 +156,7 @@ fun AudioPlayer(
     }
 }
 
-private fun formatPlaybackTime(millis: Long): String {
+fun formatPlaybackTime(millis: Long): String {
     val seconds = millis / 1000
     val minutes = seconds / 60
     val hours = minutes / 60

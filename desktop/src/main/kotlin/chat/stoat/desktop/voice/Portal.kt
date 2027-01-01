@@ -224,7 +224,11 @@ internal class Portal : AutoCloseable {
 
         private fun fail(error: PointerByReference): Nothing {
             val message = messageOf(error)
-            val reason = if ("NotAllowed" in message || "AccessDenied" in message) CaptureFailed.Reason.NOT_ALLOWED else CaptureFailed.Reason.OTHER
+            val reason = when {
+                "NotAllowed" in message || "AccessDenied" in message -> CaptureFailed.Reason.NOT_ALLOWED
+                "ServiceUnknown" in message || "UnknownMethod" in message || "UnknownInterface" in message -> CaptureFailed.Reason.MISSING_PARTS
+                else -> CaptureFailed.Reason.OTHER
+            }
             throw CaptureFailed(reason, message)
         }
 

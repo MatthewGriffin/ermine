@@ -45,7 +45,13 @@ actual fun rememberAudioFileActions(
     }
 }
 
-/** Videos can't be played on desktop yet, but Gifbox has the same ones as moving pictures. */
+/** Plays videos without sound, over and over. Shows nothing of its own before the first picture. */
+interface LoopingVideos {
+    @Composable
+    fun Show(url: String, modifier: Modifier, contentScale: ContentScale)
+}
+
+/** Gifbox has the same ones as moving pictures, which are lighter to show. */
 @Composable
 actual fun LoopingVideo(
     url: String,
@@ -62,6 +68,6 @@ actual fun LoopingVideo(
         }
         pictures.getOrNull(tried)?.let {
             RemoteImage(url = it, description = null, contentScale = contentScale, onError = { tried++ })
-        }
+        } ?: koinInject<LoopingVideos>().Show(url, Modifier, contentScale)
     }
 }
