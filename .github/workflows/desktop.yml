@@ -79,9 +79,11 @@ jobs:
         if: runner.os == 'Windows' && env.APP_VERSION != '1.0.0'
         shell: pwsh
         run: |
-          $old = "$env:RUNNER_TEMP/old.msi"
+          # A forward slash would start an option of msiexec
+          $old = "$env:RUNNER_TEMP\old.msi"
           Invoke-WebRequest https://github.com/MatthewGriffin/ermine/releases/download/v1.0.10/Ermine-1.0.10-windows-x64.msi -OutFile $old
-          Start-Process msiexec -ArgumentList "/i `"$old`" /qn" -Wait
+          $install = Start-Process msiexec -ArgumentList "/i `"$old`" /qn /l*v old.log" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { Get-Content old.log -Tail 40; Write-Output "::error::1.0.10 was not installed ($($install.ExitCode))"; exit 1 }
           $exe = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Ermine.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
           $running = Start-Process $exe -PassThru
           Start-Sleep 5
