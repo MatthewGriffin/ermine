@@ -14,6 +14,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -205,10 +208,20 @@ fun main() {
     application {
         var isShown by remember { mutableStateOf(true) }
         var tray by remember { mutableStateOf<Tray?>(null) }
+        val taskbarCount = remember { TaskbarCount() }
+        // Nothing waits after logging out, as that empties the list
+        val waiting by remember { derivedStateOf { StoatAPI.unreads.totalMentionCount() } }
+        LaunchedEffect(waiting, tray) {
+            withContext(Dispatchers.IO) {
+                tray?.setCount(waiting)
+                taskbarCount.show(waiting)
+            }
+        }
         val scope = rememberCoroutineScope()
         val quit = {
             calls.leaveNow()
             tray?.remove()
+            taskbarCount.remove()
             exitApplication()
         }
         val close = {
@@ -248,9 +261,13 @@ fun main() {
             visible = isShown,
             state = windowState,
             title = "Ermine",
-            icon = appIcon,
+            // Some taskbars on Linux have no numbers of their own, and show this
+            icon = remember(waiting) {
+                if (waiting > 0 && !hasNativeFrame) BitmapPainter(appPicture(256, waiting).toComposeImageBitmap()) else appIcon
+            },
             undecorated = !hasNativeFrame,
         ) {
+            LaunchedEffect(waiting, isShown) { if (isShown) taskbarCount.showOn(window, waiting) }
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
             LaunchedEffect(Unit) {
                 shown.collect {

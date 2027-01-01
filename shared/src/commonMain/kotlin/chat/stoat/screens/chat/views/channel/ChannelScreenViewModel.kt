@@ -1047,6 +1047,22 @@ class ChannelScreenViewModel(
         if (jumpFailure?.requestId == requestId) jumpFailure = null
     }
 
+    /** Someone came back to this chat, so what arrived in the meantime is read now. */
+    fun markSeen(seenChannelId: String) {
+        if (channelId != seenChannelId || !didInitialChannelFetch) return
+        val newest = loadedMessageIds().maxOrNull() ?: return
+        if (!StoatAPI.unreads.hasUnread(seenChannelId, newest, channel?.server)) return
+        viewModelScope.launch {
+            try {
+                ackMessage(newest)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.withTag("ChannelScreenViewModel").w(e) { "Failed to mark the chat as read" }
+            }
+        }
+    }
+
     suspend fun ackMessage(messageId: String) {
         StoatAPI.unreads.markAsRead(channel?.id ?: return, messageId, sync = true)
     }
@@ -1113,7 +1129,7 @@ class ChannelScreenViewModel(
         val messageId = message.id
         if (
             messageId != null &&
-            (message.author == StoatAPI.selfId || !StoatAPI.unreads.isManuallyMarkedUnread(expectedChannelId))
+            (message.author == StoatAPI.selfId || StoatAPI.unreads.isActiveChannel(expectedChannelId))
         ) {
             viewModelScope.launch {
                 try {

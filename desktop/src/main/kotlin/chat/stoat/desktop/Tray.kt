@@ -18,6 +18,7 @@ import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.DBus
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
+import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
 
@@ -28,6 +29,9 @@ class TrayActions(val openLabel: String, val quitLabel: String, val open: () -> 
 interface Tray {
     /** Whether people can see the icon right now. Without it, a hidden window would be lost. */
     fun isVisible(): Boolean
+
+    /** How many messages wait. */
+    fun setCount(count: Int)
     fun remove()
 }
 
@@ -75,6 +79,11 @@ internal object AwtTray : Tray {
         icon.displayMessage(title, body, TrayIcon.MessageType.NONE)
     }
 
+    override fun setCount(count: Int) = EventQueue.invokeLater {
+        icon.image = appPicture(SystemTray.getSystemTray().trayIconSize.width.coerceAtLeast(16), count)
+        icon.toolTip = if (count > 0) "Ermine ($count)" else "Ermine"
+    }
+
     override fun isVisible() = icon in SystemTray.getSystemTray().trayIcons
 
     override fun remove() = SystemTray.getSystemTray().remove(icon)
@@ -97,11 +106,12 @@ private const val QUIT = 3
 @Suppress("FunctionName")
 internal class LinuxTray(private val actions: TrayActions) : Tray {
     private val connection: DBusConnection = DBusConnectionBuilder.forSessionBus().withShared(false).build()
+    private val item = Item()
     private val labels = mapOf(OPEN to actions.openLabel, QUIT to actions.quitLabel)
 
     init {
         try {
-            connection.exportObject(ITEM_PATH, Item())
+            connection.exportObject(ITEM_PATH, item)
             connection.exportObject(MENU_PATH, Menu())
             // The desktop's panel may start after us, or again after a crash
             connection.addSigHandler(DBus.NameOwnerChanged::class.java) {
@@ -130,23 +140,37 @@ internal class LinuxTray(private val actions: TrayActions) : Tray {
         false
     }
 
+    override fun setCount(count: Int) {
+        if (count == item.count) return
+        item.count = count
+        try {
+            connection.sendMessage(StatusNotifierItem.NewIcon(ITEM_PATH))
+            connection.sendMessage(StatusNotifierItem.NewToolTip(ITEM_PATH))
+        } catch (e: Exception) {
+            Logger.withTag("Tray").w("Can't change the icon", e)
+        }
+    }
+
     private fun Any.value(): Any? = if (this is Variant<*>) value else this
 
     override fun remove() = connection.disconnect()
 
     private inner class Item : StatusNotifierItem, Properties {
-        private val all: Map<String, Variant<*>> = mapOf(
+        @Volatile
+        var count = 0
+
+        private val all: Map<String, Variant<*>> get() = mapOf(
             "Category" to Variant("Communications"),
             "Id" to Variant("io.github.erminechat.Ermine"),
             "Title" to Variant("Ermine"),
             "Status" to Variant("Active"),
             "WindowId" to Variant(0),
-            // In a Flatpak the desktop knows the icon by name
-            "IconName" to Variant(System.getenv("FLATPAK_ID").orEmpty()),
-            "IconPixmap" to Variant(listOf(22, 32, 48, 64).map(::pixmap), "a(iiay)"),
+            // In a Flatpak the desktop knows the icon by name, but not the one with a number
+            "IconName" to Variant(if (count > 0) "" else System.getenv("FLATPAK_ID").orEmpty()),
+            "IconPixmap" to Variant(listOf(22, 32, 48, 64).map { pixmap(it, count) }, "a(iiay)"),
             "OverlayIconName" to Variant(""),
             "AttentionIconName" to Variant(""),
-            "ToolTip" to Variant(ToolTip("", emptyList(), "Ermine", ""), "(sa(iiay)ss)"),
+            "ToolTip" to Variant(ToolTip("", emptyList(), if (count > 0) "Ermine ($count)" else "Ermine", ""), "(sa(iiay)ss)"),
             "ItemIsMenu" to Variant(false),
             "Menu" to Variant(DBusPath(MENU_PATH)),
         )
@@ -214,8 +238,8 @@ internal class LinuxTray(private val actions: TrayActions) : Tray {
 }
 
 /** The app's picture, as the bytes of ARGB pixels. */
-private fun pixmap(size: Int): Pixmap {
-    val pixels = appPicture(size).getRGB(0, 0, size, size, null, 0, size)
+private fun pixmap(size: Int, count: Int): Pixmap {
+    val pixels = appPicture(size, count).getRGB(0, 0, size, size, null, 0, size)
     return Pixmap(size, size, ByteArray(size * size * 4) { (pixels[it / 4] ushr (24 - it % 4 * 8)).toByte() })
 }
 
@@ -270,6 +294,9 @@ internal interface StatusNotifierItem : DBusInterface {
     fun SecondaryActivate(x: Int, y: Int)
     fun ContextMenu(x: Int, y: Int)
     fun Scroll(delta: Int, orientation: String)
+
+    class NewIcon(path: String) : DBusSignal(path)
+    class NewToolTip(path: String) : DBusSignal(path)
 }
 
 @DBusInterfaceName(MENU)

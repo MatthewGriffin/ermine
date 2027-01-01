@@ -112,6 +112,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.ChannelUtils
 import chat.stoat.api.internals.PermissionBit
@@ -149,8 +150,8 @@ import chat.stoat.composables.media.AttachmentPane
 import chat.stoat.composables.media.attachmentPaneDragHandle
 import chat.stoat.composables.media.embeddedMediaPickerSupported
 import chat.stoat.composables.screens.chat.AttachmentManager
-import chat.stoat.composables.screens.chat.ChannelIcon
 import chat.stoat.composables.screens.chat.BackToChatsButton
+import chat.stoat.composables.screens.chat.ChannelIcon
 import chat.stoat.composables.screens.chat.ReplyManager
 import chat.stoat.composables.screens.chat.TypingIndicator
 import chat.stoat.composables.screens.chat.atoms.RegularMessage
@@ -398,11 +399,14 @@ fun ChannelScreen(
     }
     val trackAsActiveChannel =
         !viewModel.canLoadNewer && !StoatAPI.unreads.isManuallyMarkedUnread(channelId)
-    DisposableEffect(channelId, trackAsActiveChannel) {
+    // Not while the app is in the background, or its window is hidden or behind others. This has to work
+    // without drawing anything, as hidden windows don't.
+    LifecycleResumeEffect(channelId, trackAsActiveChannel) {
         if (trackAsActiveChannel) {
             StoatAPI.unreads.setActiveChannel(channelId)
+            viewModel.markSeen(channelId)
         }
-        onDispose {
+        onPauseOrDispose {
             if (trackAsActiveChannel) {
                 StoatAPI.unreads.clearActiveChannel(channelId)
             }
