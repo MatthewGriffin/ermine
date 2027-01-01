@@ -6,6 +6,7 @@
 - On computers, double-click a message to reply to it. You can turn this off under Chat in the settings.
 - The list of shortcuts in the settings also covers the mouse, pictures, videos, calls and the window.
 - Very wide and very tall pictures are no longer thin strips in chats: they show a part, and all of it once opened.
+- On phones, a chat has an arrow back to your chats, with the number of mentions and direct messages waiting in the others beside it.
 - On Android, opening a very wide picture no longer crashes the app.
 - On computers, zooming into a large picture shows its detail instead of a blur, and a double click fills the window with a wide or tall one.
 - Code inside a quote no longer shows the signs of the quote.

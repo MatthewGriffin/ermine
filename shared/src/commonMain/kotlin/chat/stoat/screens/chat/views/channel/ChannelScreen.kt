@@ -150,7 +150,7 @@ import chat.stoat.composables.media.attachmentPaneDragHandle
 import chat.stoat.composables.media.embeddedMediaPickerSupported
 import chat.stoat.composables.screens.chat.AttachmentManager
 import chat.stoat.composables.screens.chat.ChannelIcon
-import chat.stoat.composables.screens.chat.DrawerMenuButton
+import chat.stoat.composables.screens.chat.BackToChatsButton
 import chat.stoat.composables.screens.chat.ReplyManager
 import chat.stoat.composables.screens.chat.TypingIndicator
 import chat.stoat.composables.screens.chat.atoms.RegularMessage
@@ -1099,9 +1099,9 @@ fun ChannelScreen(
                     windowInsets = WindowInsets.zero,
                     navigationIcon = {
                         if (useDrawer) {
-                            DrawerMenuButton(
+                            BackToChatsButton(
                                 onClick = onToggleDrawer,
-                                excludingChannelId = channelId,
+                                currentChannelId = channelId,
                             )
                         }
                         if (useBackButton) {
