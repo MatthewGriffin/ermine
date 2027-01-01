@@ -8,6 +8,7 @@ actual fun MessageMenuArea(
     message: Message,
     canReply: Boolean,
     onReply: () -> Unit,
+    onForward: () -> Unit,
     onMore: () -> Unit,
     content: @Composable () -> Unit,
 ) = content()

@@ -63,6 +63,7 @@ import chat.stoat.core.designsystem.resources.ic_folder_off_24dp
 import chat.stoat.core.designsystem.resources.ic_folder_open_24dp
 import chat.stoat.core.designsystem.resources.ic_forum_24dp
 import chat.stoat.core.designsystem.resources.ic_forum_24dp__fill
+import chat.stoat.core.designsystem.resources.ic_forward_24dp
 import chat.stoat.core.designsystem.resources.ic_forward_5_24dp
 import chat.stoat.core.designsystem.resources.ic_front_hand_24dp
 import chat.stoat.core.designsystem.resources.ic_fullscreen_24dp
@@ -94,6 +95,7 @@ import chat.stoat.core.designsystem.resources.ic_keyboard_double_arrow_right_24d
 import chat.stoat.core.designsystem.resources.ic_lab_research_24dp
 import chat.stoat.core.designsystem.resources.ic_landscape_2_edit_24dp
 import chat.stoat.core.designsystem.resources.ic_language_24dp
+import chat.stoat.core.designsystem.resources.ic_library_music_24dp
 import chat.stoat.core.designsystem.resources.ic_link_24dp
 import chat.stoat.core.designsystem.resources.ic_list_24dp
 import chat.stoat.core.designsystem.resources.ic_lock_24dp
@@ -106,8 +108,6 @@ import chat.stoat.core.designsystem.resources.ic_mic_off_24dp
 import chat.stoat.core.designsystem.resources.ic_mobile_share_24px
 import chat.stoat.core.designsystem.resources.ic_mode_comment_24dp
 import chat.stoat.core.designsystem.resources.ic_mood_24dp
-import chat.stoat.core.designsystem.resources.ic_library_music_24dp
-import chat.stoat.core.designsystem.resources.ic_sticky_note_2_24dp
 import chat.stoat.core.designsystem.resources.ic_more_vert_24dp
 import chat.stoat.core.designsystem.resources.ic_move_to_inbox_24dp
 import chat.stoat.core.designsystem.resources.ic_note_stack_24dp
@@ -148,6 +148,7 @@ import chat.stoat.core.designsystem.resources.ic_star_24dp
 import chat.stoat.core.designsystem.resources.ic_star_24dp__fill
 import chat.stoat.core.designsystem.resources.ic_star_shine_24dp
 import chat.stoat.core.designsystem.resources.ic_star_shine_24dp__fill
+import chat.stoat.core.designsystem.resources.ic_sticky_note_2_24dp
 import chat.stoat.core.designsystem.resources.ic_tag_24dp
 import chat.stoat.core.designsystem.resources.ic_timer_24dp
 import chat.stoat.core.designsystem.resources.ic_undo_24dp
@@ -347,6 +348,7 @@ object StoatIcons {
     val RemoveFromFolder = StoatIcon(Res.drawable.ic_folder_off_24dp, "folder.badge.minus")
     val RemoveReply = StoatIcon(Res.drawable.ic_close_24dp, "xmark")
     val Reorder = StoatIcon(Res.drawable.ic_drag_handle_24dp, "line.3.horizontal")
+    val Forward = StoatIcon(Res.drawable.ic_forward_24dp, "arrowshape.turn.up.right")
     val Reply = StoatIcon(Res.drawable.ic_reply_24dp, "arrowshape.turn.up.left")
     val Report = StoatIcon(Res.drawable.ic_report_24dp, "exclamationmark.circle")
     val ResetToDefault = StoatIcon(Res.drawable.ic_undo_24dp, "eraser.line.dashed")

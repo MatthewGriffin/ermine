@@ -521,6 +521,14 @@
 
     <string name="message_context_sheet_actions_copy">Copy</string>
     <string name="copy_text">Copy text</string>
+    <string name="forward">Forward</string>
+    <string name="forward_title">Forward to</string>
+    <string name="forward_search">Search chats</string>
+    <string name="forward_comment">Add a comment</string>
+    <string name="forward_sending">Sending…</string>
+    <string name="forward_done">Forwarded</string>
+    <string name="forward_failed">Couldn't forward to the chats that are still ticked</string>
+    <string name="forward_heading">Forwarded from **%1$s**</string>
     <string name="copy_image">Copy image</string>
     <string name="copy_image_done">Copied the image</string>
     <string name="copy_image_failed">Couldn't copy this image</string>

@@ -1,3 +1,8 @@
+## 1.2.0
+
+- Forward a message to other chats: open its menu, choose Forward, and pick one or more chats. You can add a comment, and pictures and files come along. Nobody mentioned in it gets notified again.
+- Code inside a quote no longer shows the signs of the quote.
+
 ## 1.1.0
 
 - Post as your own characters. Make them with your server's bot (send it `!help`), then pick one beside the message box, or start a message with its prefix. In servers, a role needs the Masquerade permission for this.

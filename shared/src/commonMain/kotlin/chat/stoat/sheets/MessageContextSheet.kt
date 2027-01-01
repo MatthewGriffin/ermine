@@ -52,6 +52,7 @@ import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.copied
+import chat.stoat.shared.resources.forward
 import chat.stoat.shared.resources.message_context_sheet_actions_copy
 import chat.stoat.shared.resources.message_context_sheet_actions_copy_failed_empty
 import chat.stoat.shared.resources.message_context_sheet_actions_copy_id
@@ -84,6 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 fun MessageContextSheet(
     messageId: String,
     onHideSheet: suspend () -> Unit,
+    onForward: () -> Unit,
     onReportMessage: () -> Unit
 ) {
     val copiedText = stringResource(Res.string.copied)
@@ -352,6 +354,26 @@ fun MessageContextSheet(
                 coroutineScope.launch {
                     UiCallbacks.replyToMessage(messageId)
                     onHideSheet()
+                }
+            }
+        )
+
+        SheetButton(
+            leadingContent = {
+                Icon(
+                    painter = StoatIcons.Forward.painter(),
+                    contentDescription = null
+                )
+            },
+            headlineContent = {
+                Text(
+                    text = stringResource(Res.string.forward),
+                )
+            },
+            onClick = {
+                coroutineScope.launch {
+                    onHideSheet()
+                    onForward()
                 }
             }
         )

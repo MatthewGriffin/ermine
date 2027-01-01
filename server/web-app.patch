@@ -120,6 +120,33 @@ index 3f6ed0ac..93a9beb2 100644
            <ContextMenuButton icon={MdClose} onClick={deleteMessage} destructive>
              <Trans>Cancel message</Trans>
            </ContextMenuButton>
+diff --git a/packages/client/components/app/menus/MessageContextMenu.tsx b/packages/client/components/app/menus/MessageContextMenu.tsx
+index b6ed0497..28251916 100644
+--- a/packages/client/components/app/menus/MessageContextMenu.tsx
++++ b/packages/client/components/app/menus/MessageContextMenu.tsx
+@@ -16,6 +16,7 @@ import MdDeleteSweep from "@material-design-icons/svg/outlined/delete_sweep.svg?
+ import MdDownload from "@material-design-icons/svg/outlined/download.svg?component-solid";
+ import MdEdit from "@material-design-icons/svg/outlined/edit.svg?component-solid";
+ import MdEmojiEmotions from "@material-design-icons/svg/outlined/emoji_emotions.svg?component-solid";
++import MdForward from "@material-design-icons/svg/outlined/forward.svg?component-solid";
+ import MdLink from "@material-design-icons/svg/outlined/link.svg?component-solid";
+ import MdMarkChatUnread from "@material-design-icons/svg/outlined/mark_chat_unread.svg?component-solid";
+ import MdOpenInNew from "@material-design-icons/svg/outlined/open_in_new.svg?component-solid";
+@@ -292,6 +293,14 @@ export function MessageContextMenu(props: {
+             <Trans>Reply</Trans>
+           </ContextMenuButton>
+         </Show>
++        <ContextMenuButton
++          icon={MdForward}
++          onClick={() =>
++            openModal({ type: "forward_message", message: props.message! })
++          }
++        >
++          <Trans>Forward</Trans>
++        </ContextMenuButton>
+         <ContextMenuButton icon={MdMarkChatUnread} onClick={markAsUnread}>
+           <Trans>Mark as unread</Trans>
+         </ContextMenuButton>
 diff --git a/packages/client/components/auth/src/AuthPage.tsx b/packages/client/components/auth/src/AuthPage.tsx
 index dbd82251..5fd5284d 100644
 --- a/packages/client/components/auth/src/AuthPage.tsx
@@ -5760,10 +5787,10 @@ index 89a42ede..31b8c09b 100644
            icon = (message.systemMessage as MessagePinnedSystemMessage).by
              ?.avatarURL;
 diff --git a/packages/client/components/common/index.tsx b/packages/client/components/common/index.tsx
-index d989b053..a5b5f2e1 100644
+index d989b053..103ed3e5 100644
 --- a/packages/client/components/common/index.tsx
 +++ b/packages/client/components/common/index.tsx
-@@ -2,4 +2,22 @@ export * from "./Device";
+@@ -2,4 +2,27 @@ export * from "./Device";
  export { getChannelIcon } from "./lib/channels";
  export { debounce } from "./lib/debounce";
  export { default as CONFIGURATION } from "./lib/env";
@@ -5786,6 +5813,11 @@ index d989b053..a5b5f2e1 100644
 +  speakerIn,
 +  spoken,
 +} from "./lib/characters";
++export {
++  chatsToForwardTo,
++  forwardMessage,
++  forwardedText,
++} from "./lib/forwarding";
 diff --git a/packages/client/components/common/lib/characters.ts b/packages/client/components/common/lib/characters.ts
 new file mode 100644
 index 00000000..370777da
@@ -5912,6 +5944,138 @@ index 00000000..370777da
 +    content: tagged?.said ?? content,
 +    masquerade: { name: character.name, avatar: characterAvatar(character) },
 +  };
++}
+diff --git a/packages/client/components/common/lib/forwarding.ts b/packages/client/components/common/lib/forwarding.ts
+new file mode 100644
+index 00000000..92f51355
+--- /dev/null
++++ b/packages/client/components/common/lib/forwarding.ts
+@@ -0,0 +1,126 @@
++import type { Channel, Client, File, Message } from "stoat.js";
++
++/** What servers take in one message, unless they're set up differently */
++const MESSAGE_LENGTH = 2000;
++
++const ID = "([0-9A-HJKMNP-TV-Z]{26})";
++
++/** The text with names instead of mentions, as nobody should be notified again */
++function plainText(client: Client, message: Message) {
++  return (message.content ?? "")
++    .replace(new RegExp(`<@${ID}>`, "g"), (all, id) => {
++      const name =
++        message.server?.getMember(id)?.displayName ??
++        client.users.get(id)?.displayName;
++      return name ? `@${name}` : all;
++    })
++    .replace(new RegExp(`<%${ID}>`, "g"), (all, id) => {
++      const name = message.server?.roles.get(id)?.name;
++      return name ? `@${name}` : all;
++    })
++    .replace(new RegExp(`<#${ID}>`, "g"), (all, id) => {
++      const name = client.channels.get(id)?.name;
++      return name ? `#${name}` : all;
++    })
++    .replace(/@(?=everyone|online)/g, "@\u200b");
++}
++
++/** The messages that pass on a text as a quote. More than one if it doesn't fit */
++export function forwardedText(
++  heading: string,
++  text: string,
++  comment: string,
++  limit = MESSAGE_LENGTH,
++) {
++  const lines = text.trim()
++    ? text
++        .trim()
++        .split("\n")
++        .flatMap((line) => {
++          const parts = [];
++          for (let at = 0; at < line.length; at += limit / 2)
++            parts.push(line.slice(at, at + limit / 2));
++          return parts.length ? parts : [" "];
++        })
++    : [];
++
++  const messages: string[] = [];
++  const note = comment.trim();
++  let current = note ? `${note}\n\n> ${heading}` : `> ${heading}`;
++  if (current.length > limit) {
++    messages.push(note);
++    current = `> ${heading}`;
++  }
++
++  for (const line of lines) {
++    // An empty line in between, or both become one
++    const next = current.endsWith(heading)
++      ? `${current}\n>\n> ${line}`
++      : `${current}\n> ${line}`;
++    if (next.length > limit) {
++      messages.push(current);
++      current = `> ${line}`;
++    } else {
++      current = next;
++    }
++  }
++
++  return [...messages, current];
++}
++
++/** The chats the user can write in, with the latest first */
++export const chatsToForwardTo = (client: Client) =>
++  client.channels
++    .filter(
++      (channel) =>
++        (channel.type !== "DirectMessage" || channel.active) &&
++        channel.havePermission("SendMessage"),
++    )
++    .toSorted((a, b) =>
++      (b.lastMessageId ?? "").localeCompare(a.lastMessageId ?? ""),
++    );
++
++async function useAgain(client: Client, mediaUrl: string, file: File) {
++  const [header, value] = client.authenticationHeader;
++  const options = { method: "POST", headers: { [header]: value } };
++
++  const copy = await fetch(`${mediaUrl}/attachments/${file.id}`, options);
++  if (copy.ok) return ((await copy.json()) as { id: string }).id;
++
++  // Only our own file server can do that. Others need the file once more
++  const original = await fetch(file.originalUrl);
++  if (!original.ok) throw new Error(`Couldn't get ${file.filename}`);
++  const body = new FormData();
++  body.set("file", await original.blob(), file.filename);
++  const upload = await fetch(`${mediaUrl}/attachments`, { ...options, body });
++  if (!upload.ok) throw new Error(`Couldn't upload ${file.filename}`);
++  return ((await upload.json()) as { id: string }).id;
++}
++
++/** Send a message to another chat too */
++export async function forwardMessage(
++  client: Client,
++  message: Message,
++  channel: Channel,
++  mediaUrl: string,
++  heading: string,
++  comment: string,
++) {
++  const wasUnread = channel.unread;
++  const attachments: string[] = [];
++  for (const file of message.attachments ?? [])
++    attachments.push(await useAgain(client, mediaUrl, file));
++
++  const texts = forwardedText(heading, plainText(client, message), comment);
++  for (const [index, content] of texts.entries())
++    await channel.sendMessage({
++      content,
++      attachments:
++        index === texts.length - 1 && attachments.length
++          ? attachments
++          : undefined,
++    });
++
++  // Or it would count as unread because of the user's own message
++  if (!wasUnread) channel.ack();
 +}
 diff --git a/packages/client/components/common/lib/serverMedia.ts b/packages/client/components/common/lib/serverMedia.ts
 new file mode 100644
@@ -6098,6 +6262,201 @@ index 5eb9632c..847eb25c 100644
          fallback={
            <LinkComponent
              {...remoteProps}
+diff --git a/packages/client/components/modal/modals.tsx b/packages/client/components/modal/modals.tsx
+index b3738732..c78828a8 100644
+--- a/packages/client/components/modal/modals.tsx
++++ b/packages/client/components/modal/modals.tsx
+@@ -5,6 +5,7 @@ import { IS_DEV } from "@revolt/client";
+ import { type ActiveModal } from ".";
+ import { AddBotModal } from "./modals/AddBot";
+ import { AddFriendModal } from "./modals/AddFriend";
++import { ForwardMessageModal } from "./modals/ForwardMessage";
+ import { AddMembersToGroupModal } from "./modals/AddMembersToGroup";
+ import { BanMemberModal } from "./modals/BanMember";
+ import { BanNonMemberModal } from "./modals/BanNonMember";
+@@ -98,6 +99,8 @@ export function RenderModal(props: ActiveModal & { onClose: () => void }) {
+       return <BanNonMemberModal {...modalProps} />;
+     case "changelog":
+       return <ChangelogModal {...modalProps} />;
++    case "forward_message":
++      return <ForwardMessageModal {...modalProps} />;
+     case "add_members_to_group":
+       return <AddMembersToGroupModal {...modalProps} />;
+     case "channel_info":
+diff --git a/packages/client/components/modal/modals/ForwardMessage.tsx b/packages/client/components/modal/modals/ForwardMessage.tsx
+new file mode 100644
+index 00000000..2974140a
+--- /dev/null
++++ b/packages/client/components/modal/modals/ForwardMessage.tsx
+@@ -0,0 +1,153 @@
++import { createFormControl, createFormGroup } from "solid-forms";
++import { Show, createMemo, createSignal } from "solid-js";
++
++import { Trans, useLingui } from "@lingui/solid/macro";
++
++import { useClient } from "@revolt/client";
++import { chatsToForwardTo, forwardMessage } from "@revolt/common";
++import { useInstance } from "@revolt/instance";
++import {
++  Avatar,
++  Column,
++  Dialog,
++  DialogProps,
++  Form2,
++  Row,
++  TextField,
++  useSnackbar,
++} from "@revolt/ui";
++
++import { useModals } from "..";
++import { Modals } from "../types";
++
++/**
++ * Send a message to other chats too
++ */
++export function ForwardMessageModal(
++  props: DialogProps & Modals & { type: "forward_message" },
++) {
++  const { t } = useLingui();
++  const client = useClient();
++  const instance = useInstance();
++  const snackbar = useSnackbar();
++  const { showError } = useModals();
++
++  const group = createFormGroup({
++    chats: createFormControl([] as string[], { required: true }),
++    comment: createFormControl(""),
++  });
++
++  // The order shouldn't change while this is open
++  const all = chatsToForwardTo(client()).map((channel) => ({
++    channel,
++    name:
++      channel.type === "SavedMessages"
++        ? t`Saved Notes`
++        : (channel.displayName ?? channel.name ?? ""),
++  }));
++
++  async function onSubmit() {
++    const author = props.message.username ?? t`Unknown User`;
++    try {
++      for (const id of [...group.controls.chats.value]) {
++        await forwardMessage(
++          client(),
++          props.message,
++          client().channels.get(id)!,
++          instance.mediaUrl,
++          t`Forwarded from **${author}**`,
++          group.controls.comment.value,
++        );
++        // So that another try doesn't send it there twice
++        group.controls.chats.setValue(
++          group.controls.chats.value.filter((chat) => chat !== id),
++        );
++      }
++
++      snackbar.show({ message: t`Forwarded` });
++      props.onClose();
++    } catch (err) {
++      showError(err);
++    }
++  }
++
++  const [filter, setFilter] = createSignal("");
++
++  const chats = createMemo(() => {
++    const search = filter().trim().toLowerCase();
++    return all
++      .filter(
++        ({ channel, name }) =>
++          name.toLowerCase().includes(search) ||
++          channel.server?.name.toLowerCase().includes(search),
++      )
++      .map((item) => ({ item, value: item.channel.id }));
++  });
++
++  const submit = Form2.useSubmitHandler(group, onSubmit);
++
++  return (
++    <Dialog
++      minWidth={420}
++      show={props.show}
++      onClose={props.onClose}
++      title={<Trans>Forward to</Trans>}
++      actions={[
++        { text: <Trans>Close</Trans> },
++        {
++          text: <Trans>Forward</Trans>,
++          onClick: () => {
++            submit(new Event("submit"));
++            return false;
++          },
++          isDisabled: !Form2.canSubmit(group),
++        },
++      ]}
++      isDisabled={group.isPending}
++    >
++      <form onSubmit={submit}>
++        <Column>
++          <TextField
++            value={filter()}
++            variant="filled"
++            placeholder={t`Search chats`}
++            onInput={(e) => setFilter(e.currentTarget.value)}
++          />
++
++          <Form2.VirtualSelect
++            items={chats()}
++            control={group.controls.chats}
++            selectHeight="280px"
++            multiple
++          >
++            {(item) => (
++              <Row align>
++                <Avatar
++                  src={
++                    item.channel.recipient?.avatarURL ??
++                    item.channel.iconURL ??
++                    item.channel.server?.iconURL
++                  }
++                  fallback={item.name}
++                  size={24}
++                />{" "}
++                <span>{item.name}</span>
++                <Show when={item.channel.server}>
++                  <span style={{ opacity: 0.7 }}>
++                    {item.channel.server!.name}
++                  </span>
++                </Show>
++              </Row>
++            )}
++          </Form2.VirtualSelect>
++
++          <Form2.TextField
++            name="comment"
++            control={group.controls.comment}
++            label={t`Add a comment`}
++          />
++        </Column>
++      </form>
++    </Dialog>
++  );
++}
+diff --git a/packages/client/components/modal/types.ts b/packages/client/components/modal/types.ts
+index 726b69b8..fe5ff207 100644
+--- a/packages/client/components/modal/types.ts
++++ b/packages/client/components/modal/types.ts
+@@ -43,6 +43,10 @@ export type Modals =
+       client: Client;
+       group: Channel;
+     }
++  | {
++      type: "forward_message";
++      message: Message;
++    }
+   | {
+       type: "ban_member";
+       member: ServerMember;
 diff --git a/packages/client/components/rtc/VoiceProcessor.ts b/packages/client/components/rtc/VoiceProcessor.ts
 index 182108b2..abeea6d2 100644
 --- a/packages/client/components/rtc/VoiceProcessor.ts

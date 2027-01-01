@@ -97,6 +97,15 @@ suspend fun discardUpload(id: String, tag: String) {
     }
 }
 
+/** Uses the message attachment [id] for another message, without uploading it again. Null if the server can't do that. */
+suspend fun copyUpload(id: String): String? {
+    val response = StoatHttp.post("$STOAT_FILES/attachments/$id") {
+        header(StoatAPI.TOKEN_HEADER_NAME, StoatAPI.sessionToken)
+    }
+    if (!response.status.isSuccess()) return null
+    return runCatching { StoatJson.decodeFromString(AutumnId.serializer(), response.bodyAsText()).id }.getOrNull()
+}
+
 private class UploadTooSoonException(val waitMillis: Long) : Exception()
 
 @Serializable

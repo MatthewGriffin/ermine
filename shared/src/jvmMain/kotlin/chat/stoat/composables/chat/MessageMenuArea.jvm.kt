@@ -36,6 +36,7 @@ import chat.stoat.platform.rememberPictureCopier
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.copy_image
 import chat.stoat.shared.resources.copy_text
+import chat.stoat.shared.resources.forward
 import chat.stoat.shared.resources.media_viewer_more
 import chat.stoat.shared.resources.message_context_sheet_actions_copy
 import chat.stoat.shared.resources.message_context_sheet_actions_copy_link
@@ -71,6 +72,7 @@ actual fun MessageMenuArea(
     message: Message,
     canReply: Boolean,
     onReply: () -> Unit,
+    onForward: () -> Unit,
     onMore: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -126,6 +128,7 @@ actual fun MessageMenuArea(
                     item(label, StoatIcons.Copy) { copy(text) }
                 }
                 if (canReply) item(Res.string.message_context_sheet_actions_reply, StoatIcons.Reply, onReply)
+                item(Res.string.forward, StoatIcons.Forward, onForward)
                 item(Res.string.message_context_sheet_actions_copy_link, StoatIcons.CopyLink) { copy(webLinkTo(message)) }
                 item(Res.string.media_viewer_more, StoatIcons.MoreOptions, onMore)
             }

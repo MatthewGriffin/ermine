@@ -688,7 +688,7 @@ index 1b9678c..f93975e 100644
  tower-http = { workspace = true, features = ["catch-panic", "cors"] }
  
 diff --git a/crates/services/autumn/src/api.rs b/crates/services/autumn/src/api.rs
-index 74afb49..2e268e4 100644
+index 74afb49..8c0f0e2 100644
 --- a/crates/services/autumn/src/api.rs
 +++ b/crates/services/autumn/src/api.rs
 @@ -10,7 +10,7 @@ use axum::{
@@ -735,7 +735,7 @@ index 74afb49..2e268e4 100644
 +                .layer(DefaultBodyLimit::disable()),
          )
 -        .route("/:tag/:file_id", get(fetch_preview))
-+        .route("/:tag/:file_id", get(fetch_preview).delete(discard_upload))
++        .route("/:tag/:file_id", get(fetch_preview).post(copy_file).delete(discard_upload))
          .route("/:tag/:file_id/:file_name", get(fetch_file))
          .route("/mod/:tag/:file_id/:file_name", get(fetch_file_mod))
          .layer(cors)
@@ -750,16 +750,12 @@ index 74afb49..2e268e4 100644
  }
  
  /// Successful upload response
-@@ -183,12 +186,61 @@ pub struct UploadResponse {
+@@ -183,12 +186,109 @@ pub struct UploadResponse {
  async fn upload_file(
      State(db): State<Database>,
      wide_context: WideContextRepository,
--    user: User,
--    Path(tag): Path<Tag>,
--    TypedMultipart(UploadPayload { mut file }): TypedMultipart<UploadPayload>,
 +    upload: LimitedUpload,
- ) -> Result<Json<UploadResponse>> {
--    wide_context.add("user_id", user.id.clone());
++) -> Result<Json<UploadResponse>> {
 +    wide_context.add("user_id", upload.user.id.clone());
 +
 +    // This function stops when the sender goes away. The work must not, or it leaves half a file behind.
@@ -803,7 +799,58 @@ index 74afb49..2e268e4 100644
 +    db.discard_attachment(&file_id, &user.id).await?;
 +    Ok(StatusCode::NO_CONTENT)
 +}
++
++/// Use a file again
++///
++/// A file belongs to one message. This gives the same file to another one, without uploading it again.
++#[utoipa::path(
++    post,
++    path = "/{tag}/{file_id}",
++    responses(
++        (status = 200, description = "Copied", body = UploadResponse),
++        (status = 404, description = "No such file")
++    ),
++    params(
++        ("tag" = Tag, Path, description = "Tag it was uploaded to"),
++        ("file_id" = String, Path, description = "File identifier")
++    ),
++    security(
++        ("session_token" = []),
++        ("bot_token" = [])
++    )
++)]
++async fn copy_file(
++    State(db): State<Database>,
+     user: User,
+-    Path(tag): Path<Tag>,
+-    TypedMultipart(UploadPayload { mut file }): TypedMultipart<UploadPayload>,
++    Path((tag, file_id)): Path<(Tag, String)>,
+ ) -> Result<Json<UploadResponse>> {
+-    wide_context.add("user_id", user.id.clone());
++    // Everything else, such as avatars, has its own limits
++    if !matches!(tag, Tag::attachments) {
++        return Err(create_error!(NotFound));
++    }
  
++    let tag: &'static str = tag.into();
++    let file = db.fetch_attachment(tag, &file_id).await?;
++    if file.deleted.unwrap_or_default() || file.reported.unwrap_or_default() {
++        return Err(create_error!(NotFound));
++    }
++
++    let hash = file.hash.as_deref().ok_or_else(|| create_error!(NotFound))?;
++    let hash = db.fetch_attachment_hash(hash).await?;
++    // Not stored yet
++    if hash.iv.is_empty() {
++        return Err(create_error!(NotFound));
++    }
++
++    let id = nanoid::nanoid!(42);
++    db.insert_attachment(&hash.into_file(id.clone(), tag.to_owned(), file.filename, user.id))
++        .await?;
++    Ok(Json(UploadResponse { id }))
++}
++
 +async fn store_upload(
 +    db: &Database,
 +    LimitedUpload {
@@ -816,7 +863,7 @@ index 74afb49..2e268e4 100644
      // Fetch configuration
      let config = config().await;
  
-@@ -196,7 +248,20 @@ async fn upload_file(
+@@ -196,7 +296,20 @@ async fn upload_file(
      let now = Instant::now();
  
      // Extract the filename, or give it a generic name
@@ -838,7 +885,7 @@ index 74afb49..2e268e4 100644
  
      // Load file to memory
      let mut buf = Vec::<u8>::new();
-@@ -210,13 +275,6 @@ async fn upload_file(
+@@ -210,13 +323,6 @@ async fn upload_file(
          return Err(create_error!(FileTooSmall));
      }
  
@@ -852,7 +899,7 @@ index 74afb49..2e268e4 100644
      if original_file_size > size_limit {
          return Err(create_error!(FileTooLarge { max: size_limit }));
      }
-@@ -248,11 +306,13 @@ async fn upload_file(
+@@ -248,11 +354,13 @@ async fn upload_file(
          return Err(create_error!(FileTypeNotAllowed));
      }
  
@@ -871,7 +918,7 @@ index 74afb49..2e268e4 100644
  
      // Determine metadata for the file
      let metadata = generate_metadata(&file.contents, mime_type);
-@@ -263,11 +323,10 @@ async fn upload_file(
+@@ -263,11 +371,10 @@ async fn upload_file(
      }
  
      // Find an existing hash and use that if possible
@@ -887,7 +934,7 @@ index 74afb49..2e268e4 100644
              let tag: &'static str = tag.into();
              db.insert_attachment(&file_hash.into_file(
                  id.clone(),
-@@ -279,10 +338,8 @@ async fn upload_file(
+@@ -279,10 +386,8 @@ async fn upload_file(
  
              return Ok(Json(UploadResponse { id }));
          }
@@ -900,7 +947,7 @@ index 74afb49..2e268e4 100644
      };
  
      // Strip metadata
-@@ -307,17 +364,17 @@ async fn upload_file(
+@@ -307,17 +412,17 @@ async fn upload_file(
      let process_ratio = new_file_size as f32 / original_file_size as f32;
      let time_to_process = Instant::now() - now;
  
@@ -921,7 +968,7 @@ index 74afb49..2e268e4 100644
          iv: String::new(), // indicates file is not uploaded yet
  
          metadata,
-@@ -347,6 +404,33 @@ async fn upload_file(
+@@ -347,6 +452,33 @@ async fn upload_file(
      Ok(Json(UploadResponse { id }))
  }
  
@@ -955,7 +1002,7 @@ index 74afb49..2e268e4 100644
  /// Check whether the given image dimensions satisfy the configured file limits.
  fn image_within_limits(width: usize, height: usize, limits: &FilesLimit) -> bool {
      width <= limits.max_pixel_side
-@@ -361,7 +445,7 @@ pub static CACHE_CONTROL: &str = "public, max-age=604800, must-revalidate";
+@@ -361,7 +493,7 @@ pub static CACHE_CONTROL: &str = "public, max-age=604800, must-revalidate";
  
  /// Outcome of parsing a `Range` request header
  #[derive(Debug, PartialEq, Eq)]
@@ -964,7 +1011,7 @@ index 74afb49..2e268e4 100644
      /// No usable range (absent, malformed, or multi-range): serve the whole file with 200
      Full,
      /// Inclusive byte range to serve with 206
-@@ -371,7 +455,7 @@ enum ByteRange {
+@@ -371,7 +503,7 @@ enum ByteRange {
  }
  
  /// Parse a single `bytes=` range per RFC 9110 §14
@@ -973,7 +1020,7 @@ index 74afb49..2e268e4 100644
      let Some(spec) = header.and_then(|h| h.trim().strip_prefix("bytes=")) else {
          return ByteRange::Full;
      };
-@@ -443,8 +527,9 @@ fn serve_bytes(
+@@ -443,8 +575,9 @@ fn serve_bytes(
      };
  
      let base = [
@@ -984,7 +1031,7 @@ index 74afb49..2e268e4 100644
          (header::CACHE_CONTROL, cache_control.to_owned()),
          (header::ACCEPT_RANGES, "bytes".to_owned()),
      ];
-@@ -560,6 +645,13 @@ async fn fetch_preview(
+@@ -560,6 +693,13 @@ async fn fetch_preview(
          retrieve_file_by_hash(&hash).await?
      };
  
@@ -998,7 +1045,7 @@ index 74afb49..2e268e4 100644
      // Read image and create thumbnail
      let data = create_thumbnail(
          decode_image(&mut Cursor::new(data), &file.content_type)?,
-@@ -580,7 +672,7 @@ async fn fetch_preview(
+@@ -580,7 +720,7 @@ async fn fetch_preview(
  
  /// Fetch original file
  ///
@@ -1007,7 +1054,7 @@ index 74afb49..2e268e4 100644
  ///
  /// Using `original` as the file name parameter will redirect you to the original file.
  #[utoipa::path(
-@@ -631,6 +723,9 @@ async fn fetch_file(
+@@ -631,6 +771,9 @@ async fn fetch_file(
      }
  
      let hash = file.as_hash(&db).await?;
@@ -1017,7 +1064,7 @@ index 74afb49..2e268e4 100644
      let data = retrieve_file_by_hash(&hash).await?;
  
      Ok(serve_bytes(data, &method, &headers, hash.content_type, CACHE_CONTROL))
-@@ -685,6 +780,9 @@ async fn fetch_file_mod(
+@@ -685,6 +828,9 @@ async fn fetch_file_mod(
      }
  
      let hash = file.as_hash(&db).await?;
@@ -1027,7 +1074,7 @@ index 74afb49..2e268e4 100644
      let data = retrieve_file_by_hash(&hash).await?;
  
      Ok(serve_bytes(
-@@ -719,6 +817,24 @@ mod tests {
+@@ -719,6 +865,24 @@ mod tests {
          assert!(image_within_limits(6324, 6324, &limits));
      }
  

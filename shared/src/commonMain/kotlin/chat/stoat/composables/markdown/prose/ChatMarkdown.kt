@@ -38,8 +38,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import chat.stoat.api.StoatAPI
-import chat.stoat.api.internals.isUlid
 import chat.stoat.api.internals.EmojiStore
+import chat.stoat.api.internals.isUlid
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.theme.FragmentMono
 import chat.stoat.core.designsystem.theme.LocalThemeIsDark
@@ -59,12 +59,13 @@ import chat.stoat.markdown.USER_MENTION_ELEMENT_TYPE
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.ToastDuration
 import chat.stoat.platform.show
-import chat.stoat.ui.colour.parseSolidColour
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.link_type_no_intent
+import chat.stoat.ui.colour.parseSolidColour
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCode
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import com.mikepenz.markdown.m3.Markdown
@@ -78,6 +79,7 @@ import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
 import io.ratex.compose.RaTeX
 import kotlinx.coroutines.launch
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.getTextInNode
@@ -666,7 +668,13 @@ fun ChatMarkdown(
                     )
                 },
                 codeFence = {
-                    MarkdownHighlightedCodeFence(
+                    val quoted = codeInQuote(it.content, it.node)
+                    if (quoted != null) MarkdownHighlightedCode(
+                        code = quoted.second,
+                        language = quoted.first,
+                        highlightsBuilder = highlightsBuilder,
+                        style = it.typography.code,
+                    ) else MarkdownHighlightedCodeFence(
                         content = it.content,
                         node = it.node,
                         highlightsBuilder = highlightsBuilder,
@@ -676,4 +684,15 @@ fun ChatMarkdown(
             modifier = modifier,
         )
     }
+}
+
+private val QUOTE_SIGNS = Regex("^( {0,3}> ?)+")
+
+/** The language and the code of a block in a quote, which would show the signs of the quote on each line. */
+internal fun codeInQuote(content: String, node: ASTNode): Pair<String?, String>? {
+    if (generateSequence(node.parent) { it.parent }.none { it.type == MarkdownElementTypes.BLOCK_QUOTE }) return null
+    val lines = content.substring(node.startOffset, node.endOffset).lines().map { it.replace(QUOTE_SIGNS, "") }
+    val fence = lines.first().trim().takeWhile { it == '`' || it == '~' }
+    val code = if (lines.size > 1 && lines.last().trim().startsWith(fence)) lines.drop(1).dropLast(1) else lines.drop(1)
+    return lines.first().trim().removePrefix(fence).trim().ifEmpty { null } to code.joinToString("\n")
 }

@@ -30,7 +30,7 @@ fun namesForIds(
 }
 
 /** The text of a [message] as people see it, with [content] in place of its own if given. */
-fun textWithNames(message: Message, content: String = message.content.orEmpty(), unknown: String? = null): String {
+fun textWithNames(message: Message, content: String = message.content.orEmpty(), unknown: String? = null, keepEmoji: Boolean = false): String {
     val server = StoatAPI.channelCache[message.channel]?.server
     return namesForIds(
         content,
@@ -40,7 +40,7 @@ fun textWithNames(message: Message, content: String = message.content.orEmpty(),
         },
         role = { id -> StoatAPI.serverCache[server]?.roles?.get(id)?.name },
         channel = { id -> StoatAPI.channelCache[id]?.name },
-        emoji = { id -> StoatAPI.emojiCache[id]?.name },
+        emoji = { id -> if (keepEmoji) id else StoatAPI.emojiCache[id]?.name },
         unknown = unknown,
     )
 }

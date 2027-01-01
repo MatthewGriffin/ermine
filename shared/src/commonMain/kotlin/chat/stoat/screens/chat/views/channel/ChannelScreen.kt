@@ -131,9 +131,9 @@ import chat.stoat.composables.chat.DateDivider
 import chat.stoat.composables.chat.Message
 import chat.stoat.composables.chat.MessageField
 import chat.stoat.composables.chat.MessageMenuArea
+import chat.stoat.composables.chat.ReceiveDroppedFiles
 import chat.stoat.composables.chat.SpeakerButton
 import chat.stoat.composables.chat.SystemMessage
-import chat.stoat.composables.chat.ReceiveDroppedFiles
 import chat.stoat.composables.emoji.ComposerPicker
 import chat.stoat.composables.emoji.ComposerPickerButtons
 import chat.stoat.composables.emoji.ComposerPickerTab
@@ -183,10 +183,10 @@ import chat.stoat.shared.resources.file_picker_chip_camera_none_installed
 import chat.stoat.shared.resources.file_picker_chip_documents
 import chat.stoat.shared.resources.file_picker_chip_photo_picker
 import chat.stoat.shared.resources.menu
-import chat.stoat.shared.resources.message_not_sent_edit
 import chat.stoat.shared.resources.message_field_editing_message
 import chat.stoat.shared.resources.message_field_editing_message_cancel_alt
 import chat.stoat.shared.resources.message_jump_failed
+import chat.stoat.shared.resources.message_not_sent_edit
 import chat.stoat.shared.resources.retry
 import chat.stoat.shared.resources.scroll_to_bottom
 import chat.stoat.shared.resources.spark_keyboard_shortcuts
@@ -197,6 +197,7 @@ import chat.stoat.shared.resources.sticker_send_failed
 import chat.stoat.shared.resources.unknown
 import chat.stoat.shared.resources.voice_start_call
 import chat.stoat.sheets.ChannelInfoSheet
+import chat.stoat.sheets.ForwardSheet
 import chat.stoat.sheets.MessageContextSheet
 import chat.stoat.sheets.ReactSheet
 import chat.stoat.voice.VoiceCalls
@@ -902,6 +903,19 @@ fun ChannelScreen(
 
     var messageContextSheetShown by remember { mutableStateOf(false) }
     var messageContextSheetTarget by remember { mutableStateOf("") }
+    var messageToForward by remember { mutableStateOf<chat.stoat.core.model.schemas.Message?>(null) }
+    messageToForward?.let { message ->
+        val forwardSheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
+        ModalBottomSheet(sheetState = forwardSheetState, onDismissRequest = { messageToForward = null }) {
+            ForwardSheet(message) {
+                forwardSheetState.hide()
+                messageToForward = null
+            }
+        }
+    }
     if (messageContextSheetShown) {
         val messageContextSheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
@@ -920,6 +934,7 @@ fun ChannelScreen(
                     messageContextSheetState.hide()
                     messageContextSheetShown = false
                 },
+                onForward = { messageToForward = StoatAPI.messageCache[messageContextSheetTarget] },
                 onReportMessage = {
                     scope.launch {
                         ActionChannel.send(Action.ReportMessage(messageContextSheetTarget))
@@ -1253,6 +1268,7 @@ fun ChannelScreen(
                                                         message = item.message,
                                                         canReply = channelPermissions has PermissionBit.SendMessage,
                                                         onReply = { item.message.id?.let { scope.launch { viewModel.addReplyTo(it) } } },
+                                                        onForward = { messageToForward = item.message },
                                                         onMore = {
                                                             messageContextSheetTarget = item.message.id.orEmpty()
                                                             messageContextSheetShown = true
