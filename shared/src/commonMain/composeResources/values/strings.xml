@@ -530,6 +530,12 @@
     <string name="forward_failed">Couldn't forward to the chats that are still ticked</string>
     <string name="forward_heading">Forwarded from **%1$s**</string>
     <string name="copy_image">Copy image</string>
+    <string name="copy_plain_text">Copy text without formatting</string>
+    <string name="shortcuts_copy_menu">Copy options of a message</string>
+    <string name="copy_file_link">Copy file link</string>
+    <string name="copy_message_link">Copy message link</string>
+    <string name="copy_message_id">Copy message ID</string>
+    <string name="copy_user_id">Copy user ID</string>
     <string name="copy_image_done">Copied the image</string>
     <string name="copy_image_failed">Couldn't copy this image</string>
     <string name="message_context_sheet_actions_copy_failed_empty">Message is empty, nothing to copy</string>

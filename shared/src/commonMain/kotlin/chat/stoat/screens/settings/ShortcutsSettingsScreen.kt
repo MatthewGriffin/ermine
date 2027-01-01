@@ -34,6 +34,7 @@ import chat.stoat.shared.resources.keyboard_shortcut_messaging_send_message
 import chat.stoat.shared.resources.settings_shortcuts
 import chat.stoat.shared.resources.shortcuts_close
 import chat.stoat.shared.resources.shortcuts_copy
+import chat.stoat.shared.resources.shortcuts_copy_menu
 import chat.stoat.shared.resources.shortcuts_elsewhere
 import chat.stoat.shared.resources.shortcuts_leave_full_screen
 import chat.stoat.shared.resources.shortcuts_paste
@@ -52,6 +53,7 @@ private val desktopMessaging = listOf(
 )
 private val desktopElsewhere = listOf(
     Shortcut(Res.string.shortcuts_copy, "Ctrl", "C"),
+    Shortcut(Res.string.shortcuts_copy_menu, "Shift", "Right click"),
     Shortcut(Res.string.shortcuts_leave_full_screen, "Esc"),
     Shortcut(Res.string.shortcuts_close, "Esc"),
 )

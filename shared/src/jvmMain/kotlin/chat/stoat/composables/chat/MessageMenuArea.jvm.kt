@@ -25,11 +25,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import chat.stoat.api.StoatAPI
+import chat.stoat.api.internals.originalUrl
+import chat.stoat.composables.markdown.withoutFormatting
 import chat.stoat.core.designsystem.icons.StoatIcon
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
@@ -37,8 +40,13 @@ import chat.stoat.core.model.schemas.Message
 import chat.stoat.platform.plainTextClipEntry
 import chat.stoat.platform.rememberPictureCopier
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.copy_file_link
 import chat.stoat.shared.resources.copy_image
+import chat.stoat.shared.resources.copy_message_id
+import chat.stoat.shared.resources.copy_message_link
+import chat.stoat.shared.resources.copy_plain_text
 import chat.stoat.shared.resources.copy_text
+import chat.stoat.shared.resources.copy_user_id
 import chat.stoat.shared.resources.media_viewer_more
 import chat.stoat.shared.resources.message_context_sheet_actions_copy
 import chat.stoat.shared.resources.message_context_sheet_actions_delete
@@ -81,6 +89,7 @@ actual fun MessageMenuArea(
     onMore: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    var isCopyMenu by remember { mutableStateOf(false) }
     var openAt by remember { mutableStateOf<Offset?>(null) }
     val selected = remember { SelectedText() }
     val clipboard = LocalClipboard.current
@@ -102,6 +111,7 @@ actual fun MessageMenuArea(
                     if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
                         event.changes.forEach { it.consume() }
                         picture.url = null
+                        isCopyMenu = event.keyboardModifiers.isShiftPressed
                         openAt = event.changes.first().position
                     }
                 }
@@ -134,6 +144,21 @@ actual fun MessageMenuArea(
 
                 val text = selected.get() ?: textWithNames(message).ifEmpty { null }
                 val pictureUrl = picture.url
+                if (isCopyMenu) {
+                    if (text != null) item(Res.string.copy_text, StoatIcons.Copy) { copy(text) }
+                    // Only worth offering if there's a difference
+                    text?.let(::withoutFormatting)?.takeIf { it.isNotEmpty() && it != text.trim() }?.let { plain ->
+                        item(Res.string.copy_plain_text, StoatIcons.Copy) { copy(plain) }
+                    }
+                    if (pictureUrl != null) item(Res.string.copy_image, StoatIcons.Copy) { copyPicture(pictureUrl) }
+                    val fileUrl = pictureUrl ?: message.attachments?.singleOrNull()?.originalUrl()
+                    if (fileUrl != null) item(Res.string.copy_file_link, StoatIcons.CopyLink) { copy(fileUrl) }
+                    item(Res.string.copy_message_link, StoatIcons.CopyLink) { copy(webLinkTo(message)) }
+                    message.id?.let { item(Res.string.copy_message_id, StoatIcons.CopyId) { copy(it) } }
+                    message.author?.let { item(Res.string.copy_user_id, StoatIcons.CopyId) { copy(it) } }
+                    return@DropdownMenu
+                }
+
                 if (canReply) item(Res.string.message_context_sheet_actions_reply, StoatIcons.Reply, onClick = onReply)
                 if (pictureUrl != null) item(Res.string.copy_image, StoatIcons.Copy) { copyPicture(pictureUrl) }
                 if (text != null) {

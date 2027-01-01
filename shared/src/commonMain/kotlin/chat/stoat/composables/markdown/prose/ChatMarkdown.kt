@@ -691,6 +691,11 @@ private val QUOTE_SIGNS = Regex("^( {0,3}> ?)+")
 /** The language and the code of a block in a quote, which would show the signs of the quote on each line. */
 internal fun codeInQuote(content: String, node: ASTNode): Pair<String?, String>? {
     if (generateSequence(node.parent) { it.parent }.none { it.type == MarkdownElementTypes.BLOCK_QUOTE }) return null
+    return codeInFence(content, node)
+}
+
+/** The language and the code of a block, without the signs of a quote around it. */
+internal fun codeInFence(content: String, node: ASTNode): Pair<String?, String> {
     val lines = content.substring(node.startOffset, node.endOffset).lines().map { it.replace(QUOTE_SIGNS, "") }
     val fence = lines.first().trim().takeWhile { it == '`' || it == '~' }
     val code = if (lines.size > 1 && lines.last().trim().startsWith(fence)) lines.drop(1).dropLast(1) else lines.drop(1)
