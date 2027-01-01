@@ -33,6 +33,9 @@ import chat.stoat.api.routes.channel.SendMessageReply
 import chat.stoat.api.routes.channel.editMessage
 import chat.stoat.api.routes.channel.fetchMessagesFromChannel
 import chat.stoat.api.routes.channel.sendMessage
+import chat.stoat.api.routes.custom.OwnCharacter
+import chat.stoat.api.routes.custom.fetchOwnCharacters
+import chat.stoat.api.routes.custom.speakerOf
 import chat.stoat.api.routes.microservices.gifbox.GifboxApi
 import chat.stoat.api.routes.microservices.gifbox.GifboxGif
 import chat.stoat.api.routes.misc.maxAttachmentsPerMessage
@@ -49,6 +52,7 @@ import chat.stoat.composables.generic.uploadErrorMessage
 import chat.stoat.composables.markdown.prose.easyLineBreaks
 import chat.stoat.composables.markdown.prose.prepareChatMarkdownMath
 import chat.stoat.core.model.schemas.Channel
+import chat.stoat.core.model.schemas.Masquerade
 import chat.stoat.core.model.schemas.Message
 import chat.stoat.internals.FileArgs
 import chat.stoat.internals.text.MessageProcessor
@@ -174,6 +178,27 @@ class ChannelScreenViewModel(
     private var loadMessagesJob: Job? = null
     private var requestSequence = 0L
 
+    /** The characters this person can post as. */
+    var characters by mutableStateOf<List<OwnCharacter>>(emptyList())
+        private set
+
+    /** Who messages in this channel come from, by name. Null for the person themselves. */
+    private var speakerName by mutableStateOf<String?>(null)
+    val speaker get() = characters.takeIf { canUseCharacters }?.find { it.name == speakerName }
+
+    var canUseCharacters by mutableStateOf(false)
+        private set
+
+    fun loadCharacters() {
+        viewModelScope.launch { characters = fetchOwnCharacters() }
+    }
+
+    fun speakAs(character: OwnCharacter?) {
+        speakerName = character?.name
+        val key = "speaker/${channel?.id ?: return}"
+        viewModelScope.launch { if (character == null) kvStorage.remove(key) else kvStorage.set(key, character.name) }
+    }
+
     fun switchChannel(id: String) {
         // Reset state
         this.loadMessagesJob?.cancel()
@@ -215,7 +240,13 @@ class ChannelScreenViewModel(
 
         viewModelScope.launch {
             putDraftContent(kvStorage.get("draftContent/$id") ?: "", true)
+            val remembered = kvStorage.get("speaker/$id")
+            if (channelId == id) speakerName = remembered
         }
+        // Never the last channel's, as the message would come from the wrong one
+        this.speakerName = null
+        this.canUseCharacters = false
+        loadCharacters()
         draftAttachments.clear()
         draftReplyTo.clear()
         this.attachmentUploadProgress = 0f
@@ -296,6 +327,7 @@ class ChannelScreenViewModel(
 
         val permission = Roles.permissionFor(channel!!, selfUser, selfMember)
         val canSend = permission has PermissionBit.SendMessage
+        canUseCharacters = permission has PermissionBit.Masquerade
 
         val partnerId = ChannelUtils.resolveDMPartner(channel!!)
 
@@ -574,8 +606,11 @@ class ChannelScreenViewModel(
         // 1. they will be cleared
         // 2. if the user changes the content while the message is being sent we want to persist
         //    the original content
+        val written = contentOverride ?: draftContent
+        val spoken = characters.takeIf { canUseCharacters && contentOverride == null }?.speakerOf(written)
         val content = contentOverride
-            ?: MessageProcessor.processOutgoing(draftContent, channel?.server)
+            ?: MessageProcessor.processOutgoing(spoken?.second ?: written, channel?.server)
+        val masquerade = (spoken?.first ?: speaker)?.let { Masquerade(name = it.name, avatar = it.avatar) }
         val replyTo = draftReplyTo.toList()
         val returnToLatestBeforeRenderingSend = canLoadNewer
 
@@ -636,6 +671,7 @@ class ChannelScreenViewModel(
                 author = StoatAPI.selfId,
                 content = content,
                 nonce = nonce,
+                masquerade = masquerade,
                 attachments = listOf(),
                 replies = listOf(),
                 tail = items.firstOrNull()?.let {
@@ -672,7 +708,8 @@ class ChannelScreenViewModel(
                     nonce = nonce,
                     replies = replyTo,
                     attachments = attachmentIds,
-                    idempotencyKey = ULID.makeNext()
+                    idempotencyKey = ULID.makeNext(),
+                    masquerade = masquerade
                 )
             } catch (e: Exception) {
                 Logger.withTag("ChannelScreenViewModel").e("Failed to send message", e)

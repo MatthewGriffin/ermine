@@ -55,6 +55,7 @@ import chat.stoat.api.internals.ULID
 import chat.stoat.api.internals.has
 import chat.stoat.api.routes.channel.react
 import chat.stoat.api.routes.channel.unreact
+import chat.stoat.api.routes.custom.isServerMedia
 import chat.stoat.api.routes.microservices.january.asJanuaryProxyUrl
 import chat.stoat.api.settings.Experiments
 import chat.stoat.api.settings.LoadedSettings
@@ -176,7 +177,8 @@ internal fun messageTimestampText(pronouns: String?, timestamp: String): String 
 @Composable
 fun authorAvatarUrl(message: MessageSchema): String? {
     if (message.masquerade?.avatar != null) {
-        return asJanuaryProxyUrl(message.masquerade!!.avatar!!)
+        val avatar = message.masquerade!!.avatar!!
+        return if (isServerMedia(avatar)) avatar else asJanuaryProxyUrl(avatar)
     }
 
     val serverId =

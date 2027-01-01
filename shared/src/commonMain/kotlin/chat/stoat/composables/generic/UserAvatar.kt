@@ -162,9 +162,10 @@ fun UserAvatar(
             .size(size),
         contentAlignment = Alignment.BottomEnd
     ) {
-        if (avatar != null) {
+        val url = rawUrl ?: avatar?.let { "$STOAT_FILES/avatars/${it.id}" }
+        if (url != null) {
             RemoteImage(
-                url = rawUrl ?: "$STOAT_FILES/avatars/${avatar.id}",
+                url = url,
                 contentScale = ContentScale.Crop,
                 description = stringResource(Res.string.avatar_alt, username),
                 allowAnimation = allowAnimation,

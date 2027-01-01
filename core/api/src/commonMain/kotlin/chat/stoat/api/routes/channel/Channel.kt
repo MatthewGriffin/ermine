@@ -8,6 +8,7 @@ import chat.stoat.api.api
 import chat.stoat.api.apiError
 import chat.stoat.api.internals.ULID
 import chat.stoat.core.model.schemas.Channel
+import chat.stoat.core.model.schemas.Masquerade
 import chat.stoat.core.model.schemas.Message
 import chat.stoat.core.model.schemas.MessagesInChannel
 import chat.stoat.core.model.schemas.PermissionDescription
@@ -82,7 +83,8 @@ data class SendMessageBody(
     val content: String,
     val nonce: String = ULID.makeNext(),
     val replies: List<SendMessageReply> = emptyList(),
-    val attachments: List<String>?
+    val attachments: List<String>?,
+    val masquerade: Masquerade? = null
 )
 
 @kotlinx.serialization.Serializable
@@ -107,7 +109,8 @@ suspend fun sendMessage(
     nonce: String = ULID.makeNext(),
     replies: List<SendMessageReply>? = null,
     attachments: List<String>? = null,
-    idempotencyKey: String = ULID.makeNext()
+    idempotencyKey: String = ULID.makeNext(),
+    masquerade: Masquerade? = null
 ): String {
     val response = StoatHttp.post("/channels/$channelId/messages".api()) {
         contentType(ContentType.Application.Json)
@@ -116,7 +119,8 @@ suspend fun sendMessage(
                 content = content,
                 nonce = nonce,
                 replies = replies ?: emptyList(),
-                attachments = attachments
+                attachments = attachments,
+                masquerade = masquerade
             )
         )
         header("Idempotency-Key", idempotencyKey)

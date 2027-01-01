@@ -304,6 +304,8 @@ fun MessageField(
     onFocusChange: (Boolean) -> Unit = {},
     onSendVoiceMessage: ((Recording) -> Boolean)? = null,
     contentBeforeInput: @Composable ColumnScope.() -> Unit = {},
+    /** Chooses who the message comes from. */
+    speakerButton: (@Composable () -> Unit)? = null,
     /** Takes the place of the button for [onPickEmoji]. The last one goes back to typing. */
     pickerButtons: (@Composable (enabled: Boolean, tint: Color, focusField: () -> Unit) -> Unit)? = null,
 ) {
@@ -773,6 +775,7 @@ fun MessageField(
                                 .testTag("add_attachment")
                         )
                     }
+                    if (!editMode && !isRecordingVoiceMessage) speakerButton?.invoke()
 
                     val colourScheme = MaterialTheme.colorScheme
                     val contentColour = LocalContentColor.current

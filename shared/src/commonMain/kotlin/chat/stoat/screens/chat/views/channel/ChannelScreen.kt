@@ -132,6 +132,7 @@ import chat.stoat.composables.chat.DateDivider
 import chat.stoat.composables.chat.Message
 import chat.stoat.composables.chat.MessageField
 import chat.stoat.composables.chat.MessageMenuArea
+import chat.stoat.composables.chat.SpeakerButton
 import chat.stoat.composables.chat.SystemMessage
 import chat.stoat.composables.chat.receiveDroppedFiles
 import chat.stoat.composables.emoji.ComposerPicker
@@ -1621,6 +1622,16 @@ fun ChannelScreen(
                                                         onCommitAttachment = { file ->
                                                             processFile(file)
                                                         },
+                                                        speakerButton = if (viewModel.canUseCharacters && viewModel.characters.isNotEmpty()) {
+                                                            {
+                                                                SpeakerButton(
+                                                                    characters = viewModel.characters,
+                                                                    speaker = viewModel.speaker,
+                                                                    onOpen = viewModel::loadCharacters,
+                                                                    onPick = viewModel::speakAs,
+                                                                )
+                                                            }
+                                                        } else null,
                                                         pickerButtons = if (Platform.usesMouseAndKeyboard()) {
                                                             { enabled, tint, focusField ->
                                                                 val open = viewModel.activePane == ChannelScreenActivePane.EmojiPicker

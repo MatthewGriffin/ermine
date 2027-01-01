@@ -67,6 +67,47 @@ suspend fun fetchServerMedia(): ServerMedia {
     }
 }
 
+/** Someone this person posts as. Messages can start with [before] or end with [after] instead of picking them. */
+@Serializable
+data class OwnCharacter(
+    val name: String,
+    val file: String? = null,
+    val before: String = "",
+    val after: String = "",
+) {
+    val avatar get() = file?.let(::serverMediaUrl)
+}
+
+@Serializable
+private data class OwnCharacters(val characters: List<OwnCharacter> = emptyList())
+
+private const val OWN_CHARACTERS = "own_characters"
+private val characterFile = Regex("faces/[0-9a-f]{32}\\.webp")
+
+internal fun readOwnCharacters(text: String): List<OwnCharacter> =
+    StoatJson.decodeFromString(OwnCharacters.serializer(), text).characters
+        .filter { it.name.length in 1..32 && it.file?.matches(characterFile) != false }
+        .distinctBy { it.name }
+
+suspend fun fetchOwnCharacters(): List<OwnCharacter> = fetchOwn(OWN_CHARACTERS, ::readOwnCharacters)
+
+/**
+ * Who [text] is meant to come from, going by what's before and after it, and what they say. Null if it's
+ * nobody's, or if there'd be nothing left of it.
+ */
+fun List<OwnCharacter>.speakerOf(text: String): Pair<OwnCharacter, String>? = this
+    .filter { it.before.isNotEmpty() || it.after.isNotEmpty() }
+    .sortedByDescending { it.before.length + it.after.length }
+    .firstNotNullOfOrNull { character ->
+        if (text.length < character.before.length + character.after.length) return@firstNotNullOfOrNull null
+        if (!text.startsWith(character.before, true) || !text.endsWith(character.after, true)) return@firstNotNullOfOrNull null
+        text.substring(character.before.length, text.length - character.after.length).trim()
+            .takeIf { it.isNotEmpty() }?.let { character to it }
+    }
+
+/** Whether [url] is a picture the server's own web app has, which needs no detour past the link previews. */
+fun isServerMedia(url: String) = url.startsWith(serverMediaUrl(""))
+
 private const val OWN_STICKERS = "own_stickers"
 private const val OWN_SOUNDS = "own_sounds"
 private val ownSticker = Regex("own/[0-9a-f]{32}\\.webp")
