@@ -26,6 +26,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -125,9 +126,13 @@ suspend fun sendMessage(
         )
         header("Idempotency-Key", idempotencyKey)
     }
-        .bodyAsText()
 
-    return response
+    val text = response.bodyAsText()
+    if (!response.status.isSuccess()) {
+        val reason = runCatching { StoatJson.decodeFromString(StoatAPIError.serializer(), text).type }.getOrNull()
+        throw IOException("Message refused: ${reason ?: response.status}")
+    }
+    return text
 }
 
 suspend fun editMessage(channelId: String, messageId: String, newContent: String? = null) {

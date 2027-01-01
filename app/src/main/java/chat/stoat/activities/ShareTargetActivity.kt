@@ -73,6 +73,7 @@ import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.show
 import chat.stoat.screens.chat.views.channel.ChannelScreenActivePane
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.message_failed_to_send
 import chat.stoat.shared.resources.share
 import chat.stoat.shared.resources.share_target_invalid_intent
 import chat.stoat.shared.resources.share_target_login_first
@@ -251,14 +252,22 @@ class ShareTargetScreenViewModel(
             }
 
             // More than fit in one message are sent in several, as nobody can come back here for the rest.
-            attachmentIds.chunked(maxAttachmentsPerMessage()).ifEmpty { listOf(emptyList()) }
-                .forEachIndexed { index, ids ->
-                    sendMessage(
-                        channelId = channelId,
-                        content = if (index == 0) messageContent else "",
-                        attachments = ids
-                    )
-                }
+            try {
+                attachmentIds.chunked(maxAttachmentsPerMessage()).ifEmpty { listOf(emptyList()) }
+                    .forEachIndexed { index, ids ->
+                        sendMessage(
+                            channelId = channelId,
+                            content = if (index == 0) messageContent else "",
+                            attachments = ids
+                        )
+                    }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                attachmentProgress = 0f
+                isSending = false
+                onError(getString(Res.string.message_failed_to_send))
+                return@launch
+            }
 
             onFinished()
         }

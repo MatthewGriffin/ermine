@@ -1,8 +1,6 @@
 package chat.stoat.composables.chat
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -12,7 +10,6 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import chat.stoat.media.Recording
 import chat.stoat.media.VoiceRecorder
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
@@ -23,24 +20,18 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
+import org.koin.compose.koinInject
 
 @Composable
-actual fun rememberVoiceRecorder(): VoiceRecorder = remember {
-    object : VoiceRecorder {
-        override fun start() = Unit
-        override suspend fun finish(): Recording? = null
-    }
-}
+actual fun rememberVoiceRecorder(): VoiceRecorder = koinInject()
 
 @Composable
-actual fun rememberMicrophonePermission(onDenied: () -> Unit): MicrophonePermission {
-    val currentOnDenied = rememberUpdatedState(onDenied)
-    return remember {
-        object : MicrophonePermission {
-            override fun isGranted() = false
-            override fun request() = currentOnDenied.value()
-        }
-    }
+actual fun rememberMicrophonePermission(onDenied: () -> Unit): MicrophonePermission = AlwaysAllowed
+
+/** Programs needn't ask. If the system forbids it anyway, recording fails or is silent, and the user is told. */
+private object AlwaysAllowed : MicrophonePermission {
+    override fun isGranted() = true
+    override fun request() = Unit
 }
 
 /** Attaches files and images pasted with Ctrl+V/Cmd+V. */

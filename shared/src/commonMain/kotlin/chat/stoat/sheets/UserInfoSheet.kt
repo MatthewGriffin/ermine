@@ -177,6 +177,8 @@ private fun UserInfoSideSheet(
         snapshotFlow { visibility.isIdle && !visibility.currentState }.first { it }
         onDismissRequest()
     }
+    // What's inside goes away with the animation, and would take a wait of its own with it
+    val dismissFromInside: suspend () -> Unit = { scope.launch { dismiss() }.join() }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
@@ -210,7 +212,7 @@ private fun UserInfoSideSheet(
                         .widthIn(max = SideSheetMaxWidth)
                         .fillMaxWidth(),
                 ) {
-                    content(dismiss)
+                    content(dismissFromInside)
                 }
             }
         }

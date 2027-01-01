@@ -1694,7 +1694,8 @@ fun ChannelScreen(
 
                                                             val started =
                                                                 viewModel.sendAttachmentMessage(
-                                                                    content = recording.toMessageContent(),
+                                                                    // Its details would show as text in other apps
+                                                                    content = "",
                                                                     attachment = FileArgs(
                                                                         file = file,
                                                                         filename = filename,

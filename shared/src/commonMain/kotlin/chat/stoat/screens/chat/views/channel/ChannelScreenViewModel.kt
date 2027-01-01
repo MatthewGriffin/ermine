@@ -675,13 +675,12 @@ class ChannelScreenViewModel(
                 attachments = listOf(),
                 replies = listOf(),
                 tail = items.firstOrNull()?.let {
-                    if (it is ChannelScreenItem.RegularMessage) {
-                        it.message.author == StoatAPI.selfId
-                    } else if (it is ChannelScreenItem.ProspectiveMessage) {
-                        it.message.author == StoatAPI.selfId
-                    } else {
-                        false
+                    val last = when (it) {
+                        is ChannelScreenItem.RegularMessage -> it.message
+                        is ChannelScreenItem.ProspectiveMessage -> it.message
+                        else -> null
                     }
+                    last?.author == StoatAPI.selfId && last?.masquerade == masquerade
                 } ?: false
             )
 

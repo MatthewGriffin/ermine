@@ -104,7 +104,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import chat.stoat.internals.Platform
 import chat.stoat.api.internals.elapsedRealtimeMillis
-import chat.stoat.api.settings.Experiments
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.screens.chat.ChannelIcon
 import chat.stoat.core.designsystem.components.RemoteImage
@@ -920,8 +919,7 @@ fun MessageField(
                     }
 
                     AnimatedVisibility(
-                        visible = Experiments.voiceMessages.isEnabled &&
-                                onSendVoiceMessage != null &&
+                        visible = onSendVoiceMessage != null &&
                                 canAttach &&
                                 !editMode &&
                                 valueIsBlank &&

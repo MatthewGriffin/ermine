@@ -44,9 +44,11 @@ import chat.stoat.core.designsystem.theme.getDefaultFont
 import chat.stoat.core.model.settings.Theme
 import chat.stoat.desktop.media.ClipPlayers
 import chat.stoat.desktop.media.DesktopLoopingVideos
+import chat.stoat.desktop.media.DesktopVoiceRecorder
 import chat.stoat.desktop.media.VideoPreviews
 import chat.stoat.desktop.voice.DesktopVoiceCalls
 import chat.stoat.di.sharedViewModelModule
+import chat.stoat.media.VoiceRecorder
 import chat.stoat.persistence.KVStorage
 import chat.stoat.persistence.createDatabaseDriver
 import chat.stoat.platform.AppLanguages
@@ -135,6 +137,7 @@ private val desktopModule = module {
     single<NetworkStatus> { NetworkStatus { true } }
     single<ChatMarkdownActions> { DesktopChatMarkdownActions() }
     single<AttachmentViewer> { DesktopAttachmentViewer(speaker = { calls.speaker }, onVideo = { (get<AudioPlaybacks>() as ClipPlayers).pause() }) }
+    factory<VoiceRecorder> { DesktopVoiceRecorder(microphone = { calls.microphone }) }
     single<LoopingVideos> { DesktopLoopingVideos }
     single<VoiceCalls> { calls }
     single<AudioPlaybacks> { ClipPlayers(speaker = { calls.speaker }) }
