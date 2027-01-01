@@ -23,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,28 +60,20 @@ class CreateGroupScreenViewModel : ViewModel() {
     var groupName by mutableStateOf("")
     var groupMembers = mutableStateListOf<String>()
     var friendSearchQuery by mutableStateOf("")
-    var friendsFilteredBySearch = mutableStateListOf<String>()
+
+    /** Kept up to date with friends who come and go while this is open. */
+    val friendsFilteredBySearch by derivedStateOf {
+        FriendRequests.getFriends().filter { friend ->
+            friendSearchQuery.isBlank() ||
+                    listOf(friend.displayName, friend.username).any {
+                        it.orEmpty().contains(friendSearchQuery, ignoreCase = true)
+                    }
+        }.mapNotNull { it.id }
+    }
     var error by mutableStateOf<String?>(null)
 
     fun updateFriendSearchQuery(query: String) {
         friendSearchQuery = query
-        filterFriends()
-    }
-
-    fun filterFriends() {
-        friendsFilteredBySearch.clear()
-        friendsFilteredBySearch.addAll(FriendRequests.getFriends().filter {
-            if (friendSearchQuery.isBlank()) {
-                return@filter true
-            }
-
-            if (it.displayName == null || it.username == null) {
-                return@filter false
-            }
-
-            it.displayName!!.contains(friendSearchQuery, ignoreCase = true) ||
-                    it.username!!.contains(friendSearchQuery, ignoreCase = true)
-        }.map { it.id!! })
     }
 
     fun createGroup(popBackStack: () -> Unit) {
@@ -109,10 +101,6 @@ fun CreateGroupScreen(
     navigator: Navigator,
     viewModel: CreateGroupScreenViewModel = koinViewModel()
 ) {
-    LaunchedEffect(Unit) {
-        viewModel.filterFriends()
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(

@@ -1,6 +1,8 @@
 package chat.stoat.api.realtime
 
 import androidx.compose.runtime.mutableStateOf
+import chat.stoat.api.internals.endedRelationships
+import chat.stoat.api.internals.afterRelationshipChange
 import chat.stoat.api.internals.EmojiStore
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.StoatAPIHost
@@ -229,6 +231,7 @@ object RealtimeSocket {
                 Logger.d { "Adding users to cache." }
                 val userMap = readyFrame.users.associateBy { it.id!! }
                 StoatAPI.userCache.putAll(userMap)
+                StoatAPI.userCache.putAll(endedRelationships(StoatAPI.userCache, userMap.keys))
 
                 Logger.d { "Adding servers to cache." }
                 val serverMap = readyFrame.servers.associateBy { it.id!! }
@@ -536,21 +539,10 @@ object RealtimeSocket {
                 val userRelationshipFrame =
                     StoatJson.decodeFromString(UserRelationshipFrame.serializer(), rawFrame)
 
-                val existing = StoatAPI.userCache[userRelationshipFrame.user.id]
-
-                if (existing == null && userRelationshipFrame.user.id != null) {
-                    StoatAPI.userCache[userRelationshipFrame.user.id!!] =
-                        userRelationshipFrame.user.copy(
-                            relationship = userRelationshipFrame.status ?: "None"
-                        )
-                } else if (existing != null && userRelationshipFrame.user.id != null) {
-                    val merged = existing.mergeWithPartial(userRelationshipFrame.user).copy(
-                        relationship = userRelationshipFrame.status ?: "None"
-                    )
-                    StoatAPI.userCache[userRelationshipFrame.user.id!!] = merged
-                } else {
-                    Logger.w { "Invalid UserRelationship frame: $rawFrame" }
-                }
+                val user = userRelationshipFrame.user
+                val id = user.id ?: return Logger.w { "Invalid UserRelationship frame: $rawFrame" }
+                StoatAPI.userCache[id] =
+                    user.afterRelationshipChange(StoatAPI.userCache[id], userRelationshipFrame.status)
             }
 
             "ChannelUpdate" -> {

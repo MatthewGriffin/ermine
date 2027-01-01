@@ -4,9 +4,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import java.awt.EventQueue
 import java.awt.SystemTray
-import java.awt.TrayIcon
 import java.awt.image.BufferedImage
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -28,7 +26,7 @@ interface SystemNotifier {
 fun systemNotifier(iconFile: File): SystemNotifier =
     if (System.getProperty("os.name").lowercase().contains("linux")) LinuxNotifier(iconFile) else TrayNotifier()
 
-private fun appPicture(size: Int): BufferedImage =
+internal fun appPicture(size: Int): BufferedImage =
     appIcon.toAwtImage(Density(1f), LayoutDirection.Ltr, Size(size.toFloat(), size.toFloat())).let { image ->
         BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).apply {
             createGraphics().run {
@@ -107,24 +105,8 @@ internal fun escapeMarkup(text: String): String =
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 private class TrayNotifier : SystemNotifier {
-    @Volatile
-    private var onClick: () -> Unit = {}
-
-    private val icon by lazy {
-        val tray = SystemTray.getSystemTray()
-        TrayIcon(appPicture(tray.trayIconSize.width.coerceAtLeast(16)), "Ermine").also {
-            it.isImageAutoSize = true
-            it.addActionListener { onClick() }
-            tray.add(it)
-        }
-    }
-
     override fun show(key: String, title: String, body: String, onClick: () -> Unit) {
-        if (!SystemTray.isSupported()) return
-        EventQueue.invokeLater {
-            this.onClick = onClick
-            // Windows cuts longer texts off
-            icon.displayMessage(title.take(63), body.take(255), TrayIcon.MessageType.NONE)
-        }
+        // Windows cuts longer texts off
+        if (SystemTray.isSupported()) AwtTray.notify(title.take(63), body.take(255), onClick)
     }
 }

@@ -1615,4 +1615,8 @@
     <string name="markdown_link_confirm_description">This link comes from a file someone shared. It leads to:</string>
     <string name="markdown_link_confirm_open">Open</string>
     <string name="markdown_link_blocked">This kind of link can't be opened from a file</string>
+    <string name="tray_open">Open Ermine</string>
+    <string name="tray_quit">Quit</string>
+    <string name="tray_still_running">Ermine is still running</string>
+    <string name="tray_still_running_hint">You keep getting notifications. To close it, right-click its icon next to the clock and choose Quit.</string>
 </resources>

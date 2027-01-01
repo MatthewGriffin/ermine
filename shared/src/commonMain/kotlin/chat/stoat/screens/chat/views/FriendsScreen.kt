@@ -580,8 +580,9 @@ fun FriendsScreen(topNav: Navigator, useDrawer: Boolean, onDrawerClicked: () -> 
                                         overflowMenuShown = false
                                     }
                                     scope.launch {
-                                        FriendRequests.getIncoming()
-                                            .forEach { it.id?.let { id -> unfriendUser(id) } }
+                                        // One that can't be declined mustn't keep the others
+                                        FriendRequests.getIncoming().mapNotNull { it.id }
+                                            .forEach { id -> runCatching { unfriendUser(id) } }
                                     }
                                 }
                             )

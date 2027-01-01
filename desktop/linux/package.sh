@@ -55,7 +55,7 @@ pack_flatpak() {
     install -Dm644 "$icon" "$dir/files/share/icons/hicolor/512x512/apps/$id.png"
     flatpak build-finish "$dir" --command=ermine \
         --share=network --share=ipc --socket=x11 --socket=pulseaudio --device=dri \
-        --talk-name=org.freedesktop.Notifications
+        --talk-name=org.freedesktop.Notifications --talk-name=org.kde.StatusNotifierWatcher
     flatpak build-export --disable-sandbox "$work/repo" "$dir" stable > /dev/null
     flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
         "$work/repo" "$name.flatpak" "$id" stable

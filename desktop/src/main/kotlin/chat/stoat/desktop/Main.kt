@@ -14,7 +14,11 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
@@ -34,8 +38,11 @@ import chat.stoat.api.instance.InstanceStore
 import chat.stoat.api.settings.SettingsCache
 import chat.stoat.composables.chat.AttachmentViewer
 import chat.stoat.composables.markdown.prose.ChatMarkdownActions
+import chat.stoat.composables.media.AudioPlaybacks
 import chat.stoat.core.designsystem.theme.getDefaultFont
 import chat.stoat.core.model.settings.Theme
+import chat.stoat.desktop.media.ClipPlayers
+import chat.stoat.desktop.voice.DesktopVoiceCalls
 import chat.stoat.di.sharedViewModelModule
 import chat.stoat.persistence.KVStorage
 import chat.stoat.persistence.createDatabaseDriver
@@ -50,9 +57,11 @@ import chat.stoat.platform.PushNotifications
 import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.ToastDuration
 import chat.stoat.screens.about.AttributionSource
-import chat.stoat.composables.media.AudioPlaybacks
-import chat.stoat.desktop.media.ClipPlayers
-import chat.stoat.desktop.voice.DesktopVoiceCalls
+import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.tray_open
+import chat.stoat.shared.resources.tray_quit
+import chat.stoat.shared.resources.tray_still_running
+import chat.stoat.shared.resources.tray_still_running_hint
 import chat.stoat.voice.VoiceCalls
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
@@ -60,14 +69,19 @@ import io.github.vinceglb.filekit.FileKit
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.awt.Dimension
+import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.io.File
-import java.io.RandomAccessFile
-import java.nio.channels.FileLock
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 
@@ -87,14 +101,10 @@ private val dataDirectory: File by lazy {
     File(base, "Ermine").apply { mkdirs() }
 }
 
-// Held until the app ends. Two copies would overwrite each other's settings.
-private lateinit var instanceLock: FileLock
+private val instance by lazy { SingleInstance(dataDirectory) }
 
-private fun isOnlyInstance(): Boolean {
-    val channel = RandomAccessFile(File(dataDirectory, "lock"), "rw").channel
-    instanceLock = channel.tryLock() ?: return false
-    return true
-}
+/** Set once someone has been told that closing the window keeps the app running. */
+private const val KNOWS_TRAY_KEY = "knows_tray"
 
 private val kvStorage by lazy { KVStorage(File(dataDirectory, "kv.preferences_pb")) }
 
@@ -138,7 +148,7 @@ private val desktopModule = module {
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 fun main() {
-    if (!isOnlyInstance()) return
+    if (!instance.claim()) return
     FileKit.init(appId = APP_ID)
     // Where FFmpeg's libraries are unpacked. Otherwise it makes a folder of its own in the home folder.
     System.setProperty("org.bytedeco.javacpp.cachedir", File(dataDirectory, "libraries").path)
@@ -169,18 +179,49 @@ fun main() {
     val notifications = MessageNotifications(kvStorage, File(dataDirectory, "icon.png")).apply { start() }
 
     application {
+        var isShown by remember { mutableStateOf(true) }
+        var tray by remember { mutableStateOf<Tray?>(null) }
+        val scope = rememberCoroutineScope()
         val quit = {
             calls.leaveNow()
+            tray?.remove()
             exitApplication()
         }
+        val close = {
+            val icon = tray
+            scope.launch {
+                // Without the icon there'd be no way back to the window
+                if (icon == null || !withContext(Dispatchers.IO) { icon.isVisible() }) return@launch quit()
+                isShown = false
+                if (kvStorage.getBoolean(KNOWS_TRAY_KEY) != true) {
+                    kvStorage.set(KNOWS_TRAY_KEY, true)
+                    notifications.tell(getString(Res.string.tray_still_running), getString(Res.string.tray_still_running_hint))
+                }
+            }
+            Unit
+        }
+        // Every time the window should come to the front
+        val shown = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST) }
         // Without the taskbar, as laptops can have less room than this
         val room = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
         val windowState = rememberWindowState(
             position = WindowPosition(Alignment.Center),
             size = DpSize(minOf(1200, room.width).dp, minOf(800, room.height).dp),
         )
+        val show = {
+            isShown = true
+            windowState.isMinimized = false
+            shown.tryEmit(Unit)
+        }
+        LaunchedEffect(Unit) {
+            instance.onStartedAgain { EventQueue.invokeLater { show() } }
+            val actions = TrayActions(getString(Res.string.tray_open), getString(Res.string.tray_quit), { show() }, quit)
+            tray = withContext(Dispatchers.IO) { showTray(actions) }
+            notifications.opened.collect { show() }
+        }
         Window(
-            onCloseRequest = quit,
+            onCloseRequest = close,
+            visible = isShown,
             state = windowState,
             title = "Ermine",
             icon = appIcon,
@@ -188,8 +229,7 @@ fun main() {
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
             LaunchedEffect(Unit) {
-                notifications.opened.collect {
-                    windowState.isMinimized = false
+                shown.collect {
                     window.toFront()
                     window.requestFocus()
                 }
@@ -197,7 +237,7 @@ fun main() {
             UseBundledEmoji()
             languages.Provide { StoatAppTheme {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    TitleBar(windowState, onClose = quit)
+                    TitleBar(windowState, onClose = close)
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         languages.ProvideDirection {
                             StoatApp(WindowSizeClass.calculateFromSize(DpSize(maxWidth, maxHeight)))
