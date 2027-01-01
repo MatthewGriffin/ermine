@@ -7646,7 +7646,7 @@ index 00000000..54f2ae12
 +  base: { flexGrow: 1, display: "grid", placeItems: "center" },
 +});
 diff --git a/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx b/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx
-index 284e1728..4279f322 100644
+index 284e1728..7a092f2b 100644
 --- a/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx
 +++ b/packages/client/components/ui/components/features/messaging/elements/Attachment.tsx
 @@ -5,6 +5,7 @@ import { css } from "styled-system/css";
@@ -7657,7 +7657,7 @@ index 284e1728..4279f322 100644
  import { useModals } from "@revolt/modal";
  import { Column } from "@revolt/ui/components/layout";
  import { SizedContent, Spoiler } from "@revolt/ui/components/utils";
-@@ -53,6 +54,29 @@ export function Attachment(props: { file: File; message?: Message }) {
+@@ -53,10 +54,34 @@ export function Attachment(props: { file: File; message?: Message }) {
  
    return (
      <Switch fallback={`Could not render ${props.file.metadata.type}!`}>
@@ -7687,6 +7687,11 @@ index 284e1728..4279f322 100644
        <Match when={props.file.metadata.type === "Image"}>
          <SizedContent
            width={(props.file.metadata as ImageEmbed).width}
+           height={(props.file.metadata as ImageEmbed).height}
++          cut
+         >
+           <Show when={props.file.isSpoiler}>
+             <Spoiler contentType="Image" />
 diff --git a/packages/client/components/ui/components/features/messaging/elements/ConversationStart.tsx b/packages/client/components/ui/components/features/messaging/elements/ConversationStart.tsx
 index 9e66efca..9e1cf918 100644
 --- a/packages/client/components/ui/components/features/messaging/elements/ConversationStart.tsx
@@ -8060,6 +8065,78 @@ index 619d5e5f..eb630b5d 100644
        <Button
          size={props.size}
          variant="_error"
+diff --git a/packages/client/components/ui/components/utils/SizedContent.tsx b/packages/client/components/ui/components/utils/SizedContent.tsx
+index 979a9569..ee80e8a7 100644
+--- a/packages/client/components/ui/components/utils/SizedContent.tsx
++++ b/packages/client/components/ui/components/utils/SizedContent.tsx
+@@ -13,6 +13,11 @@ interface Props {
+    */
+   height: number;
+ 
++  /**
++   * Whether very wide and tall content shows a part instead of a thin strip
++   */
++  cut?: boolean;
++
+   /**
+    * The content itself
+    */
+@@ -23,6 +28,13 @@ const MIN_W = 160;
+ const MIN_H = 120;
+ const MAX_S = 420;
+ 
++/**
++ * Very wide and tall pictures would be strips too thin to make out,
++ * so they show a part of at least this size
++ */
++const CUT_W = 184;
++const CUT_H = 105;
++
+ /**
+  * Automatic message content sizing for images, videos and embeds
+  */
+@@ -68,15 +80,22 @@ export function SizedContent(props: Props) {
+     }
+     // console.info("5", width, height);
+ 
++    const shownWidth = Math.max(width, CUT_W);
++    const shownHeight = Math.max(height, CUT_H);
++
+     return {
+-      width,
+-      height,
++      width: props.cut ? shownWidth : width,
++      height: props.cut ? shownHeight : height,
++      isCut: !!props.cut && (shownWidth > width || shownHeight > height),
+     };
+   });
+ 
+   return (
+     <Container
++      cut={size().isCut}
+       style={{
++        // Long screenshots start at the top
++        "--cut-position": props.height > props.width ? "top" : "center",
+         width: size().width + "px",
+         // height: size().height + "px",
+         "aspect-ratio": `${size().width} / ${size().height}`,
+@@ -134,6 +153,16 @@ const Container = styled("div", {
+     //   height: "100%",
+     // },
+   },
++  variants: {
++    cut: {
++      true: {
++        "& > img": {
++          objectFit: "cover",
++          objectPosition: "var(--cut-position)",
++        },
++      },
++    },
++  },
+   // variants: {
+   //   tall: {
+   //     true: {
 diff --git a/packages/client/components/ui/components/utils/Symbol.tsx b/packages/client/components/ui/components/utils/Symbol.tsx
 index 065ca2a2..9c8db5c4 100644
 --- a/packages/client/components/ui/components/utils/Symbol.tsx

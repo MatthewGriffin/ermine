@@ -2,6 +2,7 @@ package chat.stoat.core.designsystem.components
 
 import android.graphics.drawable.Drawable
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import com.bumptech.glide.integration.compose.CrossFade
@@ -19,6 +20,7 @@ internal actual fun PlatformRemoteImage(
     description: String?,
     modifier: Modifier,
     contentScale: ContentScale,
+    alignment: Alignment,
     allowAnimation: Boolean,
     blurred: Boolean,
     onError: (() -> Unit)?,
@@ -26,11 +28,14 @@ internal actual fun PlatformRemoteImage(
     GlideImage(
         model = url,
         contentDescription = description,
+        alignment = alignment,
         contentScale = contentScale,
         modifier = modifier,
         transition = CrossFade,
         requestBuilderTransform = { request ->
-            val rb = if (onError != null) request.addListener(ErrorListener(onError)) else request
+            val rb = (if (onError != null) request.addListener(ErrorListener(onError)) else request)
+                // Glide crops by itself, always around the middle
+                .let { if (contentScale == ContentScale.Crop && alignment == Alignment.TopCenter) it.optionalTransform(TopCrop) else it }
             when {
                 blurred -> rb.override(SPOILER_DECODE_SIZE_PX).transform(SpoilerBlurTransformation).dontAnimate()
                 !allowAnimation -> rb.dontAnimate()

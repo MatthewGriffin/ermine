@@ -3,6 +3,7 @@ package chat.stoat.core.designsystem.components
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
@@ -15,6 +16,7 @@ fun RemoteImage(
     description: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
     width: Int = 0,
     height: Int = 0,
     allowAnimation: Boolean = true,
@@ -28,6 +30,7 @@ fun RemoteImage(
         modifier = with(density) { modifier.width(width.toDp()).height(height.toDp()) }
             .then(if (blurred) Modifier.blur(BlurredImageRadius) else Modifier),
         contentScale = contentScale,
+        alignment = alignment,
         allowAnimation = allowAnimation,
         blurred = blurred,
         onError = onError,
@@ -42,6 +45,7 @@ internal expect fun PlatformRemoteImage(
     description: String?,
     modifier: Modifier,
     contentScale: ContentScale,
+    alignment: Alignment,
     allowAnimation: Boolean,
     blurred: Boolean,
     onError: (() -> Unit)?,

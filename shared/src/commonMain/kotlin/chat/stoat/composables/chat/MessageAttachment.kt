@@ -107,7 +107,8 @@ fun ImageAttachment(attachment: AutumnResource) {
     Box {
         RemoteImage(
             url = url,
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
+            alignment = chatMediaAlignment(attachment.metadata?.width, attachment.metadata?.height),
             modifier = Modifier
                 .chatMedia(size),
             description = attachment.filename ?: "Image",
@@ -165,7 +166,8 @@ fun VideoAttachment(attachment: AutumnResource) {
         // Turns out that when you give Glide a video URL, you get a perfectly cromulent thumbnail.
         RemoteImage(
             url = url,
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
+            alignment = chatMediaAlignment(attachment.metadata?.width, attachment.metadata?.height),
             modifier = Modifier.chatMedia(size),
             description = attachment.filename ?: "Video"
         )

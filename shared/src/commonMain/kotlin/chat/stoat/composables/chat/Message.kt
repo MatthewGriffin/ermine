@@ -597,7 +597,8 @@ fun Message(
                                             embed.url?.let { url ->
                                                 RemoteImage(
                                                     url = asJanuaryProxyUrl(url),
-                                                    contentScale = ContentScale.Fit,
+                                                    contentScale = ContentScale.Crop,
+                                                    alignment = chatMediaAlignment(embed.width?.toLong(), embed.height?.toLong()),
                                                     modifier = Modifier.chatMedia(
                                                         chatMediaSize(embed.width?.toLong(), embed.height?.toLong())
                                                     ),

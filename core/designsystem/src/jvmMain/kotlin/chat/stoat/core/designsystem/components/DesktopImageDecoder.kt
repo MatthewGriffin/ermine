@@ -56,15 +56,11 @@ internal class DesktopImageDecoder(
         val width = (picture.width * multiplier).roundToInt().coerceAtLeast(1)
         val height = (picture.height * multiplier).roundToInt().coerceAtLeast(1)
         val bitmap = Bitmap().apply { allocN32Pixels(width, height) }
-        org.jetbrains.skia.Canvas(bitmap).drawImageRect(
-            picture,
-            Rect.makeWH(picture.width.toFloat(), picture.height.toFloat()),
-            Rect.makeWH(width.toFloat(), height.toFloat()),
-            SMOOTH,
-            null,
-            true,
-        )
+        // Drawing it would keep the whole original in memory, which is hundreds of megabytes for a large one
+        val isScaled = bitmap.peekPixels()?.use { picture.scalePixels(it, SMOOTH, cache = false) } == true
+        check(isScaled) { "The picture can't be decoded" }
         bitmap.setImmutable()
+        picture.close()
         return DecodeResult(bitmap.asImage(), isSampled = multiplier < 1.0)
     }
 

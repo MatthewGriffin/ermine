@@ -5,6 +5,9 @@
 - On computers, hold Shift while right-clicking a message for more ways to copy: its text without formatting, a picture or file, links and IDs.
 - On computers, double-click a message to reply to it. You can turn this off under Chat in the settings.
 - The list of shortcuts in the settings also covers the mouse, pictures, videos, calls and the window.
+- Very wide and very tall pictures are no longer thin strips in chats: they show a part, and all of it once opened.
+- On Android, opening a very wide picture no longer crashes the app.
+- On computers, zooming into a large picture shows its detail instead of a blur, and a double click fills the window with a wide or tall one.
 - Code inside a quote no longer shows the signs of the quote.
 
 ## 1.1.0

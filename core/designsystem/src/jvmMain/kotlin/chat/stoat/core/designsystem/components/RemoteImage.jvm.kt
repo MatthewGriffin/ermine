@@ -1,6 +1,7 @@
 package chat.stoat.core.designsystem.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -17,6 +18,7 @@ internal actual fun PlatformRemoteImage(
     description: String?,
     modifier: Modifier,
     contentScale: ContentScale,
+    alignment: Alignment,
     allowAnimation: Boolean,
     blurred: Boolean,
     onError: (() -> Unit)?,
@@ -31,6 +33,7 @@ internal actual fun PlatformRemoteImage(
             .apply { if (blurred) size(SPOILER_DECODE_SIZE_PX) }
             .build(),
         contentDescription = description,
+        alignment = alignment,
         contentScale = contentScale,
         // The default leaves jagged edges on pictures that are shown much smaller than they are
         filterQuality = FilterQuality.Medium,

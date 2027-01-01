@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
@@ -21,6 +22,7 @@ internal actual fun PlatformRemoteImage(
     description: String?,
     modifier: Modifier,
     contentScale: ContentScale,
+    alignment: Alignment,
     allowAnimation: Boolean,
     blurred: Boolean,
     onError: (() -> Unit)?,
@@ -47,6 +49,7 @@ internal actual fun PlatformRemoteImage(
             }
             .build(),
         contentDescription = description,
+        alignment = alignment,
         contentScale = contentScale,
         modifier = modifier,
         onSuccess = { state -> if (animate) animation = state.result.image as? AnimatedFrames },

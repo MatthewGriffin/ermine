@@ -24,22 +24,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import chat.stoat.api.internals.originalUrl
 import chat.stoat.composables.chat.AttachmentViewer
 import chat.stoat.composables.media.MediaViewerDialog
 import chat.stoat.composables.media.MediaViewerRequest
+import chat.stoat.core.designsystem.components.DetailedImage
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.core.model.schemas.AutumnResource
 import chat.stoat.desktop.media.VideoScreen
 import chat.stoat.platform.rememberPictureCopier
 import chat.stoat.shared.resources.Res
@@ -66,29 +73,63 @@ class DesktopAttachmentViewer(private val speaker: () -> String?, private val on
             return
         }
         MediaViewerDialog(onClose = onClose) { close ->
-            Picture(url, resource.filename.takeUnless { request.hideFileDetails }, { uriHandler.openUri(url) }, close)
+            Picture(resource, resource.filename.takeUnless { request.hideFileDetails }, { uriHandler.openUri(url) }, close)
         }
     }
 }
 
+private val MarginAtSides = 24.dp
+private val MarginAtTop = 64.dp
+
 /** The wheel zooms, dragging moves the picture, and a double click goes back or zooms in. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Picture(url: String, name: String?, onOpenInBrowser: () -> Unit, onClose: () -> Unit) {
+private fun Picture(resource: AutumnResource, name: String?, onOpenInBrowser: () -> Unit, onClose: () -> Unit) {
+    val url = resource.originalUrl()
     val copyPicture = rememberPictureCopier()
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    var showsDetail by remember { mutableStateOf(false) }
+    val margins = with(LocalDensity.current) { Size(MarginAtSides.toPx(), MarginAtTop.toPx()) }
+    val own = Size((resource.metadata?.width ?: 0).toFloat(), (resource.metadata?.height ?: 0).toFloat())
+    /** How much smaller than its own size the picture shows, without zoom. */
+    fun fit() = if (own.minDimension <= 0f || area == IntSize.Zero) 0f else {
+        minOf((area.width - 2 * margins.width) / own.width, (area.height - 2 * margins.height) / own.height).coerceAtLeast(0f)
+    }
     var zoom by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
+    /** So the picture can't be moved out of sight. */
+    fun inSight(moved: Offset, zoom: Float): Offset {
+        val fit = fit()
+        // Its size isn't known
+        if (fit == 0f) return moved
+        fun limit(shown: Float, room: Int, margin: Float) = if (shown > room) (shown - room) / 2 + margin else 0f
+        val x = limit(own.width * fit * zoom, area.width, margins.width)
+        val y = limit(own.height * fit * zoom, area.height, margins.height)
+        return Offset(moved.x.coerceIn(-x, x), moved.y.coerceIn(-y, y))
+    }
+
     fun zoomTo(target: Float, around: Offset) {
-        val next = target.coerceIn(1f, 10f)
+        val atOwnSize = fit().let { if (it > 0f) 1 / it else 1f }
+        val next = target.coerceIn(1f, maxOf(10f, atOwnSize * 2))
         // Keeps what's under the pointer where it is
-        offset = if (next == 1f) Offset.Zero else around - (around - offset) * (next / zoom)
+        offset = if (next == 1f) Offset.Zero else inSight(around - (around - offset) * (next / zoom), next)
         zoom = next
+        if (next > 1f) showsDetail = true
+    }
+
+    /** Wide and tall pictures fill the window, unless that makes them bigger than they are. */
+    fun closerLook(): Float {
+        val fit = fit()
+        if (fit == 0f) return 2.5f
+        val fills = maxOf(area.width / (own.width * fit), area.height / (own.height * fit))
+        return maxOf(2.5f, minOf(fills, 1 / fit))
     }
 
     Box(
         Modifier
             .fillMaxSize()
+            .onSizeChanged { area = it }
             .background(Color.Black.copy(alpha = 0.85f))
             .onPointerEvent(PointerEventType.Scroll) { event ->
                 val change = event.changes.first()
@@ -98,7 +139,7 @@ private fun Picture(url: String, name: String?, onOpenInBrowser: () -> Unit, onC
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = {
-                        zoomTo(if (zoom > 1f) 1f else 2.5f, it - Offset(size.width / 2f, size.height / 2f))
+                        zoomTo(if (zoom > 1f) 1f else closerLook(), it - Offset(size.width / 2f, size.height / 2f))
                     },
                     onTap = { if (zoom == 1f) onClose() },
                 )
@@ -106,27 +147,39 @@ private fun Picture(url: String, name: String?, onOpenInBrowser: () -> Unit, onC
             .pointerInput(Unit) {
                 detectDragGestures { change, moved ->
                     change.consume()
-                    if (zoom > 1f) offset += moved
+                    if (zoom > 1f) offset = inSight(offset + moved, zoom)
                 }
             },
     ) {
-        RemoteImage(
-            url = url,
-            description = name,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 64.dp)
+                .padding(horizontal = MarginAtSides, vertical = MarginAtTop)
                 .graphicsLayer {
                     scaleX = zoom
                     scaleY = zoom
                     translationX = offset.x
                     translationY = offset.y
                 },
-        )
+        ) {
+            RemoteImage(
+                url = url,
+                description = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Moving pictures have it already
+            if (showsDetail && resource.metadata?.animated != true) {
+                DetailedImage(url, resource.metadata?.width, resource.metadata?.height, Modifier.fillMaxSize())
+            }
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                // A zoomed picture can be underneath
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                .padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 16.dp),
         ) {
             Text(
                 text = name.orEmpty(),
@@ -136,8 +189,8 @@ private fun Picture(url: String, name: String?, onOpenInBrowser: () -> Unit, onC
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { copyPicture(url) }) { Text(stringResource(Res.string.copy_image)) }
-            TextButton(onClick = onOpenInBrowser) { Text(stringResource(Res.string.media_viewer_open_in_browser)) }
+            TextButton(onClick = { copyPicture(url) }) { Text(stringResource(Res.string.copy_image), color = Color.White) }
+            TextButton(onClick = onOpenInBrowser) { Text(stringResource(Res.string.media_viewer_open_in_browser), color = Color.White) }
             IconButton(onClick = onClose) { Icon(StoatIcons.CancelEditing.painter(), contentDescription = "Close", tint = Color.White) }
         }
     }

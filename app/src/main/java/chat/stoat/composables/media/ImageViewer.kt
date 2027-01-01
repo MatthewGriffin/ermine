@@ -46,6 +46,7 @@ import chat.stoat.shared.resources.media_viewer_share_image
 import chat.stoat.shared.resources.media_viewer_share_url
 import chat.stoat.shared.resources.media_viewer_title_image
 import chat.stoat.shared.resources.share
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.glide.ZoomableGlideImage
@@ -267,7 +268,10 @@ fun ImageViewScreen(
                     model = resourceUrl,
                     contentDescription = null,
                     state = zoomableImageState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    // By default, Glide enlarges a wide picture until it's as tall as the screen, which
+                    // takes hundreds of megabytes and crashes the app. Zooming in reads the file itself.
+                    requestBuilderTransform = { it.downsample(DownsampleStrategy.CENTER_INSIDE) },
                 )
             }
         }
