@@ -298,6 +298,7 @@ fun MessageField(
     channelId: String? = null,
     valueIsBlank: Boolean = false,
     editMode: Boolean = false,
+    replyCount: Int = 0,
     initialValueDirtyMarker: Any = Unit,
     cancelEdit: () -> Unit = {},
     onFocusChange: (Boolean) -> Unit = {},
@@ -501,6 +502,13 @@ fun MessageField(
         } else {
             focusManager.clearFocus()
         }
+    }
+
+    // So a reply can be typed straight away. On a phone, the keyboard would cover the messages
+    var lastReplyCount by remember { mutableStateOf(replyCount) }
+    LaunchedEffect(replyCount) {
+        if (Platform.usesMouseAndKeyboard() && replyCount > lastReplyCount) focusRequester.requestFocus()
+        lastReplyCount = replyCount
     }
 
     LaunchedEffect(isRecordingVoiceMessage) {

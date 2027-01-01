@@ -52,15 +52,16 @@ import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
 import chat.stoat.core.model.schemas.Channel
 import chat.stoat.core.model.schemas.Message
+import chat.stoat.internals.Platform
 import chat.stoat.internals.extensions.supportSwipeReply
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.swipe_to_reply_keep_swiping
 import chat.stoat.shared.resources.swipe_to_reply_release
 import com.mikepenz.markdown.model.State
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 
 const val SWIPE_TO_REPLY_THRESHOLD = -450f
 
@@ -219,7 +220,7 @@ fun RegularMessage(
                 )
                 .nestedScroll(nestedScrollConnection)
                 .then(
-                    if (LoadedSettings.messageReplyStyle == MessageReplyStyle.SwipeFromEnd)
+                    if (!Platform.usesMouseAndKeyboard() && LoadedSettings.messageReplyStyle == MessageReplyStyle.SwipeFromEnd)
                         Modifier.supportSwipeReply(
                             onDown = {},
                             onMove = onFingerMoveHandler,

@@ -3,6 +3,8 @@
 - Forward a message to other chats: open its menu (on computers, More), choose Forward, and pick one or more chats. You can add a comment, and pictures and files come along. Nobody mentioned in it gets notified again.
 - On computers, a right click on a message offers Reply, Copy, Edit and Delete straight away. Everything else is under More, and links to a message are under Share.
 - On computers, hold Shift while right-clicking a message for more ways to copy: its text without formatting, a picture or file, links and IDs.
+- On computers, double-click a message to reply to it. You can turn this off under Chat in the settings.
+- The list of shortcuts in the settings also covers the mouse, pictures, videos, calls and the window.
 - Code inside a quote no longer shows the signs of the quote.
 
 ## 1.1.0

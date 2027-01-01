@@ -78,6 +78,7 @@ import chat.stoat.core.model.schemas.Message as MessageSchema
 import chat.stoat.core.model.schemas.User
 import chat.stoat.core.model.schemas.UserBadges
 import chat.stoat.core.model.schemas.has as hasUserBadge
+import chat.stoat.internals.Platform
 import chat.stoat.internals.text.Gigamoji
 import chat.stoat.internals.text.GigamojiState
 import chat.stoat.internals.text.MessageProcessor
@@ -345,7 +346,12 @@ fun Message(
                         .combinedClickable(
                             onClick = onClick,
                             onDoubleClick = {
-                                if (canReply && LoadedSettings.messageReplyStyle == MessageReplyStyle.DoubleTap) {
+                                val repliesNow = if (Platform.usesMouseAndKeyboard()) {
+                                    LoadedSettings.doubleClickReplies
+                                } else {
+                                    LoadedSettings.messageReplyStyle == MessageReplyStyle.DoubleTap
+                                }
+                                if (canReply && repliesNow) {
                                     onReply()
                                 }
                             },

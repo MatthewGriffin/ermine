@@ -1643,6 +1643,7 @@ fun ChannelScreen(
                                                     MessageField(
                                                         initialValue = viewModel.initialTextFieldValue,
                                                         initialValueDirtyMarker = viewModel.initialTextFieldValueDirtyMarker,
+                                                        replyCount = viewModel.draftReplyTo.size,
                                                         onValueChange = viewModel::putDraftContent,
                                                         onAddAttachment = {
                                                             if (viewModel.activePane == ChannelScreenActivePane.AttachmentPicker) {

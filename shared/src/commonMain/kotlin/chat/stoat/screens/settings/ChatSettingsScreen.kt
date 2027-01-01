@@ -39,6 +39,7 @@ import chat.stoat.core.designsystem.components.ListHeader
 import chat.stoat.core.designsystem.components.RadioItem
 import chat.stoat.core.designsystem.icons.StoatIcons
 import chat.stoat.core.designsystem.icons.painter
+import chat.stoat.internals.Platform
 import chat.stoat.navigation.LocalDetailBesideList
 import chat.stoat.navigation.Navigator
 import chat.stoat.shared.resources.Res
@@ -47,11 +48,11 @@ import chat.stoat.shared.resources.settings_chat
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_description
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_android
+import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_favourites
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_notifications
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_ordering
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_release_notes
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_server_folders
-import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_favourites
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_key_unknown
 import chat.stoat.shared.resources.settings_chat_hint_poorly_formed_settings_keys_reset
 import chat.stoat.shared.resources.settings_chat_interactive_embeds
@@ -64,6 +65,7 @@ import chat.stoat.shared.resources.settings_chat_interactive_embeds_streamable
 import chat.stoat.shared.resources.settings_chat_interactive_embeds_twitch
 import chat.stoat.shared.resources.settings_chat_interactive_embeds_youtube
 import chat.stoat.shared.resources.settings_chat_quick_reply
+import chat.stoat.shared.resources.settings_chat_quick_reply_double_click
 import chat.stoat.shared.resources.settings_chat_quick_reply_double_tap
 import chat.stoat.shared.resources.settings_chat_quick_reply_none
 import chat.stoat.shared.resources.settings_chat_quick_reply_none_description
@@ -77,6 +79,13 @@ class ChatSettingsScreenViewModel : ViewModel() {
         viewModelScope.launch {
             SyncedSettings.updateAndroid(SyncedSettings.android.copy(messageReplyStyle = next.name))
             LoadedSettings.messageReplyStyle = next
+        }
+    }
+
+    fun updateDoubleClickReplies(next: Boolean) {
+        viewModelScope.launch {
+            SyncedSettings.updateAndroid(SyncedSettings.android.copy(doubleClickReplies = next))
+            LoadedSettings.doubleClickReplies = next
         }
     }
 
@@ -221,25 +230,33 @@ fun ChatSettingsScreen(
                 )
             }
 
-            Column(Modifier.selectableGroup()) {
-                RadioItem(
-                    selected = LoadedSettings.messageReplyStyle == MessageReplyStyle.None,
-                    onClick = { viewModel.updateMessageReplyStyle(MessageReplyStyle.None) },
-                    label = { Text(text = stringResource(Res.string.settings_chat_quick_reply_none)) },
-                    description = {
-                        Text(text = stringResource(Res.string.settings_chat_quick_reply_none_description))
-                    }
+            if (Platform.usesMouseAndKeyboard()) {
+                SwitchItem(
+                    label = stringResource(Res.string.settings_chat_quick_reply_double_click),
+                    checked = LoadedSettings.doubleClickReplies,
+                    onToggle = { viewModel.updateDoubleClickReplies(!LoadedSettings.doubleClickReplies) },
                 )
-                RadioItem(
-                    selected = LoadedSettings.messageReplyStyle == MessageReplyStyle.SwipeFromEnd,
-                    onClick = { viewModel.updateMessageReplyStyle(MessageReplyStyle.SwipeFromEnd) },
-                    label = { Text(text = stringResource(Res.string.settings_chat_quick_reply_swipe_from_end)) }
-                )
-                RadioItem(
-                    selected = LoadedSettings.messageReplyStyle == MessageReplyStyle.DoubleTap,
-                    onClick = { viewModel.updateMessageReplyStyle(MessageReplyStyle.DoubleTap) },
-                    label = { Text(text = stringResource(Res.string.settings_chat_quick_reply_double_tap)) }
-                )
+            } else {
+                Column(Modifier.selectableGroup()) {
+                    RadioItem(
+                        selected = LoadedSettings.messageReplyStyle == MessageReplyStyle.None,
+                        onClick = { viewModel.updateMessageReplyStyle(MessageReplyStyle.None) },
+                        label = { Text(text = stringResource(Res.string.settings_chat_quick_reply_none)) },
+                        description = {
+                            Text(text = stringResource(Res.string.settings_chat_quick_reply_none_description))
+                        }
+                    )
+                    RadioItem(
+                        selected = LoadedSettings.messageReplyStyle == MessageReplyStyle.SwipeFromEnd,
+                        onClick = { viewModel.updateMessageReplyStyle(MessageReplyStyle.SwipeFromEnd) },
+                        label = { Text(text = stringResource(Res.string.settings_chat_quick_reply_swipe_from_end)) }
+                    )
+                    RadioItem(
+                        selected = LoadedSettings.messageReplyStyle == MessageReplyStyle.DoubleTap,
+                        onClick = { viewModel.updateMessageReplyStyle(MessageReplyStyle.DoubleTap) },
+                        label = { Text(text = stringResource(Res.string.settings_chat_quick_reply_double_tap)) }
+                    )
+                }
             }
 
             ListHeader {
@@ -256,7 +273,7 @@ fun ChatSettingsScreen(
 
             val specialEmbeds = LoadedSettings.specialEmbedSettings
             Column {
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_youtube),
                     checked = specialEmbeds.embedYouTube,
                     onToggle = {
@@ -265,7 +282,7 @@ fun ChatSettingsScreen(
                         )
                     },
                 )
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_apple_music),
                     checked = specialEmbeds.embedAppleMusic,
                     onToggle = {
@@ -274,7 +291,7 @@ fun ChatSettingsScreen(
                         )
                     },
                 )
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_spotify),
                     checked = specialEmbeds.embedSpotify,
                     onToggle = {
@@ -283,7 +300,7 @@ fun ChatSettingsScreen(
                         )
                     },
                 )
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_soundcloud),
                     checked = specialEmbeds.embedSoundcloud,
                     onToggle = {
@@ -292,7 +309,7 @@ fun ChatSettingsScreen(
                         )
                     },
                 )
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_bandcamp),
                     checked = specialEmbeds.embedBandcamp,
                     onToggle = {
@@ -301,7 +318,7 @@ fun ChatSettingsScreen(
                         )
                     },
                 )
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_twitch),
                     checked = specialEmbeds.embedTwitch,
                     onToggle = {
@@ -310,7 +327,7 @@ fun ChatSettingsScreen(
                         )
                     },
                 )
-                InteractiveEmbedToggle(
+                SwitchItem(
                     label = stringResource(Res.string.settings_chat_interactive_embeds_streamable),
                     checked = specialEmbeds.embedStreamable,
                     onToggle = {
@@ -325,7 +342,7 @@ fun ChatSettingsScreen(
 }
 
 @Composable
-private fun InteractiveEmbedToggle(
+private fun SwitchItem(
     label: String,
     checked: Boolean,
     onToggle: () -> Unit,

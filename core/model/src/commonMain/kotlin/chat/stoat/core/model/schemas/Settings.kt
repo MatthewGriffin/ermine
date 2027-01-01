@@ -169,6 +169,11 @@ data class AndroidSpecificSettings(
      */
     var messageReplyStyle: String? = null,
     /**
+     * Whether a double click on a message replies to it, on computers. Null is the default, yes.
+     * Apart from [messageReplyStyle], as that's about touch.
+     */
+    var doubleClickReplies: Boolean? = null,
+    /**
      * Avatar radius.
      * Must be integer in range 0..50 inclusive.
      */

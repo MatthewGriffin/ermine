@@ -24,6 +24,7 @@ object LoadedSettings {
     /** The theme for the system's current light/dark setting. */
     fun themeFor(systemIsDark: Boolean): Theme = if (systemIsDark) darkTheme else lightTheme
     var messageReplyStyle by mutableStateOf(MessageReplyStyle.SwipeFromEnd)
+    var doubleClickReplies by mutableStateOf(true)
     var avatarRadius by mutableIntStateOf(50)
     var messageComposerBlurEnabled by mutableStateOf(true)
     var experimentsEnabled by mutableStateOf(false)
@@ -44,6 +45,7 @@ object LoadedSettings {
         this.messageReplyStyle =
             settings.android.messageReplyStyle?.let { MessageReplyStyle.valueOf(it) }
                 ?: MessageReplyStyle.SwipeFromEnd
+        this.doubleClickReplies = settings.android.doubleClickReplies ?: true
         this.avatarRadius = settings.android.avatarRadius ?: 50
         this.messageComposerBlurEnabled = settings.android.messageComposerBlurEnabled ?: true
         this.specialEmbedSettings = settings.android.specialEmbedSettings ?: SpecialEmbedSettings()
@@ -60,6 +62,7 @@ object LoadedSettings {
         darkTheme = StoatAPIHost.platform.defaultTheme
         lightTheme = StoatAPIHost.platform.defaultTheme
         messageReplyStyle = MessageReplyStyle.SwipeFromEnd
+        doubleClickReplies = true
         avatarRadius = 50
         messageComposerBlurEnabled = true
         specialEmbedSettings = SpecialEmbedSettings()
