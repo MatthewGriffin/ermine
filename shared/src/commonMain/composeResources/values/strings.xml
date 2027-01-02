@@ -1077,7 +1077,7 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="update_available_body">The app closes for a moment while it is installed. You stay logged in.</string>
     <string name="update_manual_body">Download it, then install it over this version. You stay logged in.</string>
-    <string name="update_command_body">Download it, run this in a terminal, then close Stoatmeal and open it again. You stay logged in.</string>
+    <string name="update_command_body">Download it, run this in a terminal, then press Ctrl + R in Stoatmeal. You stay logged in.</string>
     <string name="update_download">Download</string>
     <string name="drop_files_hint">Drop to attach</string>
     <string name="drop_files_unreadable">That can't be attached here. Try the + button instead.</string>
@@ -1269,6 +1269,7 @@
     <string name="shortcuts_full_screen">Full screen</string>
     <string name="shortcuts_watch">Watch a screen or camera in full screen</string>
     <string name="shortcuts_person_volume">Volume of a person or screen</string>
+    <string name="shortcuts_reload">Reload the app, as the newest version you have installed</string>
     <string name="shortcuts_maximise">Fill the screen (on the title bar)</string>
     <string name="settings_chat_quick_reply_double_click">Double click a message to reply</string>
     <string name="keyboard_shortcut_messaging">Messaging</string>
@@ -1683,6 +1684,8 @@
     <string name="markdown_link_confirm_open">Open</string>
     <string name="markdown_link_blocked">This kind of link can't be opened from a file</string>
     <string name="speak_as">Post as</string>
+    <string name="reload_in_call">Leave the call before reloading the app.</string>
+    <string name="reload_failed">The app couldn't be reloaded, so this one stays open.</string>
     <string name="notification_view">View</string>
     <string name="tray_open">Open Stoatmeal</string>
     <string name="tray_quit">Quit</string>

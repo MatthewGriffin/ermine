@@ -74,11 +74,17 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends flatpak ostree rpm cpio squashfs-tools
+          sudo apt-get install -qy --no-install-recommends flatpak ostree rpm cpio squashfs-tools xvfb openbox xdotool
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive --no-related flathub org.freedesktop.Platform//26.08
           desktop/linux/package.sh "$APP_VERSION" out tar appimage rpm flatpak
           desktop/linux/check-startup.sh out
+
+      - name: Reload into a newer Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          desktop/linux/package.sh "$APP_VERSION" newer flatpak > /dev/null
+          desktop/linux/check-reload.sh out/*.flatpak newer/*.flatpak
 
       # Like the app does it, over a version that people have
       - name: Update an older Windows app

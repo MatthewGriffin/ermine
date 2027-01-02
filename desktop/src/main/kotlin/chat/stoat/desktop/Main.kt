@@ -24,6 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -69,6 +77,8 @@ import chat.stoat.platform.StoatAppTheme
 import chat.stoat.platform.ToastDuration
 import chat.stoat.screens.about.AttributionSource
 import chat.stoat.shared.resources.Res
+import chat.stoat.shared.resources.reload_failed
+import chat.stoat.shared.resources.reload_in_call
 import chat.stoat.shared.resources.tray_open
 import chat.stoat.shared.resources.tray_quit
 import chat.stoat.shared.resources.tray_still_running
@@ -87,6 +97,7 @@ import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.io.File
+import java.io.IOException
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
@@ -170,7 +181,8 @@ private const val IMAGE_CACHE_BYTES = 96L * 1024 * 1024
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 fun main() {
-    if (!instance.claim()) return
+    val reloadedWindow = System.getenv(RELOADED_WINDOW)
+    if (!instance.claim(takesOver = reloadedWindow != null)) return
     val launcher = System.getProperty("jpackage.app-path")
     if (launcher != null && System.getProperty("os.name").startsWith("Windows")) {
         thread(isDaemon = true) { restoreLibraryDates(File(File(launcher).parentFile, "app")) }
@@ -258,6 +270,29 @@ fun main() {
             position = WindowPosition(Alignment.Center),
             size = DpSize(minOf(1200, room.width).dp, minOf(800, room.height).dp),
         )
+        remember { reloadedWindow?.let { restoreWindow(it, windowState) } }
+        var isReloading by remember { mutableStateOf(false) }
+        val reload = {
+            if (!isReloading) {
+                isReloading = true
+                scope.launch {
+                    try {
+                        if (calls.activeChannelId != null) {
+                            DesktopToasts.show(getString(Res.string.reload_in_call), ToastDuration.Long)
+                        } else {
+                            val window = describeWindow(windowState)
+                            withContext(Dispatchers.IO) { openInstalledVersion(instance, window) }
+                            quit()
+                        }
+                    } catch (e: IOException) {
+                        Logger.withTag("Reload").w("Couldn't reload", e)
+                        DesktopToasts.show(getString(Res.string.reload_failed), ToastDuration.Long)
+                    } finally {
+                        isReloading = false
+                    }
+                }
+            }
+        }
         val show = {
             isShown = true
             windowState.isMinimized = false
@@ -282,7 +317,13 @@ fun main() {
                 if (waiting != 0 && !hasNativeFrame) BitmapPainter(appPicture(256, waiting).toComposeImageBitmap()) else appIcon
             },
             undecorated = !hasNativeFrame,
+            onPreviewKeyEvent = {
+                val isReload = it.key == Key.R && it.isCtrlPressed && !it.isShiftPressed && !it.isAltPressed && !it.isMetaPressed
+                if (isReload && it.type == KeyEventType.KeyDown) reload()
+                isReload
+            },
         ) {
+            LaunchedEffect(Unit) { if (reloadedWindow != null) window.activate() }
             LaunchedEffect(waiting, isShown) { if (isShown) taskbarCount.showOn(window, waiting) }
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
             LaunchedEffect(Unit) {

@@ -54,6 +54,7 @@ import chat.stoat.shared.resources.shortcuts_paste
 import chat.stoat.shared.resources.shortcuts_person_volume
 import chat.stoat.shared.resources.shortcuts_pictures
 import chat.stoat.shared.resources.shortcuts_play
+import chat.stoat.shared.resources.shortcuts_reload
 import chat.stoat.shared.resources.shortcuts_reply
 import chat.stoat.shared.resources.shortcuts_reply_off
 import chat.stoat.shared.resources.shortcuts_right_click
@@ -121,6 +122,7 @@ private val desktopGroups = listOf(
     ),
     Group(
         Res.string.shortcuts_window,
+        Shortcut(Res.string.shortcuts_reload, keys("Ctrl", "R")),
         Shortcut(Res.string.shortcuts_maximise, listOf(doubleClick)),
         Shortcut(Res.string.shortcuts_close, keys("Esc")),
     ),
