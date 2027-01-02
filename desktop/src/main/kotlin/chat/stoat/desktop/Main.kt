@@ -285,7 +285,7 @@ fun main() {
                             quit()
                         }
                     } catch (e: IOException) {
-                        Logger.withTag("Reload").w("Couldn't reload", e)
+                        e.printStackTrace()
                         DesktopToasts.show(getString(Res.string.reload_failed), ToastDuration.Long)
                     } finally {
                         isReloading = false

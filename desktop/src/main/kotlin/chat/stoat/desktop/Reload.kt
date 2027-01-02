@@ -28,8 +28,9 @@ internal fun reloadCommand(isFlatpak: Boolean, appImage: String?, launcher: Stri
  * If it throws, nothing took over and this one can go on.
  */
 internal suspend fun openInstalledVersion(instance: SingleInstance, window: String) {
+    val isFlatpak = File("/.flatpak-info").exists()
     val command = reloadCommand(
-        isFlatpak = File("/.flatpak-info").exists(),
+        isFlatpak = isFlatpak,
         appImage = System.getenv("APPIMAGE"),
         launcher = System.getProperty("jpackage.app-path"),
         window = window,
@@ -38,7 +39,7 @@ internal suspend fun openInstalledVersion(instance: SingleInstance, window: Stri
     val process = ProcessBuilder(command)
         .directory(File(System.getProperty("user.home")))
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-        .redirectError(ProcessBuilder.Redirect.DISCARD)
+        .redirectError(ProcessBuilder.Redirect.INHERIT)
         .apply {
             // Left by the launcher of this copy. They stop the launcher of the next one from working.
             environment() -= setOf("_JPACKAGE_LAUNCHER", "LD_LIBRARY_PATH")
@@ -54,6 +55,8 @@ internal suspend fun openInstalledVersion(instance: SingleInstance, window: Stri
         process.destroy()
         throw IOException("It didn't start in time")
     }
+    // flatpak-spawn runs for as long as the new copy, and with it this sandbox would too. The copy isn't its child.
+    if (isFlatpak) process.destroyForcibly()
 }
 
 /** Where the window is, for [restoreWindow]. */

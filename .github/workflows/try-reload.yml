@@ -4,32 +4,41 @@ permissions: { contents: read }
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
+    env: { APP_VERSION: 1.2.1, APP_LABEL: "" }
+    defaults: { run: { shell: bash } }
     steps:
-      - env: { GH_TOKEN: "${{ github.token }}" }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Packed with the app. Only this Java lets the system move a window that draws its own title bar.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: jetbrains
+          java-version: 25
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # What Gradle runs on
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Build
+        run: PACKAGING_JDK="$JAVA_HOME_25_X64" ./gradlew --console=plain -Pstoat.desktop=true :desktop:startupCache
+
+      - name: Pack
         run: |
-          sudo apt-get update -qq; sudo apt-get install -yqq flatpak ostree xvfb openbox xdotool > /dev/null
-          flatpak --version
+          sudo apt-get update -qq; sudo apt-get install -qy --no-install-recommends flatpak ostree xvfb openbox xdotool > /dev/null
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          for v in 1.1.0 1.2.0; do gh release download v$v --repo ${{ github.repository }} -p '*.flatpak' -D $v; done
-          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 > /dev/null
-          cat > t.sh <<'S'
-          id=io.github.erminechat.Ermine
-          flatpak install --user -y --noninteractive --reinstall 1.1.0/*.flatpak > /dev/null
-          cat > in.sh <<'I'
-          echo "old sandbox: $(grep -E 'app-commit|^name' /.flatpak-info | tr '\n' ' ')"; cd; pwd
-          while [ ! -e ~/.var/app/$FLATPAK_ID/data/go ]; do sleep .2; done
-          try() { echo "== $*"; timeout 15 "$@" < /dev/null; echo "exit $?"; }
-          show='echo "new sandbox: $(grep app-commit /.flatpak-info) lock dir: $(ls ~/.var/app/$FLATPAK_ID/data | tr "\n" " ") var: $X display: $DISPLAY path: $(command -v stoatmeal ermine)"'
-          try flatpak-spawn --verbose sh -c "$show"
-          try flatpak-spawn --verbose --latest-version --env=X=1,2 sh -c "$show"
-          try flatpak-spawn --verbose --latest-version --directory=/ sh -c "$show"
-          I
-          flatpak run --user --command=sh $id -c "$(cat in.sh)" & r=$!
-          sleep 3; flatpak ps --columns=application,commit
-          flatpak install --user -y --noninteractive --reinstall 1.2.0/*.flatpak > /dev/null
-          echo "installed now: $(flatpak info --user --show-commit $id)"
-          mkdir -p ~/.var/app/$id/data; touch ~/.var/app/$id/data/go; wait $r
-          rm ~/.var/app/$id/data/go
-          S
-          xvfb-run -a dbus-run-session -- bash t.sh
+          flatpak install --user -y --noninteractive --no-related flathub org.freedesktop.Platform//26.08 > /dev/null
+          desktop/linux/package.sh 1.2.1 out flatpak > /dev/null; desktop/linux/package.sh 1.2.1 newer flatpak > /dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: flatpaks, path: "out/*.flatpak\nnewer/*.flatpak", retention-days: 2 }
+      - name: Try
+        run: |
+          (sleep 20; for i in $(seq 18); do echo "-- $(date +%T)"; flatpak ps --columns=instance,application,commit; ps -eo pid,ppid,etimes,args | grep -iE "stoatmeal|flatpak-spawn" | grep -v grep | cut -c1-150; ls -la ~/.var/app/io.github.erminechat.Ermine/data/Ermine 2>/dev/null | grep -E "lock|takeover|show"; sleep 3; done) &
+          desktop/linux/check-reload.sh out/*.flatpak newer/*.flatpak; c=$?; echo "check $c"; cat app.log | tail -40; exit $c
