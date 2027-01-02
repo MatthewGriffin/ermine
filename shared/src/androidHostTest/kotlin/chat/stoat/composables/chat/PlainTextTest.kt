@@ -24,4 +24,12 @@ class PlainTextTest {
         check("def a():\n    return 1", "```python\ndef a():\n    return 1\n```")
         check("is a > b?", "> is **a > b**?")
     }
+
+    @Test
+    fun knowsDiscordsSigns() {
+        check("under and hidden and small\nsmall", "__under__ and ||hidden|| and small\n-# small")
+        check("all\nof it", ">>> all\nof it")
+        check(">:( #### no heading", ">:( #### no heading")
+        check("*not slanted*", "\\*not slanted\\*")
+    }
 }

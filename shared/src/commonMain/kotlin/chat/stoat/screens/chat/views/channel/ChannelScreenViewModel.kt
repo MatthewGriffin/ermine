@@ -51,7 +51,6 @@ import chat.stoat.callbacks.UiCallbacks
 import chat.stoat.composables.emoji.ComposerPickerTab
 import chat.stoat.composables.generic.uploadAttachment
 import chat.stoat.composables.generic.uploadErrorMessage
-import chat.stoat.composables.markdown.prose.easyLineBreaks
 import chat.stoat.composables.markdown.prose.prepareChatMarkdownMath
 import chat.stoat.core.model.schemas.Channel
 import chat.stoat.core.model.schemas.Masquerade
@@ -60,6 +59,7 @@ import chat.stoat.internals.FileArgs
 import chat.stoat.internals.text.MessageProcessor
 import chat.stoat.internals.text.stripPUAChars
 import chat.stoat.markdown.StoatMarkdownFlavour
+import chat.stoat.markdown.messageMarkup
 import chat.stoat.persistence.KVStorage
 import chat.stoat.screens.chat.ChatRouterDestination
 import chat.stoat.settings.providers.AgeGateUnlockedStorageProvider
@@ -417,7 +417,7 @@ class ChannelScreenViewModel(
 
     private suspend fun parseAst(content: String?): State? =
         content?.takeIf { it.isNotBlank() }?.let { c ->
-            val prepared = injectMassMentionMarkers(easyLineBreaks(c.stripPUAChars()))
+            val prepared = injectMassMentionMarkers(messageMarkup(c.stripPUAChars()))
             parseMarkdownFlow(prepared, flavour = StoatMarkdownFlavour(prepared))
                 .first { it !is State.Loading }
                 .also { prepareChatMarkdownMath(it) }

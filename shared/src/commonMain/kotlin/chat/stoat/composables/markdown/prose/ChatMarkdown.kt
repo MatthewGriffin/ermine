@@ -34,6 +34,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -46,6 +47,7 @@ import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.User
 import chat.stoat.internals.Platform
 import chat.stoat.internals.resolveTimestamp
+import chat.stoat.markdown.messageMarkup
 import chat.stoat.markdown.CHANNEL_MENTION_ELEMENT_TYPE
 import chat.stoat.markdown.CUSTOM_EMOTE_ELEMENT_TYPE
 import chat.stoat.markdown.MASS_MENTION_ELEMENT_TYPE
@@ -61,6 +63,7 @@ import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.link_type_no_intent
 import chat.stoat.ui.colour.parseSolidColour
+import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.components.markdownComponents
@@ -70,12 +73,14 @@ import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownInlineContent
+import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import io.ratex.compose.RaTeX
 import kotlinx.coroutines.launch
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.parser.MarkdownParser
@@ -122,42 +127,6 @@ private fun collectEmoteUlids(node: ASTNode, content: String): List<String> {
     return ulids
 }
 
-// Converts single \n to hard line breaks so chat messages render line by line, while leaving fenced
-// code blocks and double-newline paragraph breaks untouched, e.g. GitHub style line breaks
-fun easyLineBreaks(content: String): String {
-    val sb = StringBuilder(content.length + 16)
-    var i = 0
-    var inFence = false
-    while (i < content.length) {
-        val ch = content[i]
-        if (ch == '`' || ch == '~') {
-            val lineStart = sb.lastIndexOf('\n') + 1
-            val atLineStart = sb.length == lineStart || sb.substring(lineStart).isBlank()
-            if (atLineStart) {
-                val fence = ch
-                var run = 0
-                while (i + run < content.length && content[i + run] == fence) run++
-                if (run >= 3) {
-                    inFence = !inFence
-                    repeat(run) { sb.append(content[i + it]) }
-                    i += run
-                    continue
-                }
-            }
-        }
-        if (ch == '\n' && !inFence) {
-            val prev = if (i > 0) content[i - 1] else ' '
-            val next = if (i + 1 < content.length) content[i + 1] else ' '
-            if (prev != '\n' && next != '\n') {
-                sb.append("  ")
-            }
-        }
-        sb.append(ch)
-        i++
-    }
-    return sb.toString()
-}
-
 @Composable
 fun ChatMarkdown(
     content: String,
@@ -165,7 +134,7 @@ fun ChatMarkdown(
     fontSizeMultiplier: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
-    val processed = remember(content) { easyLineBreaks(content) }
+    val processed = remember(content) { messageMarkup(content) }
     val flavour = remember(processed) { StoatMarkdownFlavour(processed) }
     val markdownState = rememberMarkdownState(
         content = processed,
@@ -247,6 +216,8 @@ fun ChatMarkdown(
         revealedSpoilers,
     ) {
         var concealedSpoilerDepth = 0
+        // The innermost decoration is the only one drawn, so it has to have those around it too
+        var decoration = TextDecoration.None
         lateinit var spoilerAwareAnnotator: MarkdownAnnotator
         spoilerAwareAnnotator = markdownAnnotator { content, child ->
             when (child.type) {
@@ -293,6 +264,58 @@ fun ChatMarkdown(
                         ) {
                             append(concealedContent)
                         }
+                    }
+                    true
+                }
+
+                GFMElementTypes.STRIKETHROUGH, MarkdownElementTypes.STRONG -> {
+                    val own = when {
+                        child.type == GFMElementTypes.STRIKETHROUGH -> TextDecoration.LineThrough
+                        content[child.startOffset] == '_' -> TextDecoration.Underline
+                        else -> return@markdownAnnotator false
+                    }
+                    val outer = decoration
+                    decoration = TextDecoration.combine(listOf(outer, own))
+                    try {
+                        withStyle(SpanStyle(textDecoration = decoration)) {
+                            buildMarkdownAnnotatedString(
+                                content = content,
+                                node = child,
+                                annotatorSettings = DefaultAnnotatorSettings(
+                                    linkTextSpanStyle = textLinkStyle,
+                                    codeSpanStyle = codeSpanStyle,
+                                    annotator = spoilerAwareAnnotator,
+                                ),
+                            )
+                        }
+                    } finally {
+                        decoration = outer
+                    }
+                    true
+                }
+
+                // They'd be left out
+                MarkdownTokenTypes.HTML_TAG -> {
+                    append(child.getTextInNode(content))
+                    true
+                }
+
+                MarkdownElementTypes.INLINE_LINK -> {
+                    // The library doesn't know links in <>
+                    val destination = child.findChildOfType(MarkdownElementTypes.AUTOLINK)
+                    val label = child.findChildOfType(MarkdownElementTypes.LINK_TEXT)
+                    if (destination == null || label == null) return@markdownAnnotator false
+                    val url = destination.getTextInNode(content).toString().removeSurrounding("<", ">")
+                    withLink(LinkAnnotation.Url(url, textLinkStyle)) {
+                        buildMarkdownAnnotatedString(
+                            content = content,
+                            children = label.children.drop(1).dropLast(1),
+                            annotatorSettings = DefaultAnnotatorSettings(
+                                linkTextSpanStyle = textLinkStyle,
+                                codeSpanStyle = codeSpanStyle,
+                                annotator = spoilerAwareAnnotator,
+                            ),
+                        )
                     }
                     true
                 }
@@ -465,7 +488,11 @@ fun ChatMarkdown(
                 h3 = MaterialTheme.typography.headlineSmall,
                 h4 = MaterialTheme.typography.titleLarge,
                 h5 = MaterialTheme.typography.titleMedium,
-                h6 = MaterialTheme.typography.titleSmall,
+                h6 = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = MaterialTheme.typography.bodySmall.fontSize * fontSizeMultiplier,
+                ),
                 text = MaterialTheme.typography.bodyLarge.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize * fontSizeMultiplier),
                 paragraph = MaterialTheme.typography.bodyLarge.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize * fontSizeMultiplier),
                 code = MaterialTheme.typography.bodyLarge.copy(
@@ -478,6 +505,7 @@ fun ChatMarkdown(
                 ),
                 textLink = textLinkStyle,
             ),
+            padding = markdownPadding(list = 0.dp, listItemTop = 1.dp, listItemBottom = 1.dp),
             inlineContent = markdownInlineContent(
                 buildMap {
                     mathEntries.forEach { entry ->
@@ -618,6 +646,7 @@ fun ChatMarkdown(
                         isHeading = true,
                     )
                 },
+                // Discord's small text, see DiscordMarkup.kt
                 heading6 = {
                     SpoilerMarkdownText(
                         content = it.content,
@@ -625,7 +654,7 @@ fun ChatMarkdown(
                         style = it.typography.h6,
                         spoilerColor = spoilerColor,
                         contentChildType = MarkdownTokenTypes.ATX_CONTENT,
-                        isHeading = true,
+                        isHeading = false,
                     )
                 },
                 setextHeading1 = {

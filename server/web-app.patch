@@ -6235,6 +6235,597 @@ index 00000000..03e05ea1
 +}) =>
 +  file.metadata.type === "Image" &&
 +  /^sticker-[a-z0-9_-]{1,32}\.webp$/.test(file.filename ?? "");
+diff --git a/packages/client/components/markdown/discord.test.ts b/packages/client/components/markdown/discord.test.ts
+new file mode 100644
+index 00000000..5a40fdd0
+--- /dev/null
++++ b/packages/client/components/markdown/discord.test.ts
+@@ -0,0 +1,26 @@
++import { expect, test } from "vitest";
++
++import { markupLines } from "./discord";
++import cases from "./markup.json";
++import { ansiParts } from "./plugins/ansi";
++
++// The apps have the same cases
++test.each(cases)("$name", ({ text, markdown }) => {
++  expect(
++    markupLines(text)
++      .map((line) => line.text)
++      .join("\n"),
++  ).toBe(markdown);
++});
++
++test("colours code", () => {
++  expect(ansiParts("a \u001B[1;31mred\u001B[0m b\u001B[4;44mblue")).toEqual([
++    { text: "a ", style: "" },
++    { text: "red", style: "font-weight:bold;color:#dc322f" },
++    { text: " b", style: "" },
++    {
++      text: "blue",
++      style: "text-decoration:underline;background-color:#839496",
++    },
++  ]);
++});
+diff --git a/packages/client/components/markdown/discord.ts b/packages/client/components/markdown/discord.ts
+new file mode 100644
+index 00000000..57a90c4c
+--- /dev/null
++++ b/packages/client/components/markdown/discord.ts
+@@ -0,0 +1,255 @@
++// Messages are written with Discord's rules, which aren't those of Markdown.
++// This rewrites the blocks of a message into Markdown that looks the same.
++// The apps do the same in `DiscordMarkup.kt`, and both are tested with the
++// cases in `markup.json`.
++
++type Kind = "text" | "code" | "blank" | "separator";
++export type MarkupLine = { text: string; kind: Kind };
++
++const LIST_ITEM = /^([-*]|\d{1,9}\.)[ \t]+(\S.*)$/;
++const LIST_SIGN = /^([-*]|\d{1,9}\.)[ \t]*$/;
++const LANGUAGE = /^([A-Za-z0-9_+\-.#]+)[ \t]*\n/;
++const SUBTEXT = /^-#[ \t]+(?=\S)/;
++const HEADING = /^#{1,3}[ \t]+\S/;
++const LOOKS_LIKE_HEADING = /^#+([ \t]|$)/;
++const LINE_OR_UNDERLINE = /^(=+|-+|([-*_])([ \t]*\2){2,})[ \t]*$/;
++const OTHER_LIST = /^\+([ \t]|$)/;
++const OTHER_NUMBER = /^(\d{1,9})\)(?=[ \t]|$)/;
++const DEFINITION = /^\[[^\]]*\]:/;
++const HTML = /^<(?=[A-Za-z/!?])(?![A-Za-z][A-Za-z0-9+.-]*:)/;
++
++/** The text without what would make it a block that Discord doesn't have */
++function plainBlock(body: string) {
++  if (SUBTEXT.test(body)) {
++    // The smallest heading, which Discord doesn't have, is drawn as small text
++    const text = body.replace(SUBTEXT, "").trimEnd();
++    return "###### " + text.replace(/#$/, "\\#");
++  }
++
++  if (
++    (LOOKS_LIKE_HEADING.test(body) && !HEADING.test(body)) ||
++    LINE_OR_UNDERLINE.test(body) ||
++    OTHER_LIST.test(body) ||
++    body.startsWith("~~~") ||
++    DEFINITION.test(body) ||
++    HTML.test(body)
++  )
++    return "\\" + body;
++
++  return body.replace(OTHER_NUMBER, "$1\\)");
++}
++
++function signsAt(text: string, start: number) {
++  let end = start;
++  while (text[end] === "`") end++;
++  return end - start;
++}
++
++/** Where the line that `from` is in ends */
++function endOfLine(text: string, from: number) {
++  const end = text.indexOf("\n", from);
++  return end < 0 ? text.length : end;
++}
++
++type Fence = { start: number; end: number; language: string; code: string };
++
++/** The first code block that starts in this line. It may start and end anywhere in a line. */
++function fenceIn(text: string, from: number): Fence | undefined {
++  const lineEnd = endOfLine(text, from);
++  let at = from;
++  while (at < lineEnd) {
++    if (text[at] === "\\") {
++      at += 2;
++      continue;
++    }
++
++    const signs = signsAt(text, at);
++    if (!signs) {
++      at++;
++      continue;
++    }
++
++    let close = at + signs;
++    while (close < text.length) {
++      const closing = signsAt(text, close);
++      if (signs < 3 ? closing === signs : closing >= signs) break;
++      close += Math.max(closing, 1);
++    }
++
++    if (close < text.length && signs >= 3) {
++      let inside = text.substring(at + signs, close);
++      const language = LANGUAGE.exec(inside);
++      if (language) inside = inside.substring(language[0].length);
++      const code = inside.replace(/^\n+/, "").replace(/[\n \t]+$/, "");
++      if (code.trim())
++        return {
++          start: at,
++          end: close + signsAt(text, close),
++          language: language?.[1] ?? "",
++          code,
++        };
++    }
++
++    // A piece of code in the line
++    at = signs < 3 && close < text.length ? close + signs : at + signs;
++  }
++}
++
++/** The line with the signs of blocks that have no end as text */
++function withoutOpenFences(line: string) {
++  let result = "";
++  let at = 0;
++  while (at < line.length) {
++    const signs = signsAt(line, at);
++    let end = at + 1;
++    if (line[at] === "\\") {
++      end = at + 2;
++    } else if (signs >= 3) {
++      result += "\\`".repeat(signs);
++      at += signs;
++      continue;
++    } else if (signs) {
++      let close = at + signs;
++      while (close < line.length && signsAt(line, close) !== signs)
++        close += Math.max(signsAt(line, close), 1);
++      end = close < line.length ? close + signs : at + signs;
++    }
++
++    result += line.substring(at, end);
++    at = end;
++  }
++
++  return result;
++}
++
++/** The lines of a message as Markdown */
++export function markupLines(text: string): MarkupLine[] {
++  const lines: MarkupLine[] = [];
++  let items: { writtenAt: number; textAt: number }[] = [];
++  let isAfterQuote = false;
++
++  function add(line: string, kind: Kind = "text") {
++    lines.push({ text: line, kind });
++  }
++
++  function separate() {
++    if (lines.length && lines.at(-1)!.kind !== "blank") add("", "separator");
++  }
++
++  function endBlocks() {
++    if (isAfterQuote || items.length) separate();
++    isAfterQuote = false;
++    items = [];
++  }
++
++  /** How far in something is that was written `indent` in */
++  function depthAt(indent: number) {
++    return items.findLast((item) => item.writtenAt < indent)?.textAt ?? 0;
++  }
++
++  /** Starts an item of a list, and returns what its line starts with */
++  function startItem(indent: number, sign: string) {
++    if (isAfterQuote) endBlocks();
++    if (!items.length && lines.at(-1)?.kind === "text") separate();
++    while (items.length && items.at(-1)!.writtenAt >= indent) items.pop();
++    const depth = items.at(-1)?.textAt ?? 0;
++    items.push({ writtenAt: indent, textAt: depth + sign.length + 1 });
++    return " ".repeat(depth) + sign + " ";
++  }
++
++  function addLine(line: string) {
++    const body = line.replace(/^[ \t]+/, "");
++    if (!body.trim()) return add("", "blank");
++
++    const indent = line
++      .substring(0, line.length - body.length)
++      .replace(/\t/g, "    ").length;
++    const item = LINE_OR_UNDERLINE.test(body) ? null : LIST_ITEM.exec(body);
++    if (item) return add(startItem(indent, item[1]) + plainBlock(item[2]));
++
++    const plain = body.startsWith(">") ? "\\" + body : plainBlock(body);
++    if (items.length && indent > 0)
++      return add(" ".repeat(depthAt(indent)) + plain);
++
++    endBlocks();
++    // Further in, it would be code
++    add((indent >= 4 ? "\u00A0".repeat(indent) : "") + plain);
++  }
++
++  function addFence(fence: Fence, before: string) {
++    const indent = /^[ \t]*/.exec(before)![0].length;
++    const start = before.trim();
++    let first = "";
++    if (LIST_SIGN.test(start)) {
++      first = startItem(indent, start);
++    } else {
++      if (start) addLine(before.trimEnd());
++      if (!start && !indent) endBlocks();
++    }
++
++    const depth = !items.length
++      ? 0
++      : start
++        ? items.at(-1)!.textAt
++        : depthAt(indent);
++    const margin = " ".repeat(depth);
++    const longest = Math.max(
++      2,
++      ...(fence.code.match(/`+/g) ?? []).map((signs) => signs.length),
++    );
++    const signs = "`".repeat(longest + 1);
++
++    add((first || margin) + signs + fence.language, "code");
++    for (const line of fence.code.split("\n")) {
++      const own = /^ */.exec(line.substring(0, indent))![0].length;
++      add(margin + line.substring(own), "code");
++    }
++    add(margin + signs, "code");
++  }
++
++  function addQuote(inside: string) {
++    if (items.length) endBlocks();
++    for (const line of markupLines(inside))
++      add(line.text ? "> " + line.text : ">", line.kind);
++    isAfterQuote = true;
++  }
++
++  let at = 0;
++  while (at <= text.length) {
++    const lineEnd = endOfLine(text, at);
++    const line = text.substring(at, lineEnd);
++
++    if (line.startsWith(">>> ")) {
++      addQuote(text.substring(at + 4));
++      break;
++    }
++
++    if (line.startsWith("> ")) {
++      const quoted = [];
++      while (at <= text.length) {
++        const end = endOfLine(text, at);
++        const other = text.substring(at, end);
++        if (!other.startsWith("> ") && other !== ">") break;
++        quoted.push(other.substring(2));
++        at = end + 1;
++      }
++      addQuote(quoted.join("\n"));
++      continue;
++    }
++
++    const fence = fenceIn(text, at);
++    if (!fence) {
++      addLine(withoutOpenFences(line));
++      at = lineEnd + 1;
++      continue;
++    }
++
++    addFence(fence, text.substring(at, fence.start));
++    at = fence.end;
++    while (text[at] === " " || text[at] === "\t") at++;
++    if (at >= text.length) break;
++    if (text[at] === "\n") at++;
++  }
++
++  return lines;
++}
+diff --git a/packages/client/components/markdown/elements.ts b/packages/client/components/markdown/elements.ts
+index 704d727e..423f85f6 100644
+--- a/packages/client/components/markdown/elements.ts
++++ b/packages/client/components/markdown/elements.ts
+@@ -90,6 +90,13 @@ export const heading6 = styled("h6", {
+   },
+ });
+ 
++export const subtext = styled("div", {
++  base: {
++    fontSize: "0.8em",
++    color: "var(--md-sys-color-on-surface-variant)",
++  },
++});
++
+ export const listItem = styled("li", {
+   base: {},
+ });
+@@ -116,7 +123,8 @@ export const orderedList = styled("ol", {
+     listStyleType: "none",
+     counterReset: "list-counter var(--start-number, 0)",
+ 
+-    "& li": {
++    // Not those of a list with points inside this one
++    "& > li": {
+       display: "list-item",
+       counterIncrement: "list-counter",
+ 
+diff --git a/packages/client/components/markdown/index.tsx b/packages/client/components/markdown/index.tsx
+index bde78820..fe74d459 100644
+--- a/packages/client/components/markdown/index.tsx
++++ b/packages/client/components/markdown/index.tsx
+@@ -23,6 +23,7 @@ import {
+   customEmojiHandler,
+   remarkCustomEmoji,
+ } from "./plugins/customEmoji";
++import { rehypeAnsi } from "./plugins/ansi";
+ import { remarkHtmlToText } from "./plugins/htmlToText";
+ import {
+   RenderMention,
+@@ -40,12 +41,13 @@ import {
+   remarkTimestamps,
+   timestampHandler,
+ } from "./plugins/timestamps";
++import { remarkUnderline } from "./plugins/underline";
+ import {
+   RenderUnicodeEmoji,
+   remarkUnicodeEmoji,
+   unicodeEmojiHandler,
+ } from "./plugins/unicodeEmoji";
+-import { remarkInsertBreaks, sanitise } from "./sanitise";
++import { prepareMessage, remarkInsertBreaks, sanitise } from "./sanitise";
+ import { childrenToSolid } from "./solid-markdown/ast-to-solid";
+ import { defaults } from "./solid-markdown/defaults";
+ 
+@@ -63,9 +65,8 @@ function RenderOrderedList(props: {
+     <elements.orderedList
+       {...props}
+       style={{
+-        ...(props.start
+-          ? { "--start-number": (parseInt(props.start, 10) - 1).toString() }
+-          : {}),
++        // Always set, as it would come from the list around this one
++        "--start-number": (parseInt(props.start ?? "1", 10) - 1).toString(),
+         ...props.style,
+       }}
+     />
+@@ -92,7 +93,8 @@ const components = () => ({
+   h3: elements.heading3,
+   h4: elements.heading4,
+   h5: elements.heading5,
+-  h6: elements.heading6,
++  // Discord's small text, see discord.ts
++  h6: elements.subtext,
+   pre: RenderCodeblock,
+   li: elements.listItem,
+   ul: elements.unorderedList,
+@@ -214,7 +216,7 @@ const replyComponents = () => ({
+ export const unifiedPipeline = unified()
+   .use(remarkParse)
+   .use(remarkBreaks)
+-  .use(remarkGfm)
++  .use(remarkGfm, { singleTilde: false })
+   .use(remarkMath, {
+     // TODO: fork for \[\] support
+     singleDollarTextMath: false,
+@@ -240,6 +242,7 @@ const HTML_UNIFIED_PLUGINS = [
+   remarkUnicodeEmoji,
+   remarkCustomEmoji,
+   remarkSpoiler,
++  remarkUnderline,
+   remarkLinkify,
+   remarkHtmlToText,
+ ];
+@@ -267,6 +270,7 @@ const htmlPipeline = HTML_UNIFIED_PLUGINS.reduce(
+     output: "html",
+     errorColor: "var(--md-sys-color-error)",
+   })
++  .use(rehypeAnsi)
+   .use(rehypeHighlight, {
+     languages: all,
+   });
+@@ -274,11 +278,12 @@ const htmlPipeline = HTML_UNIFIED_PLUGINS.reduce(
+ const replyPipeline = unified()
+   .use(remarkParse)
+   .use(remarkBreaks)
+-  .use(remarkGfm)
++  .use(remarkGfm, { singleTilde: false })
+   .use(remarkMentions)
+   .use(remarkUnicodeEmoji)
+   .use(remarkCustomEmoji)
+   .use(remarkSpoiler)
++  .use(remarkUnderline)
+   .use(remarkLinkify)
+   // @ts-expect-error non-standard elements not recognized by typing
+   .use(remarkRehype, {
+@@ -308,7 +313,7 @@ export { TextWithEmoji } from "./emoji/TextWithEmoji";
+ 
+ export function renderSimpleMarkdown(content: string) {
+   const file = new VFile();
+-  file.value = sanitise(content);
++  file.value = prepareMessage(content);
+ 
+   const hastNode = replyPipeline.runSync(replyPipeline.parse(file), file);
+ 
+@@ -364,7 +369,7 @@ export function Markdown(props: MarkdownProps) {
+    */
+   function render(content = "") {
+     const file = new VFile();
+-    file.value = sanitise(content);
++    file.value = prepareMessage(content);
+ 
+     const hastNode = htmlPipeline.runSync(htmlPipeline.parse(file), file);
+ 
+diff --git a/packages/client/components/markdown/markup.json b/packages/client/components/markdown/markup.json
+new file mode 100644
+index 00000000..85d23c9f
+--- /dev/null
++++ b/packages/client/components/markdown/markup.json
+@@ -0,0 +1,157 @@
++[
++  {
++    "name": "bold and under",
++    "text": "**a** __b__ snake_case",
++    "markdown": "**a** __b__ snake_case"
++  },
++  {
++    "name": "subtext",
++    "text": "hi\n-# small *x*\nend",
++    "markdown": "hi\n###### small *x*\nend"
++  },
++  {
++    "name": "subtext ending in a sign",
++    "text": "-# C#",
++    "markdown": "###### C\\#"
++  },
++  {
++    "name": "not subtext",
++    "text": "-#no\n-# ",
++    "markdown": "-#no\n-# "
++  },
++  {
++    "name": "headings",
++    "text": "# a\n## b\n### c\n#### d\n#e\n#",
++    "markdown": "# a\n## b\n### c\n\\#### d\n#e\n\\#"
++  },
++  {
++    "name": "no underlined headings or lines",
++    "text": "a\n---\nb\n===\n***\n-",
++    "markdown": "a\n\\---\nb\n\\===\n\\***\n\\-"
++  },
++  {
++    "name": "quote ends with the line",
++    "text": "> a\nb",
++    "markdown": "> a\n\nb"
++  },
++  {
++    "name": "quote of two lines",
++    "text": "> a\n>\n> b",
++    "markdown": "> a\n>\n> b"
++  },
++  {
++    "name": "quote to the end",
++    "text": ">>> a\nb\n\n# c",
++    "markdown": "> a\n> b\n>\n> # c"
++  },
++  {
++    "name": "no quote without a space",
++    "text": ">:( no\n>_<\n>>>x",
++    "markdown": "\\>:( no\n\\>_<\n\\>>>x"
++  },
++  {
++    "name": "subtext in a quote",
++    "text": "> -# a",
++    "markdown": "> ###### a"
++  },
++  {
++    "name": "list after text",
++    "text": "a\n- b\n- c\nd",
++    "markdown": "a\n\n- b\n- c\n\nd"
++  },
++  {
++    "name": "list one space further in",
++    "text": "- a\n - b\n  - c\n- d",
++    "markdown": "- a\n  - b\n    - c\n- d"
++  },
++  {
++    "name": "list in a numbered one",
++    "text": "1. a\n  - b\n2. c",
++    "markdown": "1. a\n   - b\n2. c"
++  },
++  {
++    "name": "text in an item",
++    "text": "- a\n  more",
++    "markdown": "- a\n  more"
++  },
++  {
++    "name": "other lists are text",
++    "text": "+ a\n1) b",
++    "markdown": "\\+ a\n1\\) b"
++  },
++  {
++    "name": "code block",
++    "text": "```kotlin\nval a = 1\n> b\n# c\n```",
++    "markdown": "```kotlin\nval a = 1\n> b\n# c\n```"
++  },
++  {
++    "name": "code block in a line",
++    "text": "see ```a = 1``` ok",
++    "markdown": "see\n```\na = 1\n```\nok"
++  },
++  {
++    "name": "code block that ends in a line",
++    "text": "```js\nlet a\nlet b```\nafter",
++    "markdown": "```js\nlet a\nlet b\n```\nafter"
++  },
++  {
++    "name": "one word is code",
++    "text": "```js```",
++    "markdown": "```\njs\n```"
++  },
++  {
++    "name": "code block without an end",
++    "text": "```js\n# a",
++    "markdown": "\\`\\`\\`js\n# a"
++  },
++  {
++    "name": "code block in a quote",
++    "text": "> ```\n> a\n> ```\nb",
++    "markdown": "> ```\n> a\n> ```\n\nb"
++  },
++  {
++    "name": "code block in an item",
++    "text": "- a\n  ```sh\n  ls\n    x\n  ```\n- b",
++    "markdown": "- a\n  ```sh\n  ls\n    x\n  ```\n- b"
++  },
++  {
++    "name": "signs in code",
++    "text": "`` ``` `` a\n`# b`",
++    "markdown": "`` ``` `` a\n`# b`"
++  },
++  {
++    "name": "longer signs",
++    "text": "````\n```\na\n```\n````",
++    "markdown": "````\n```\na\n```\n````"
++  },
++  {
++    "name": "escaped signs",
++    "text": "\\# a\n\\> b\n\\-# c\n\\- d",
++    "markdown": "\\# a\n\\> b\n\\-# c\n\\- d"
++  },
++  {
++    "name": "empty lines",
++    "text": "a\n\nb",
++    "markdown": "a\n\nb"
++  },
++  {
++    "name": "far in isn't code",
++    "text": "    a",
++    "markdown": "\u00a0\u00a0\u00a0\u00a0a"
++  },
++  {
++    "name": "definitions and tags are text",
++    "text": "[a]: b\n<div>\n<https://a.b>\n<t:1:R>\n<@1>",
++    "markdown": "\\[a]: b\n\\<div>\n<https://a.b>\n<t:1:R>\n<@1>"
++  },
++  {
++    "name": "waves aren't code",
++    "text": "~~~\na\n~~~",
++    "markdown": "\\~~~\na\n\\~~~"
++  },
++  {
++    "name": "tables stay",
++    "text": "| a | b |\n|---|---|\n| 1 | 2 |",
++    "markdown": "| a | b |\n|---|---|\n| 1 | 2 |"
++  }
++]
+\ No newline at end of file
 diff --git a/packages/client/components/markdown/plugins/Codeblock.tsx b/packages/client/components/markdown/plugins/Codeblock.tsx
 index 835f39f0..01bd2db7 100644
 --- a/packages/client/components/markdown/plugins/Codeblock.tsx
@@ -6367,6 +6958,252 @@ index 5eb9632c..847eb25c 100644
          fallback={
            <LinkComponent
              {...remoteProps}
+diff --git a/packages/client/components/markdown/plugins/ansi.ts b/packages/client/components/markdown/plugins/ansi.ts
+new file mode 100644
+index 00000000..ccb5369f
+--- /dev/null
++++ b/packages/client/components/markdown/plugins/ansi.ts
+@@ -0,0 +1,69 @@
++import type { Element, ElementContent } from "hast";
++import { Plugin } from "unified";
++import { visit } from "unist-util-visit";
++
++// The colours Discord has for 30 to 37 and 40 to 47
++const TEXT =
++  "#4f545c #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #ffffff".split(" ");
++const BEHIND =
++  "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3".split(" ");
++
++/** The parts of a code block with the colours of its codes, as terminals show it */
++export function ansiParts(code: string) {
++  const parts: { text: string; style: string }[] = [];
++  let style: Record<string, string> = {};
++
++  // Every second part is the numbers of a code
++  // eslint-disable-next-line no-control-regex
++  code.split(/\u001B\[([0-9;]*)m/).forEach((part, index) => {
++    if (index % 2 === 0) {
++      if (part)
++        parts.push({
++          text: part,
++          style: Object.entries(style)
++            .map(([name, value]) => `${name}:${value}`)
++            .join(";"),
++        });
++      return;
++    }
++
++    for (const number of part.split(";").map(Number)) {
++      if (number === 0) style = {};
++      else if (number === 1) style["font-weight"] = "bold";
++      else if (number === 4) style["text-decoration"] = "underline";
++      else if (number >= 30 && number <= 37) style.color = TEXT[number - 30];
++      else if (number >= 40 && number <= 47)
++        style["background-color"] = BEHIND[number - 40];
++    }
++  });
++
++  return parts;
++}
++
++export const rehypeAnsi: Plugin = () => (tree) => {
++  visit(tree, "element", (node: Element) => {
++    const classes = node.properties?.className;
++    if (
++      node.tagName !== "code" ||
++      !Array.isArray(classes) ||
++      !classes.some((name) => String(name).toLowerCase() === "language-ansi")
++    )
++      return;
++
++    const code = node.children
++      .map((child) => (child.type === "text" ? child.value : ""))
++      .join("");
++    node.properties.className = [];
++    node.children = ansiParts(code).map(
++      ({ text, style }): ElementContent =>
++        style
++          ? {
++              type: "element",
++              tagName: "span",
++              properties: { style },
++              children: [{ type: "text", value: text }],
++            }
++          : { type: "text", value: text },
++    );
++  });
++};
+diff --git a/packages/client/components/markdown/plugins/spoiler.tsx b/packages/client/components/markdown/plugins/spoiler.tsx
+index a60cca4a..bdab43f1 100644
+--- a/packages/client/components/markdown/plugins/spoiler.tsx
++++ b/packages/client/components/markdown/plugins/spoiler.tsx
+@@ -55,7 +55,45 @@ type ParentNode = {
+   )[];
+ };
+ 
++type InlineNode = { type: string; value?: string; children?: InlineNode[] };
++
++/** Find the spoilers that start and end within the same piece of text */
++function pairSpoilers(nodes: InlineNode[]): InlineNode[] {
++  const result: InlineNode[] = [];
++  let start = -1;
++
++  for (const node of nodes) {
++    if (node.type !== "text") {
++      result.push(node);
++      continue;
++    }
++
++    node.value!.split("||").forEach((value, index) => {
++      if (index > 0) {
++        if (start < 0) {
++          // May turn out to have no end, so it stays until there is one
++          start = result.length;
++          result.push({ type: "text", value: "||" });
++        } else {
++          const children = result.splice(start).slice(1);
++          result.push({ type: "spoiler", children });
++          start = -1;
++        }
++      }
++
++      if (value) result.push({ type: "text", value });
++    });
++  }
++
++  return result;
++}
++
+ export const remarkSpoiler: Plugin = () => (tree) => {
++  visit(tree, ["heading", "strong", "emphasis", "delete"], (node) => {
++    const parent = node as InlineNode;
++    parent.children = pairSpoilers(parent.children ?? []);
++  });
++
+   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   const tNodes = (tree as any).children;
+   let spillover: Node[] | null;
+diff --git a/packages/client/components/markdown/plugins/timestamps.tsx b/packages/client/components/markdown/plugins/timestamps.tsx
+index 0ab38378..7faed25f 100644
+--- a/packages/client/components/markdown/plugins/timestamps.tsx
++++ b/packages/client/components/markdown/plugins/timestamps.tsx
+@@ -19,17 +19,23 @@ export function RenderTimestamp(props: { format: string; date: Dayjs }) {
+   function format() {
+     switch (props.format) {
+       case "t":
+-        return props.date.format("hh:mm");
++        return props.date.format("LT");
+       case "T":
+-        return props.date.format("hh:mm:ss");
++        return props.date.format("LTS");
++      case "d":
++        return props.date.format("L");
++      case "s":
++        return props.date.format("L, LT");
++      case "S":
++        return props.date.format("L, LTS");
+       case "R":
+         return props.date.fromNow();
+       case "D":
+-        return props.date.format("DD MMMM YYYY");
++        return props.date.format("LL");
+       case "F":
+-        return props.date.format("dddd, DD MMMM YYYY hh:mm");
++        return props.date.format("dddd, LL LT");
+       default:
+-        return props.date.format("DD MMMM YYYY hh:mm");
++        return props.date.format("LL LT");
+     }
+   }
+ 
+diff --git a/packages/client/components/markdown/plugins/underline.ts b/packages/client/components/markdown/plugins/underline.ts
+new file mode 100644
+index 00000000..c90549c5
+--- /dev/null
++++ b/packages/client/components/markdown/plugins/underline.ts
+@@ -0,0 +1,16 @@
++import { Plugin } from "unified";
++import { visit } from "unist-util-visit";
++
++type StrongNode = {
++  position?: { start: { offset?: number } };
++  data?: Record<string, unknown>;
++};
++
++/** Two underscores underline a text, as they do on Discord */
++export const remarkUnderline: Plugin = () => (tree, file) => {
++  const source = String(file);
++  visit(tree, "strong", (node: StrongNode) => {
++    if (source[node.position?.start.offset ?? -1] === "_")
++      node.data = { ...node.data, hName: "u" };
++  });
++};
+diff --git a/packages/client/components/markdown/sanitise.ts b/packages/client/components/markdown/sanitise.ts
+index d100e0b0..e8de0795 100644
+--- a/packages/client/components/markdown/sanitise.ts
++++ b/packages/client/components/markdown/sanitise.ts
+@@ -1,3 +1,5 @@
++import { markupLines } from "./discord";
++
+ /**
+  * Regex for matching execessive recursion of blockquotes and lists
+  */
+@@ -71,6 +73,24 @@ export function sanitise(content: string) {
+   );
+ }
+ 
++/**
++ * Turn a message, which has Discord's rules, into Markdown for rendering
++ * @param content Message
++ * @returns Markdown
++ */
++export function prepareMessage(content: string) {
++  // Nesting too deep would take forever to render
++  return markupLines(content.replace(RE_RECURSIVE, (_, m0, m1) => m0 + m1))
++    .map(({ text, kind }) => {
++      // Keep empty lines, which would be left out
++      if (kind === "blank" && !text) return "\n\u200B\n";
++      if (kind !== "text") return text;
++      if (!text.includes("`")) text = text.replace(/\\\|/g, "\\|\u2060");
++      return text.replace(RE_SPOILER_URL, "$1 ||");
++    })
++    .join("\n");
++}
++
+ /**
+  * Replace \u200B with break elements
+  */
+diff --git a/packages/client/components/markdown/solid-markdown/ast-to-solid.tsx b/packages/client/components/markdown/solid-markdown/ast-to-solid.tsx
+index 0b0efe11..721bca35 100644
+--- a/packages/client/components/markdown/solid-markdown/ast-to-solid.tsx
++++ b/packages/client/components/markdown/solid-markdown/ast-to-solid.tsx
+@@ -294,7 +294,7 @@ function toSolid(
+     if (properties.align) {
+       if (!properties.style) properties.style = {};
+       // @ts-expect-error assume `style` is an object
+-      properties.style.textAlign = properties.align;
++      properties.style["text-align"] = properties.align;
+       delete properties.align;
+     }
+ 
+@@ -410,15 +410,11 @@ function parseStyle(value: string): Record<string, string> {
+   return result;
+ 
+   function iterator(name: string, v: string) {
+-    const k = name.slice(0, 4) === "-ms-" ? `ms-${name.slice(4)}` : name;
+-    result[k.replace(/-([a-z])/g, styleReplacer)] = v;
++    // Solid needs the names as they are in CSS
++    result[name] = v;
+   }
+ }
+ 
+-function styleReplacer(_: unknown, $1: string) {
+-  return $1.toUpperCase();
+-}
+-
+ function flattenPosition(
+   pos:
+     | Position
 diff --git a/packages/client/components/modal/modals.tsx b/packages/client/components/modal/modals.tsx
 index b3738732..c78828a8 100644
 --- a/packages/client/components/modal/modals.tsx
@@ -7811,10 +8648,10 @@ index 9e66efca..9e1cf918 100644
        </Show>
        <Text class="title">
 diff --git a/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx b/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx
-index 8e68a4f4..4f3c02fe 100644
+index 8e68a4f4..53151623 100644
 --- a/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx
 +++ b/packages/client/components/ui/components/features/texteditor/TextEditor2.tsx
-@@ -11,6 +11,7 @@ import { AutoCompleteSearchSpace } from "../../utils/autoComplete";
+@@ -11,10 +11,11 @@ import { AutoCompleteSearchSpace } from "../../utils/autoComplete";
  
  import { useDevice } from "@revolt/common";
  import { codeMirrorAutoComplete } from "./codeMirrorAutoComplete";
@@ -7822,6 +8659,20 @@ index 8e68a4f4..4f3c02fe 100644
  import { isInFencedCodeBlock } from "./codeMirrorCommon";
  import { smartLineWrapping } from "./codeMirrorLineWrap";
  import { markPlugins } from "./codeMirrorMarks";
+-import { markdownTheme } from "./codeMirrorTheme";
++import { markdownTheme, underlineSyntax } from "./codeMirrorTheme";
+ import { codeMirrorWidgets } from "./codeMirrorWidgets";
+ 
+ interface Props {
+@@ -141,7 +142,7 @@ export function TextEditor2(props: Props) {
+         history(),
+ 
+         /* Use the bundled Markdown syntax */
+-        markdown({ base: markdownLanguage }),
++        markdown({ base: markdownLanguage, extensions: underlineSyntax }),
+ 
+         /* Linewrapping */
+         smartLineWrapping,
 @@ -155,6 +156,7 @@ export function TextEditor2(props: Props) {
          /* Autocomplete */
          // eslint-disable-next-line solid/reactivity
@@ -7830,6 +8681,16 @@ index 8e68a4f4..4f3c02fe 100644
  
          /* Custom items */
          codeMirrorWidgets(),
+@@ -334,6 +336,9 @@ const editor = css({
+     textDecoration: "underline",
+   },
+ 
++  "& .md-underline": {
++    textDecoration: "underline",
++  },
+   "& .md-strikethrough": {
+     textDecoration: "line-through",
+     textDecorationColor: "color-mix(in srgb, currentColor 40%, transparent)",
 diff --git a/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts b/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
 index 30ce15c8..a78f14d5 100644
 --- a/packages/client/components/ui/components/features/texteditor/codeMirrorAutoCompleteSource.ts
@@ -7896,6 +8757,69 @@ index 30ce15c8..a78f14d5 100644
          url: unicodeEmojiUrl(
            state.settings.getValue("appearance:unicode_emoji"),
            emoji.apply as string,
+diff --git a/packages/client/components/ui/components/features/texteditor/codeMirrorTheme.ts b/packages/client/components/ui/components/features/texteditor/codeMirrorTheme.ts
+index ed633c1c..be51cc44 100644
+--- a/packages/client/components/ui/components/features/texteditor/codeMirrorTheme.ts
++++ b/packages/client/components/ui/components/features/texteditor/codeMirrorTheme.ts
+@@ -1,6 +1,7 @@
++import type { markdown } from "@codemirror/lang-markdown";
+ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+ import { EditorView } from "@codemirror/view";
+-import { tags as t } from "@lezer/highlight";
++import { Tag, tags as t } from "@lezer/highlight";
+ 
+ export const baseTheme = EditorView.theme({
+   "&": {
+@@ -29,6 +30,41 @@ export const baseTheme = EditorView.theme({
+   },
+ });
+ 
++type MarkdownExtension = NonNullable<
++  NonNullable<Parameters<typeof markdown>[0]>["extensions"]
++>;
++
++const underline = Tag.define();
++
++/** Two underscores underline a text, as they do on Discord */
++const underlineSigns = { resolve: "Underline", mark: "UnderlineMark" };
++export const underlineSyntax: MarkdownExtension = {
++  defineNodes: [
++    { name: "Underline", style: { "Underline/...": underline } },
++    { name: "UnderlineMark", style: t.processingInstruction },
++  ],
++  parseInline: [
++    {
++      name: "Underline",
++      before: "Emphasis",
++      parse(cx, next, pos) {
++        if (next !== 95 || cx.char(pos + 1) !== 95) return -1;
++        const before = cx.slice(pos - 1, pos);
++        // Three are bold and slanted
++        if (before === "_" || cx.char(pos + 2) === 95) return -1;
++        const after = cx.slice(pos + 2, pos + 3);
++        return cx.addDelimiter(
++          underlineSigns,
++          pos,
++          pos + 2,
++          /\S/.test(after) && !/[\p{L}\p{N}]/u.test(before),
++          /\S/.test(before) && !/[\p{L}\p{N}]/u.test(after),
++        );
++      },
++    },
++  ],
++};
++
+ export const markdownHighlightStyle = HighlightStyle.define([
+   // Markdown tags: https://github.com/lezer-parser/markdown/blob/cf927e8142398d41b1c122e8a2827cd6e9e39eed/src/markdown.ts#L1880
+   { tag: t.heading1, class: "md-h1" },
+@@ -40,6 +76,7 @@ export const markdownHighlightStyle = HighlightStyle.define([
+ 
+   { tag: t.emphasis, class: "md-emph" },
+   { tag: t.strong, class: "md-bold" },
++  { tag: underline, class: "md-underline" },
+   { tag: t.strikethrough, class: "md-strikethrough" },
+ 
+   { tag: t.processingInstruction, class: "md-meta" },
 diff --git a/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx b/packages/client/components/ui/components/features/voice/callCard/SoundboardButton.tsx
 new file mode 100644
 index 00000000..818e8bd3

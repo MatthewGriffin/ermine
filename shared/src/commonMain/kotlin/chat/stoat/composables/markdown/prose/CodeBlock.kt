@@ -1,11 +1,13 @@
 package chat.stoat.composables.markdown.prose
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Icon
@@ -65,6 +67,7 @@ internal fun CodeBlock(language: String?, code: String, style: TextStyle) {
     val highlightsBuilder = remember(isDarkTheme) {
         Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDarkTheme))
     }
+    val isAnsi = language.equals("ansi", ignoreCase = true)
     val padding = LocalMarkdownPadding.current
     val paddingInside = remember(padding) {
         object : MarkdownPadding by padding {
@@ -98,8 +101,17 @@ internal fun CodeBlock(language: String?, code: String, style: TextStyle) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    CopyCodeButton(code)
+                    CopyCodeButton(if (isAnsi) withoutAnsi(code) else code)
                 }
+            }
+            if (isAnsi) {
+                Text(
+                    text = remember(code) { ansiText(code) },
+                    style = style,
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                )
+                return@Column
             }
             CompositionLocalProvider(
                 LocalMarkdownColors provides colorsInside,

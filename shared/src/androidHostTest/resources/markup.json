@@ -1,0 +1,157 @@
+[
+  {
+    "name": "bold and under",
+    "text": "**a** __b__ snake_case",
+    "markdown": "**a** __b__ snake_case"
+  },
+  {
+    "name": "subtext",
+    "text": "hi\n-# small *x*\nend",
+    "markdown": "hi\n###### small *x*\nend"
+  },
+  {
+    "name": "subtext ending in a sign",
+    "text": "-# C#",
+    "markdown": "###### C\\#"
+  },
+  {
+    "name": "not subtext",
+    "text": "-#no\n-# ",
+    "markdown": "-#no\n-# "
+  },
+  {
+    "name": "headings",
+    "text": "# a\n## b\n### c\n#### d\n#e\n#",
+    "markdown": "# a\n## b\n### c\n\\#### d\n#e\n\\#"
+  },
+  {
+    "name": "no underlined headings or lines",
+    "text": "a\n---\nb\n===\n***\n-",
+    "markdown": "a\n\\---\nb\n\\===\n\\***\n\\-"
+  },
+  {
+    "name": "quote ends with the line",
+    "text": "> a\nb",
+    "markdown": "> a\n\nb"
+  },
+  {
+    "name": "quote of two lines",
+    "text": "> a\n>\n> b",
+    "markdown": "> a\n>\n> b"
+  },
+  {
+    "name": "quote to the end",
+    "text": ">>> a\nb\n\n# c",
+    "markdown": "> a\n> b\n>\n> # c"
+  },
+  {
+    "name": "no quote without a space",
+    "text": ">:( no\n>_<\n>>>x",
+    "markdown": "\\>:( no\n\\>_<\n\\>>>x"
+  },
+  {
+    "name": "subtext in a quote",
+    "text": "> -# a",
+    "markdown": "> ###### a"
+  },
+  {
+    "name": "list after text",
+    "text": "a\n- b\n- c\nd",
+    "markdown": "a\n\n- b\n- c\n\nd"
+  },
+  {
+    "name": "list one space further in",
+    "text": "- a\n - b\n  - c\n- d",
+    "markdown": "- a\n  - b\n    - c\n- d"
+  },
+  {
+    "name": "list in a numbered one",
+    "text": "1. a\n  - b\n2. c",
+    "markdown": "1. a\n   - b\n2. c"
+  },
+  {
+    "name": "text in an item",
+    "text": "- a\n  more",
+    "markdown": "- a\n  more"
+  },
+  {
+    "name": "other lists are text",
+    "text": "+ a\n1) b",
+    "markdown": "\\+ a\n1\\) b"
+  },
+  {
+    "name": "code block",
+    "text": "```kotlin\nval a = 1\n> b\n# c\n```",
+    "markdown": "```kotlin\nval a = 1\n> b\n# c\n```"
+  },
+  {
+    "name": "code block in a line",
+    "text": "see ```a = 1``` ok",
+    "markdown": "see\n```\na = 1\n```\nok"
+  },
+  {
+    "name": "code block that ends in a line",
+    "text": "```js\nlet a\nlet b```\nafter",
+    "markdown": "```js\nlet a\nlet b\n```\nafter"
+  },
+  {
+    "name": "one word is code",
+    "text": "```js```",
+    "markdown": "```\njs\n```"
+  },
+  {
+    "name": "code block without an end",
+    "text": "```js\n# a",
+    "markdown": "\\`\\`\\`js\n# a"
+  },
+  {
+    "name": "code block in a quote",
+    "text": "> ```\n> a\n> ```\nb",
+    "markdown": "> ```\n> a\n> ```\n\nb"
+  },
+  {
+    "name": "code block in an item",
+    "text": "- a\n  ```sh\n  ls\n    x\n  ```\n- b",
+    "markdown": "- a\n  ```sh\n  ls\n    x\n  ```\n- b"
+  },
+  {
+    "name": "signs in code",
+    "text": "`` ``` `` a\n`# b`",
+    "markdown": "`` ``` `` a\n`# b`"
+  },
+  {
+    "name": "longer signs",
+    "text": "````\n```\na\n```\n````",
+    "markdown": "````\n```\na\n```\n````"
+  },
+  {
+    "name": "escaped signs",
+    "text": "\\# a\n\\> b\n\\-# c\n\\- d",
+    "markdown": "\\# a\n\\> b\n\\-# c\n\\- d"
+  },
+  {
+    "name": "empty lines",
+    "text": "a\n\nb",
+    "markdown": "a\n\nb"
+  },
+  {
+    "name": "far in isn't code",
+    "text": "    a",
+    "markdown": "\u00a0\u00a0\u00a0\u00a0a"
+  },
+  {
+    "name": "definitions and tags are text",
+    "text": "[a]: b\n<div>\n<https://a.b>\n<t:1:R>\n<@1>",
+    "markdown": "\\[a]: b\n\\<div>\n<https://a.b>\n<t:1:R>\n<@1>"
+  },
+  {
+    "name": "waves aren't code",
+    "text": "~~~\na\n~~~",
+    "markdown": "\\~~~\na\n\\~~~"
+  },
+  {
+    "name": "tables stay",
+    "text": "| a | b |\n|---|---|\n| 1 | 2 |",
+    "markdown": "| a | b |\n|---|---|\n| 1 | 2 |"
+  }
+]
