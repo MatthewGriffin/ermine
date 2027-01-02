@@ -40,6 +40,7 @@ import chat.stoat.api.StoatAPIStorage
 import chat.stoat.api.instance.InstanceStore
 import chat.stoat.api.settings.SettingsCache
 import chat.stoat.composables.chat.AttachmentViewer
+import chat.stoat.composables.chat.MessageBoxFocus
 import chat.stoat.composables.chat.receiveDroppedFiles
 import chat.stoat.composables.markdown.prose.ChatMarkdownActions
 import chat.stoat.composables.media.AudioPlaybacks
@@ -266,7 +267,10 @@ fun main() {
             instance.onStartedAgain { EventQueue.invokeLater { show() } }
             val actions = TrayActions(getString(Res.string.tray_open), getString(Res.string.tray_quit), { show() }, quit)
             tray = withContext(Dispatchers.IO) { showTray(actions) }
-            notifications.opened.collect { show() }
+            notifications.opened.collect {
+                show()
+                MessageBoxFocus.request()
+            }
         }
         Window(
             onCloseRequest = close,
@@ -282,10 +286,7 @@ fun main() {
             LaunchedEffect(waiting, isShown) { if (isShown) taskbarCount.showOn(window, waiting) }
             LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 480) }
             LaunchedEffect(Unit) {
-                shown.collect {
-                    window.toFront()
-                    window.requestFocus()
-                }
+                shown.collect { window.activate() }
             }
             UseBundledEmoji()
             languages.Provide { StoatAppTheme { ProvideTextMenu {

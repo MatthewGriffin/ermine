@@ -3,6 +3,7 @@ package chat.stoat.composables.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -26,6 +27,16 @@ expect fun rememberMicrophonePermission(onDenied: () -> Unit): MicrophonePermiss
 
 /** Accepts files committed into a text field, such as images from the keyboard. */
 expect fun Modifier.receiveCommittedFiles(onFile: (PlatformFile) -> Unit): Modifier
+
+/** Puts the cursor into the open chat's message box, as after a click on a notification. */
+object MessageBoxFocus {
+    internal var requests by mutableIntStateOf(0)
+        private set
+
+    fun request() {
+        requests++
+    }
+}
 
 /** Takes pasted files where a text field does, for menus with an entry to paste. */
 internal val LocalPastedFiles = staticCompositionLocalOf<((PlatformFile) -> Unit)?> { null }

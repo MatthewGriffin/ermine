@@ -1,3 +1,7 @@
+## 1.2.1
+
+- On computers, clicking a notification or opening a chat puts the cursor in the message box, so you can type straight away.
+
 ## 1.2.0
 
 - Ermine is now called Stoatmeal. It's the same app, and you stay logged in.

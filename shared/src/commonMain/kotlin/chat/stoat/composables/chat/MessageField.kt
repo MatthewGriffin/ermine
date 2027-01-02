@@ -522,6 +522,11 @@ fun MessageField(
         lastReplyCount = replyCount
     }
 
+    // So a message can be typed as soon as a chat opens. Has to come after the effect above that takes the focus away
+    LaunchedEffect(channelId, MessageBoxFocus.requests) {
+        if (Platform.usesMouseAndKeyboard() && !isRecordingVoiceMessage) focusRequester.requestFocus()
+    }
+
     LaunchedEffect(isRecordingVoiceMessage) {
         while (isRecordingVoiceMessage) {
             voiceRecordingElapsedMillis =
