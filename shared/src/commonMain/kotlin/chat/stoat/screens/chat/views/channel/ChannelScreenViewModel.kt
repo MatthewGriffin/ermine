@@ -231,10 +231,7 @@ class ChannelScreenViewModel(
         clearAllTypingUsers()
         requestSequence++
         channelId?.let { left -> if (didInitialChannelFetch && !canLoadNewer) recentChats.keep(left, items) }
-        newMessages.start(
-            readUpTo = StoatAPI.unreads.lastRead(id)
-                ?.takeIf { read -> StoatAPI.channelCache[id]?.lastMessageID?.let { it > read } == true },
-        )
+        newMessages.start(readUpTo = StoatAPI.unreads.lastRead(id))
         this.channelId = id
         this.channelServerId = StoatAPI.channelCache[id]?.server
         items.clear()
@@ -888,6 +885,7 @@ class ChannelScreenViewModel(
         isInitialLoading = false
 
         newMessages.canLoadOlder = canLoadOlder
+        newMessages.onLatestLoaded()
 
         // Otherwise [markSeen] does it once someone is back
         if (markLastAsRead && isLookedAt) {

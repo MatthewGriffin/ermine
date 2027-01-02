@@ -85,6 +85,15 @@ class NewMessagesTest {
     }
 
     @Test
+    fun `what comes while someone looks is never new`() {
+        new.start("2")
+        show("2", "1")
+        new.onLatestLoaded()
+        show("3", "2", "1")
+        assertEquals(0, new.count)
+    }
+
+    @Test
     fun `keeps only the latest chats and messages`() {
         val chats = RecentChats()
         for (chat in 1..RecentChats.CHATS + 1) {

@@ -69,7 +69,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends flatpak rpm squashfs-tools
+          sudo apt-get install -qy --no-install-recommends flatpak ostree rpm cpio squashfs-tools
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive --no-related flathub org.freedesktop.Platform//26.08
           desktop/linux/package.sh "$APP_VERSION" out tar appimage rpm flatpak

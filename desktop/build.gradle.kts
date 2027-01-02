@@ -245,21 +245,34 @@ val startupCache = tasks.register("startupCache") {
         val cache = libraries.resolve("startup.jsa").apply { delete() }
         val settings = libraries.resolve("Ermine.cfg")
         val option = "java-options=-XX:SharedArchiveFile=\$APPDIR/startup.jsa"
-        settings.writeText(settings.readLines().filter { it != option }.joinToString("\n", postfix = "\n"))
+        val lines = settings.readLines().filter { it != option }
+        // Java carries on with the app once it's done, which would open a window here
+        settings.writeText(lines.joinToString("\n", postfix = "\n") {
+            if (it.startsWith("app.mainclass=")) "app.mainclass=chat.stoat.desktop.StartupCacheKt" else it
+        })
 
         val list = temporaryDir.resolve("classes.txt")
         GZIPInputStream(classes.asFile.inputStream()).use { from -> list.outputStream().use { from.copyTo(it) } }
+        // Nothing else can be loaded anymore by then
+        list.appendText("chat/stoat/desktop/StartupCacheKt\n")
         val log = temporaryDir.resolve("log.txt")
         // With the app's own program and settings, as the file has to match them
         val process = ProcessBuilder(root.resolve(if (windows) "Ermine.exe" else "bin/Ermine").path)
             .redirectErrorStream(true).redirectOutput(log)
-            .apply { environment()["JAVA_TOOL_OPTIONS"] = "-Xshare:dump \"-XX:SharedClassListFile=$list\" \"-XX:SharedArchiveFile=$cache\"" }
+            .apply {
+                environment()["JAVA_TOOL_OPTIONS"] = "-Xshare:dump \"-XX:SharedClassListFile=$list\" \"-XX:SharedArchiveFile=$cache\""
+                // Should the app itself ever start here, it mustn't find a screen or anyone's login
+                environment() -= listOf("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")
+                for (name in listOf("HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "APPDATA")) {
+                    environment()[name] = temporaryDir.path
+                }
+            }
             .start()
-        check(process.waitFor(5, TimeUnit.MINUTES) && cache.length() > 0) {
+        check(process.waitFor(5, TimeUnit.MINUTES) && process.exitValue() == 0 && cache.length() > 0) {
             process.destroyForcibly()
             "No startup cache: " + log.readLines().takeLast(20).joinToString("\n")
         }
-        settings.appendText(option + "\n")
+        settings.writeText((lines + option).joinToString("\n", postfix = "\n"))
     }
 }
 tasks.withType<AbstractJPackageTask>().matching { it.name == "packageMsi" }.configureEach {

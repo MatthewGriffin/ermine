@@ -52,6 +52,11 @@ class NewMessages(
 
     fun clear() = start(null)
 
+    /** If nothing was new by now, what comes next is seen as it arrives. */
+    fun onLatestLoaded() {
+        if (count == 0) clear()
+    }
+
     /** A message is about to join [items] while nobody is looking. */
     fun arrivedUnseen() {
         // Those from last time that were seen are old now

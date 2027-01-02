@@ -110,8 +110,11 @@ class AppEntrypointViewModel(
             val answers = withTimeoutOrNull(12.seconds) {
                 val onboarding = async { attempt { needsOnboarding(token) } }
                 val valid = async { StoatAPI.checkSessionToken(token) }
-                // The first chat needs it to tell which of its messages are new
-                val unreads = async { attempt { StoatAPI.unreads.sync { StoatAPI.sessionToken == token } } }
+                // The first chat needs it to tell which of its messages are new. It can do without, and the
+                // connection asks again.
+                val unreads = async {
+                    withTimeoutOrNull(4.seconds) { attempt { StoatAPI.unreads.sync { StoatAPI.sessionToken == token } } }
+                }
                 val answers = valid.await() to onboarding.await()
                 unreads.await()
                 answers
