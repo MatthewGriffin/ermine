@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, for example 1.0.1. Updating an older Windows app is only tried with one.
+        required: false
+        type: string
   workflow_call:
     inputs:
       version:
