@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
@@ -8,6 +9,8 @@ import java.util.HexFormat
 import java.util.jar.Attributes
 import java.util.jar.JarOutputStream
 import java.util.jar.Manifest
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 
 plugins {
@@ -220,4 +223,46 @@ tasks.test {
     inputs.dir(folder)
 
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dermine.call.engine=${folder.get().asFile}") })
+}
+
+// Without this, the app spends most of its start on reading and checking thousands of classes, every time.
+// Java can keep them ready in a file instead. Which ones is in startup-classes.gz, made by startup-classes.sh.
+// Java only uses the file if the app's libraries still have the same size and date.
+val startupCache = tasks.register("startupCache") {
+    dependsOn("createDistributable")
+    val app = layout.buildDirectory.dir("compose/binaries/main/app/Ermine")
+    val classes = layout.projectDirectory.file("startup-classes.gz")
+    inputs.file(classes)
+    outputs.upToDateWhen { false }
+    doLast {
+        val windows = System.getProperty("os.name").startsWith("Windows")
+        val root = app.get().asFile
+        val libraries = root.resolve(if (windows) "app" else "lib/app")
+        // Flatpak turns every date into 0. The Windows installer can't go back further than 1980.
+        val date = if (windows) 1_577_880_000_000 else 0
+        libraries.listFiles { file -> file.extension == "jar" }!!.forEach { check(it.setLastModified(date)) { "No new date for $it" } }
+
+        val cache = libraries.resolve("startup.jsa").apply { delete() }
+        val settings = libraries.resolve("Ermine.cfg")
+        val option = "java-options=-XX:SharedArchiveFile=\$APPDIR/startup.jsa"
+        settings.writeText(settings.readLines().filter { it != option }.joinToString("\n", postfix = "\n"))
+
+        val list = temporaryDir.resolve("classes.txt")
+        GZIPInputStream(classes.asFile.inputStream()).use { from -> list.outputStream().use { from.copyTo(it) } }
+        val log = temporaryDir.resolve("log.txt")
+        // With the app's own program and settings, as the file has to match them
+        val process = ProcessBuilder(root.resolve(if (windows) "Ermine.exe" else "bin/Ermine").path)
+            .redirectErrorStream(true).redirectOutput(log)
+            .apply { environment()["JAVA_TOOL_OPTIONS"] = "-Xshare:dump \"-XX:SharedClassListFile=$list\" \"-XX:SharedArchiveFile=$cache\"" }
+            .start()
+        check(process.waitFor(5, TimeUnit.MINUTES) && cache.length() > 0) {
+            process.destroyForcibly()
+            "No startup cache: " + log.readLines().takeLast(20).joinToString("\n")
+        }
+        settings.appendText(option + "\n")
+    }
+}
+tasks.withType<AbstractJPackageTask>().matching { it.name == "packageMsi" }.configureEach {
+    dependsOn(startupCache)
+    appImage.set(layout.buildDirectory.dir("compose/binaries/main/app"))
 }
