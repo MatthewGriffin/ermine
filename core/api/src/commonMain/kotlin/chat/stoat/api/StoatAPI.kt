@@ -321,6 +321,9 @@ object StoatAPI {
         }
     }
 
+    /** Carries on with a login that [checkSessionToken] found to work. */
+    suspend fun resumeSession() = startSocketOps()
+
     suspend fun initialize() {
         if (sessionToken != "") {
             fetchSelf()

@@ -20,11 +20,15 @@ import org.freedesktop.dbus.types.Variant
 
 private val onLinux = System.getProperty("os.name").lowercase().contains("linux")
 
+/** Stands for unread messages that are neither mentions nor direct ones, which get a dot without a number. */
+internal const val ONLY_UNREAD = -1
+
 /** The app's picture, with how many messages wait in the corner. */
 internal fun appPicture(size: Int, count: Int): BufferedImage {
     val picture = appPicture(size)
-    if (count <= 0) return picture
-    val side = (size * 0.66).toInt().coerceAtLeast(12).coerceAtMost(size)
+    if (count == 0) return picture
+    val share = if (count == ONLY_UNREAD) 0.4 else 0.66
+    val side = (size * share).toInt().coerceAtLeast(if (count == ONLY_UNREAD) 7 else 12).coerceAtMost(size)
     return BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB).apply {
         createGraphics().apply {
             drawImage(picture, 0, 0, null)
@@ -41,6 +45,7 @@ internal fun countPicture(size: Int, count: Int): BufferedImage {
     graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
     graphics.color = Color(0xD32F2F)
     graphics.fill(Ellipse2D.Double(0.0, 0.0, size.toDouble(), size.toDouble()))
+    if (count == ONLY_UNREAD) return picture.also { graphics.dispose() }
     val text = if (count > 9) "9+" else count.toString()
     val font = Font(Font.SANS_SERIF, Font.BOLD, 1)
         .deriveFont(mapOf(TextAttribute.WEIGHT to TextAttribute.WEIGHT_BOLD))
@@ -53,6 +58,14 @@ internal fun countPicture(size: Int, count: Int): BufferedImage {
     graphics.fill(shape)
     graphics.dispose()
     return picture
+}
+
+/** Windows stretches what it gets, so the dot needs empty space around it. */
+private fun badge(count: Int): BufferedImage {
+    if (count != ONLY_UNREAD) return countPicture(32, count)
+    return BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).apply {
+        createGraphics().apply { drawImage(countPicture(18, count), 14, 14, null); dispose() }
+    }
 }
 
 /** The number on the app's icon in the taskbar. */
@@ -84,7 +97,7 @@ internal class TaskbarCount {
             if (!Taskbar.isTaskbarSupported()) return@invokeLater
             val taskbar = Taskbar.getTaskbar()
             if (!taskbar.isSupported(Taskbar.Feature.ICON_BADGE_IMAGE_WINDOW)) return@invokeLater
-            taskbar.setWindowIconBadge(window, if (count > 0) countPicture(32, count) else null)
+            taskbar.setWindowIconBadge(window, if (count != 0) badge(count) else null)
         } catch (e: Exception) {
             Logger.withTag("TaskbarCount").w("No number on the icon", e)
         }

@@ -190,6 +190,15 @@ class ChannelScreenViewModel(
         }
     }
 
+    /** What is new in this chat, for the line and the banner. */
+    val newMessages = NewMessages(items)
+
+    /** Whether someone has the app in front of them. Without that, nothing counts as read. */
+    var isLookedAt = false
+
+    /** The latest messages of chats that were open before, so that going back to one needn't wait. */
+    private val recentChats = RecentChats()
+
     private var loadMessagesJob: Job? = null
     private var requestSequence = 0L
 
@@ -221,10 +230,16 @@ class ChannelScreenViewModel(
         stopTyping(channelId)
         clearAllTypingUsers()
         requestSequence++
+        channelId?.let { left -> if (didInitialChannelFetch && !canLoadNewer) recentChats.keep(left, items) }
+        newMessages.start(
+            readUpTo = StoatAPI.unreads.lastRead(id)
+                ?.takeIf { read -> StoatAPI.channelCache[id]?.lastMessageID?.let { it > read } == true },
+        )
         this.channelId = id
         this.channelServerId = StoatAPI.channelCache[id]?.server
         items.clear()
-        items.add(ChannelScreenItem.Loading)
+        val remembered = recentChats[id]
+        if (remembered == null) items.add(ChannelScreenItem.Loading) else updateItems(id) { remembered }
         this.activePane = ChannelScreenActivePane.None
         typingUsers.clear()
         this.didInitialChannelFetch = false
@@ -255,8 +270,8 @@ class ChannelScreenViewModel(
         viewModelScope.launch {
             val draft = kvStorage.get("draftContent/$id") ?: ""
             if (channelId == id) putDraftContent(draft, true)
-            val remembered = kvStorage.get("speaker/$id")
-            if (channelId == id) speakerName = remembered
+            val speaker = kvStorage.get("speaker/$id")
+            if (channelId == id) speakerName = speaker
         }
         // Never the last channel's, as the message would come from the wrong one
         this.speakerName = null
@@ -872,7 +887,10 @@ class ChannelScreenViewModel(
         didInitialChannelFetch = true
         isInitialLoading = false
 
-        if (markLastAsRead) {
+        newMessages.canLoadOlder = canLoadOlder
+
+        // Otherwise [markSeen] does it once someone is back
+        if (markLastAsRead && isLookedAt) {
             val latestMessageId = messages.firstOrNull()?.id
             if (latestMessageId != null) {
                 runCatching { ackMessage(latestMessageId) }
@@ -927,6 +945,7 @@ class ChannelScreenViewModel(
 
                 updateItems(expectedChannelId) { current -> current + older }
                 canLoadOlder = messages.size >= amount
+                newMessages.canLoadOlder = canLoadOlder
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -958,7 +977,7 @@ class ChannelScreenViewModel(
                 canLoadNewer = messages.size >= amount
                 if (!canLoadNewer) {
                     hasUnseenNewMessages = false
-                    loadedMessageIds().maxOrNull()?.let { runCatching { ackMessage(it) } }
+                    if (isLookedAt) loadedMessageIds().maxOrNull()?.let { runCatching { ackMessage(it) } }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1017,6 +1036,7 @@ class ChannelScreenViewModel(
                 updateItems(expectedChannelId) { nearby }
                 canLoadNewer = boundaries.canLoadNewer
                 canLoadOlder = boundaries.canLoadOlder
+                newMessages.canLoadOlder = canLoadOlder
                 hasUnseenNewMessages = false
                 didInitialChannelFetch = true
                 scrollRequest = ChannelScrollRequest.FocusMessage(
@@ -1035,6 +1055,27 @@ class ChannelScreenViewModel(
                 if (requestId == requestSequence) {
                     isJumpLoading = false
                 }
+            }
+        }
+    }
+
+    fun jumpToNewMessages() {
+        val first = newMessages.firstId
+        newMessages.isBannerDone = true
+        if (first != null) return requestJump(first)
+
+        // They go back further than what is loaded
+        val expectedChannelId = channelId ?: return
+        val readUpTo = newMessages.readUpTo ?: return
+        viewModelScope.launch {
+            try {
+                val id = fetchMessagePage(expectedChannelId, amount = 1, after = readUpTo, sort = "Oldest").firstOrNull()?.id
+                if (id != null && channelId == expectedChannelId) requestJump(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                newMessages.isBannerDone = false
+                Logger.withTag("ChannelScreenViewModel").w(e) { "Failed to find the first new message" }
             }
         }
     }
@@ -1183,6 +1224,12 @@ class ChannelScreenViewModel(
                         if (canLoadNewer) {
                             hasUnseenNewMessages = true
                             return@onEach
+                        }
+
+                        if (it.author == StoatAPI.selfId) {
+                            newMessages.clear()
+                        } else if (!isLookedAt) {
+                            newMessages.arrivedUnseen()
                         }
 
                         if (didInitialChannelFetch) { // this check is so that we don't end up with a message that arrives at the same time as the initial fetch in front of the loading indicator

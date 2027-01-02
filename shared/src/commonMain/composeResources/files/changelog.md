@@ -15,7 +15,11 @@
 - A message in which hidden and struck-through text overlap shows properly.
 - Blocks of code show their language, and have a button to copy the code. Several in one message no longer mix up their colours.
 - On computers, the icon in the taskbar and the one next to the clock show how many mentions and direct messages wait.
-- Messages that arrive in the open chat while the app is hidden or in the background stay unread until you come back.
+- Messages that arrive in the open chat while you're in another window stay unread until you come back, and count on the icon.
+- The icon has a red dot while other messages in your servers are unread.
+- A line shows where the new messages in a chat start. If that's further up, a banner at the top says how many there are, and takes you there.
+- Chats you had open before appear at once when you go back to them.
+- The app asks your server for everything at once when it starts, so your chats are there sooner.
 - On phones, a chat has an arrow back to your chats, with the number of mentions and direct messages waiting in the others beside it.
 - On phones with a wide enough screen, stickers have their own button in the message bar.
 - On Android, pressing a notification about a friend request opens your friends.

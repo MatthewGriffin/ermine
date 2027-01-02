@@ -228,6 +228,12 @@ class Unreads {
         return (unread.last_id?.compareTo(lastMessageId) ?: 0) < 0
     }
 
+    /** The last message someone has read here, or null if that isn't known. */
+    fun lastRead(channelId: String): String? = channels[channelId]?.last_id
+
+    /** Whether anything at all is unread, mentions or not. */
+    fun hasAnyUnread(): Boolean = totalMentionCount() > 0 || StoatAPI.serverCache.keys.any(::serverHasUnread)
+
     private fun Channel.isDirectOrGroupPingable(): Boolean =
         when (channelType) {
             ChannelType.Group -> lastMessageID != null

@@ -82,6 +82,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -128,6 +129,8 @@ import chat.stoat.api.settings.LoadedSettings
 import chat.stoat.callbacks.Action
 import chat.stoat.callbacks.ActionChannel
 import chat.stoat.callbacks.UiCallbacks
+import chat.stoat.composables.chat.NewMessagesBanner
+import chat.stoat.composables.chat.NewMessagesLine
 import chat.stoat.composables.LocalSnackbarHostState
 import chat.stoat.composables.chat.DateDivider
 import chat.stoat.composables.chat.Message
@@ -399,6 +402,10 @@ fun ChannelScreen(
     }
     val trackAsActiveChannel =
         !viewModel.canLoadNewer && !StoatAPI.unreads.isManuallyMarkedUnread(channelId)
+    LifecycleResumeEffect(viewModel) {
+        viewModel.isLookedAt = true
+        onPauseOrDispose { viewModel.isLookedAt = false }
+    }
     // Not while the app is in the background, or its window is hidden or behind others. This has to work
     // without drawing anything, as hidden windows don't.
     LifecycleResumeEffect(channelId, trackAsActiveChannel) {
@@ -646,7 +653,8 @@ fun ChannelScreen(
     }
     // </editor-fold>
     // <editor-fold desc="UI elements">
-    val lazyListState = rememberLazyListState()
+    // One for each chat, as the next one may be there at once and would open as far up as the last one was
+    val lazyListState = key(viewModel.channelId) { rememberLazyListState() }
     val messageComposerBlurEnabled = LoadedSettings.messageComposerBlurEnabled
     val messageComposerHazeState = rememberHazeState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -755,6 +763,16 @@ fun ChannelScreen(
 
             lastVisibleItemIndex > (totalItemsNumber - buffer)
         }
+    }
+
+    val newMessages = viewModel.newMessages
+    LifecycleResumeEffect(lazyListState, newMessages.firstId) {
+        val seeing = scope.launch {
+            val first = newMessages.firstId ?: return@launch
+            snapshotFlow { lazyListState.layoutInfo.visibleItemsInfo.any { it.key == first } }.first { it }
+            newMessages.isBannerDone = true
+        }
+        onPauseOrDispose { seeing.cancel() }
     }
 
     // Each edge loads at most once per list size: a finished page clears the loading flag before
@@ -1268,11 +1286,12 @@ fun ChannelScreen(
                                             animationSpec = tween(durationMillis = 500),
                                             label = "messageJumpHighlight",
                                         )
-                                        Box(
+                                        Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .background(highlightColor)
                                         ) {
+                                            if (messageId != null && messageId == newMessages.firstId) NewMessagesLine()
                                             when (item) {
                                                 is ChannelScreenItem.RegularMessage -> {
                                                     MessageMenuArea(
@@ -1497,6 +1516,20 @@ fun ChannelScreen(
                                                 }
                                             }
                                         }
+                                    }
+
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = !newMessages.isBannerDone && newMessages.count > 0 && !viewModel.isJumpLoading,
+                                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                                        enter = fadeIn(animationSpec = StoatTweenFloat),
+                                        exit = fadeOut(animationSpec = StoatTweenFloat),
+                                    ) {
+                                        NewMessagesBanner(
+                                            count = newMessages.count,
+                                            hasMore = newMessages.goesFurtherBack,
+                                            onJump = viewModel::jumpToNewMessages,
+                                            onDismiss = { newMessages.isBannerDone = true },
+                                        )
                                     }
 
                                     val isDmLikeWithOngoingCall =

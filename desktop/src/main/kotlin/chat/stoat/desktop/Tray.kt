@@ -166,7 +166,7 @@ internal class LinuxTray(private val actions: TrayActions) : Tray {
             "Status" to Variant("Active"),
             "WindowId" to Variant(0),
             // In a Flatpak the desktop knows the icon by name, but not the one with a number
-            "IconName" to Variant(if (count > 0) "" else System.getenv("FLATPAK_ID").orEmpty()),
+            "IconName" to Variant(if (count != 0) "" else System.getenv("FLATPAK_ID").orEmpty()),
             "IconPixmap" to Variant(listOf(22, 32, 48, 64).map { pixmap(it, count) }, "a(iiay)"),
             "OverlayIconName" to Variant(""),
             "AttentionIconName" to Variant(""),

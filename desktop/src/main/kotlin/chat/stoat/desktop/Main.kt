@@ -211,11 +211,16 @@ fun main() {
         var tray by remember { mutableStateOf<Tray?>(null) }
         val taskbarCount = remember { TaskbarCount() }
         // Nothing waits after logging out, as that empties the list
-        val waiting by remember { derivedStateOf { StoatAPI.unreads.totalMentionCount() } }
+        val waiting by remember {
+            derivedStateOf {
+                StoatAPI.unreads.totalMentionCount().takeIf { it > 0 }
+                    ?: if (StoatAPI.unreads.hasAnyUnread()) ONLY_UNREAD else 0
+            }
+        }
         LaunchedEffect(waiting, tray) {
             withContext(Dispatchers.IO) {
                 tray?.setCount(waiting)
-                taskbarCount.show(waiting)
+                taskbarCount.show(waiting.coerceAtLeast(0))
             }
         }
         val scope = rememberCoroutineScope()
@@ -264,7 +269,7 @@ fun main() {
             title = "Ermine",
             // Some taskbars on Linux have no numbers of their own, and show this
             icon = remember(waiting) {
-                if (waiting > 0 && !hasNativeFrame) BitmapPainter(appPicture(256, waiting).toComposeImageBitmap()) else appIcon
+                if (waiting != 0 && !hasNativeFrame) BitmapPainter(appPicture(256, waiting).toComposeImageBitmap()) else appIcon
             },
             undecorated = !hasNativeFrame,
         ) {

@@ -27,6 +27,8 @@ import co.touchlab.kermit.Logger
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -43,13 +45,12 @@ class AppEntrypointViewModel(
     /** One-off messages for the UI to show as toasts. */
     val toasts = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
-    private suspend fun canReachStoat(): Boolean {
-        try {
-            val res = StoatHttp.get("/".api())
-            return res.status.value == 200
-        } catch (e: Exception) {
-            return false
-        }
+    private suspend fun <T> attempt(action: suspend () -> T): Result<T> = try {
+        Result.success(action())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     private suspend fun startWithDestination(destination: Route) {
@@ -105,25 +106,30 @@ class AppEntrypointViewModel(
 
             // Every request retries for about half a minute, so without a limit an unreachable server
             // would leave people looking at the loading screen for minutes.
-            val canReachStoat = withTimeoutOrNull(12.seconds) { canReachStoat() } ?: false
-            if (!canReachStoat) {
+            // All at once, as every wait for the server is time in front of the loading screen.
+            val answers = withTimeoutOrNull(12.seconds) {
+                val onboarding = async { attempt { needsOnboarding(token) } }
+                val valid = async { StoatAPI.checkSessionToken(token) }
+                // The first chat needs it to tell which of its messages are new
+                val unreads = async { attempt { StoatAPI.unreads.sync { StoatAPI.sessionToken == token } } }
+                val answers = valid.await() to onboarding.await()
+                unreads.await()
+                answers
+            }
+            if (answers == null) {
                 Logger.withTag("AppEntrypoint").d("Server did not answer")
                 couldNotLogIn.emit(true)
                 return@launch
             }
-            val valid = try {
-                StoatAPI.checkSessionToken(token)
-            } catch (e: Throwable) {
-                false
-            }
+            val (valid, onboarding) = answers
 
-            if (!valid) {
+            if (!valid && onboarding.getOrNull() != true) {
                 Logger.withTag("AppEntrypoint").d("Session token is invalid, could not log in")
                 couldNotLogIn.emit(true)
             } else {
                 try {
                     Logger.withTag("AppEntrypoint").d("Session token is valid, checking onboarding state")
-                    val onboard = needsOnboarding(token)
+                    val onboard = onboarding.getOrThrow()
                     if (onboard) {
                         Logger.withTag("AppEntrypoint").d("Onboarding state is incomplete, starting onboarding")
                         startWithDestination(Route.Register.Onboarding)
@@ -136,11 +142,12 @@ class AppEntrypointViewModel(
                 } catch (e: Exception) {
                     Logger.withTag("AppEntrypoint").e("Failed to check onboarding state, could not log in", e)
                     couldNotLogIn.emit(true)
+                    return@launch
                 }
 
                 try {
                     Logger.withTag("AppEntrypoint").d("Onboarding state is complete, logging in")
-                    StoatAPI.loginAs(token)
+                    StoatAPI.resumeSession()
                     StoatAPI.setSessionId(id)
                     if (Experiments.usePolar.isEnabled) {
                         startWithDestination(Route.Main.Home)
