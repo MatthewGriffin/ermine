@@ -6269,10 +6269,10 @@ index 00000000..5a40fdd0
 +});
 diff --git a/packages/client/components/markdown/discord.ts b/packages/client/components/markdown/discord.ts
 new file mode 100644
-index 00000000..57a90c4c
+index 00000000..32e56766
 --- /dev/null
 +++ b/packages/client/components/markdown/discord.ts
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,300 @@
 +// Messages are written with Discord's rules, which aren't those of Markdown.
 +// This rewrites the blocks of a message into Markdown that looks the same.
 +// The apps do the same in `DiscordMarkup.kt`, and both are tested with the
@@ -6291,6 +6291,15 @@ index 00000000..57a90c4c
 +const OTHER_LIST = /^\+([ \t]|$)/;
 +const OTHER_NUMBER = /^(\d{1,9})\)(?=[ \t]|$)/;
 +const DEFINITION = /^\[[^\]]*\]:/;
++const NESTED = /^((([-*]|\d{1,9}\.)[ \t]+|>[ \t]*)){3}/;
++const TABLE_SIGNS =
++  /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
++/**
++ * How many quotes or lists can be within each other.
++ * Without an end, one message could stop the app.
++ */
++const DEEPEST = 5;
++
 +const HTML = /^<(?=[A-Za-z/!?])(?![A-Za-z][A-Za-z0-9+.-]*:)/;
 +
 +/** The text without what would make it a block that Discord doesn't have */
@@ -6306,6 +6315,7 @@ index 00000000..57a90c4c
 +    LINE_OR_UNDERLINE.test(body) ||
 +    OTHER_LIST.test(body) ||
 +    body.startsWith("~~~") ||
++    NESTED.test(body) ||
 +    DEFINITION.test(body) ||
 +    HTML.test(body)
 +  )
@@ -6398,10 +6408,11 @@ index 00000000..57a90c4c
 +}
 +
 +/** The lines of a message as Markdown */
-+export function markupLines(text: string): MarkupLine[] {
++export function markupLines(text: string, depth = 0): MarkupLine[] {
 +  const lines: MarkupLine[] = [];
 +  let items: { writtenAt: number; textAt: number }[] = [];
 +  let isAfterQuote = false;
++  let isInTable = false;
 +
 +  function add(line: string, kind: Kind = "text") {
 +    lines.push({ text: line, kind });
@@ -6426,7 +6437,11 @@ index 00000000..57a90c4c
 +  function startItem(indent: number, sign: string) {
 +    if (isAfterQuote) endBlocks();
 +    if (!items.length && lines.at(-1)?.kind === "text") separate();
-+    while (items.length && items.at(-1)!.writtenAt >= indent) items.pop();
++    while (
++      items.length &&
++      (items.at(-1)!.writtenAt >= indent || items.length >= DEEPEST)
++    )
++      items.pop();
 +    const depth = items.at(-1)?.textAt ?? 0;
 +    items.push({ writtenAt: indent, textAt: depth + sign.length + 1 });
 +    return " ".repeat(depth) + sign + " ";
@@ -6446,7 +6461,13 @@ index 00000000..57a90c4c
 +    if (items.length && indent > 0)
 +      return add(" ".repeat(depthAt(indent)) + plain);
 +
-+    endBlocks();
++    // Headings start anywhere. An empty line before them would only make a gap.
++    if (plain.startsWith("#")) {
++      items = [];
++      isAfterQuote = false;
++    } else {
++      endBlocks();
++    }
 +    // Further in, it would be code
 +    add((indent >= 4 ? "\u00A0".repeat(indent) : "") + plain);
 +  }
@@ -6459,7 +6480,10 @@ index 00000000..57a90c4c
 +      first = startItem(indent, start);
 +    } else {
 +      if (start) addLine(before.trimEnd());
-+      if (!start && !indent) endBlocks();
++      if (!start && !indent) {
++        items = [];
++        isAfterQuote = false;
++      }
 +    }
 +
 +    const depth = !items.length
@@ -6482,9 +6506,27 @@ index 00000000..57a90c4c
 +    add(margin + signs, "code");
 +  }
 +
++  /** A table needs to stand on its own */
++  function startOrEndTable(line: string, next: string) {
++    const isRow = line.includes("|");
++    if (isInTable && !isRow) {
++      separate();
++      isInTable = false;
++    } else if (
++      !isInTable &&
++      isRow &&
++      !items.length &&
++      next.includes("|") &&
++      TABLE_SIGNS.test(next)
++    ) {
++      if (lines.at(-1)?.kind === "text") separate();
++      isInTable = true;
++    }
++  }
++
 +  function addQuote(inside: string) {
-+    if (items.length) endBlocks();
-+    for (const line of markupLines(inside))
++    items = [];
++    for (const line of markupLines(inside, depth + 1))
 +      add(line.text ? "> " + line.text : ">", line.kind);
 +    isAfterQuote = true;
 +  }
@@ -6494,12 +6536,13 @@ index 00000000..57a90c4c
 +    const lineEnd = endOfLine(text, at);
 +    const line = text.substring(at, lineEnd);
 +
-+    if (line.startsWith(">>> ")) {
++    const canQuote = depth < DEEPEST;
++    if (canQuote && line.startsWith(">>> ")) {
 +      addQuote(text.substring(at + 4));
 +      break;
 +    }
 +
-+    if (line.startsWith("> ")) {
++    if (canQuote && line.startsWith("> ")) {
 +      const quoted = [];
 +      while (at <= text.length) {
 +        const end = endOfLine(text, at);
@@ -6514,6 +6557,8 @@ index 00000000..57a90c4c
 +
 +    const fence = fenceIn(text, at);
 +    if (!fence) {
++      const next = text.substring(lineEnd + 1, endOfLine(text, lineEnd + 1));
++      startOrEndTable(line, next);
 +      addLine(withoutOpenFences(line));
 +      at = lineEnd + 1;
 +      continue;
@@ -6557,18 +6602,20 @@ index 704d727e..423f85f6 100644
        counterIncrement: "list-counter",
  
 diff --git a/packages/client/components/markdown/index.tsx b/packages/client/components/markdown/index.tsx
-index bde78820..fe74d459 100644
+index bde78820..489f7aa3 100644
 --- a/packages/client/components/markdown/index.tsx
 +++ b/packages/client/components/markdown/index.tsx
-@@ -23,6 +23,7 @@ import {
+@@ -23,7 +23,9 @@ import {
    customEmojiHandler,
    remarkCustomEmoji,
  } from "./plugins/customEmoji";
 +import { rehypeAnsi } from "./plugins/ansi";
  import { remarkHtmlToText } from "./plugins/htmlToText";
++import { remarkImagesToLinks } from "./plugins/images";
  import {
    RenderMention,
-@@ -40,12 +41,13 @@ import {
+   mentionHandler,
+@@ -40,12 +42,13 @@ import {
    remarkTimestamps,
    timestampHandler,
  } from "./plugins/timestamps";
@@ -6583,7 +6630,7 @@ index bde78820..fe74d459 100644
  import { childrenToSolid } from "./solid-markdown/ast-to-solid";
  import { defaults } from "./solid-markdown/defaults";
  
-@@ -63,9 +65,8 @@ function RenderOrderedList(props: {
+@@ -63,9 +66,8 @@ function RenderOrderedList(props: {
      <elements.orderedList
        {...props}
        style={{
@@ -6595,7 +6642,7 @@ index bde78820..fe74d459 100644
          ...props.style,
        }}
      />
-@@ -92,7 +93,8 @@ const components = () => ({
+@@ -92,7 +94,8 @@ const components = () => ({
    h3: elements.heading3,
    h4: elements.heading4,
    h5: elements.heading5,
@@ -6605,7 +6652,16 @@ index bde78820..fe74d459 100644
    pre: RenderCodeblock,
    li: elements.listItem,
    ul: elements.unorderedList,
-@@ -214,7 +216,7 @@ const replyComponents = () => ({
+@@ -196,7 +199,7 @@ const replyComponents = () => ({
+   th: (props: { children: JSX.Element }) => <>{props.children}</>,
+   time: RenderTimestamp,
+   timestamp: RenderTimestamp,
+-  pre: Null,
++  pre: (props: { children: JSX.Element }) => <>{props.children}</>,
+   table: Null,
+   img: Null,
+   video: Null,
+@@ -214,7 +217,7 @@ const replyComponents = () => ({
  export const unifiedPipeline = unified()
    .use(remarkParse)
    .use(remarkBreaks)
@@ -6614,7 +6670,14 @@ index bde78820..fe74d459 100644
    .use(remarkMath, {
      // TODO: fork for \[\] support
      singleDollarTextMath: false,
-@@ -240,6 +242,7 @@ const HTML_UNIFIED_PLUGINS = [
+@@ -234,12 +237,14 @@ export const UNIFIED_PLUGINS = [
+ ];
+ 
+ const HTML_UNIFIED_PLUGINS = [
++  remarkImagesToLinks,
+   remarkMentions,
+   remarkTimestamps,
+   remarkChannels,
    remarkUnicodeEmoji,
    remarkCustomEmoji,
    remarkSpoiler,
@@ -6622,7 +6685,7 @@ index bde78820..fe74d459 100644
    remarkLinkify,
    remarkHtmlToText,
  ];
-@@ -267,6 +270,7 @@ const htmlPipeline = HTML_UNIFIED_PLUGINS.reduce(
+@@ -267,6 +272,7 @@ const htmlPipeline = HTML_UNIFIED_PLUGINS.reduce(
      output: "html",
      errorColor: "var(--md-sys-color-error)",
    })
@@ -6630,12 +6693,13 @@ index bde78820..fe74d459 100644
    .use(rehypeHighlight, {
      languages: all,
    });
-@@ -274,11 +278,12 @@ const htmlPipeline = HTML_UNIFIED_PLUGINS.reduce(
+@@ -274,11 +280,13 @@ const htmlPipeline = HTML_UNIFIED_PLUGINS.reduce(
  const replyPipeline = unified()
    .use(remarkParse)
    .use(remarkBreaks)
 -  .use(remarkGfm)
 +  .use(remarkGfm, { singleTilde: false })
++  .use(remarkImagesToLinks)
    .use(remarkMentions)
    .use(remarkUnicodeEmoji)
    .use(remarkCustomEmoji)
@@ -6644,7 +6708,7 @@ index bde78820..fe74d459 100644
    .use(remarkLinkify)
    // @ts-expect-error non-standard elements not recognized by typing
    .use(remarkRehype, {
-@@ -308,7 +313,7 @@ export { TextWithEmoji } from "./emoji/TextWithEmoji";
+@@ -308,7 +316,7 @@ export { TextWithEmoji } from "./emoji/TextWithEmoji";
  
  export function renderSimpleMarkdown(content: string) {
    const file = new VFile();
@@ -6653,7 +6717,7 @@ index bde78820..fe74d459 100644
  
    const hastNode = replyPipeline.runSync(replyPipeline.parse(file), file);
  
-@@ -364,7 +369,7 @@ export function Markdown(props: MarkdownProps) {
+@@ -364,7 +372,7 @@ export function Markdown(props: MarkdownProps) {
     */
    function render(content = "") {
      const file = new VFile();
@@ -6664,10 +6728,10 @@ index bde78820..fe74d459 100644
  
 diff --git a/packages/client/components/markdown/markup.json b/packages/client/components/markdown/markup.json
 new file mode 100644
-index 00000000..85d23c9f
+index 00000000..c7691430
 --- /dev/null
 +++ b/packages/client/components/markdown/markup.json
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,182 @@
 +[
 +  {
 +    "name": "bold and under",
@@ -6823,6 +6887,31 @@ index 00000000..85d23c9f
 +    "name": "tables stay",
 +    "text": "| a | b |\n|---|---|\n| 1 | 2 |",
 +    "markdown": "| a | b |\n|---|---|\n| 1 | 2 |"
++  },
++  {
++    "name": "table under text",
++    "text": "a\n| a | b |\n|---|---|\n| 1 | 2 |\nb",
++    "markdown": "a\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nb"
++  },
++  {
++    "name": "heading after a list",
++    "text": "- a\n# b\n-# c",
++    "markdown": "- a\n# b\n###### c"
++  },
++  {
++    "name": "quotes too deep",
++    "text": "> > > > > > > a",
++    "markdown": "> > > > > \\> > a"
++  },
++  {
++    "name": "lists too deep",
++    "text": "- a\n - a\n  - a\n   - a\n    - a\n     - a\n      - a",
++    "markdown": "- a\n  - a\n    - a\n      - a\n        - a\n        - a\n        - a"
++  },
++  {
++    "name": "signs too deep in a line",
++    "text": "- > > > a",
++    "markdown": "- \\> > > a"
 +  }
 +]
 \ No newline at end of file
@@ -7033,16 +7122,113 @@ index 00000000..ccb5369f
 +    );
 +  });
 +};
+diff --git a/packages/client/components/markdown/plugins/images.ts b/packages/client/components/markdown/plugins/images.ts
+new file mode 100644
+index 00000000..4e605c56
+--- /dev/null
++++ b/packages/client/components/markdown/plugins/images.ts
+@@ -0,0 +1,24 @@
++import { Plugin } from "unified";
++import { visit } from "unist-util-visit";
++
++type Image = { type: string; url?: string; alt?: string };
++
++/** Pictures in a text aren't shown, so they're links with a sign before them, as on Discord */
++export const remarkImagesToLinks: Plugin = () => (tree) => {
++  visit(
++    tree,
++    "image",
++    (node: Image, index, parent: { children: unknown[] }) => {
++      parent.children.splice(
++        index!,
++        1,
++        { type: "text", value: "!" },
++        {
++          type: "link",
++          url: node.url,
++          children: [{ type: "text", value: node.alt || node.url }],
++        },
++      );
++    },
++  );
++};
 diff --git a/packages/client/components/markdown/plugins/spoiler.tsx b/packages/client/components/markdown/plugins/spoiler.tsx
-index a60cca4a..bdab43f1 100644
+index a60cca4a..2c3e659e 100644
 --- a/packages/client/components/markdown/plugins/spoiler.tsx
 +++ b/packages/client/components/markdown/plugins/spoiler.tsx
-@@ -55,7 +55,45 @@ type ParentNode = {
-   )[];
- };
+@@ -47,95 +47,93 @@ export function RenderSpoiler(props: {
+   );
+ }
  
+-type ParentNode = {
+-  type: "string";
+-  children: (
+-    | { type: "text"; value: string }
+-    | { type: "paragraph" | "spoiler"; children: Node[] }
+-  )[];
+-};
 +type InlineNode = { type: string; value?: string; children?: InlineNode[] };
-+
+ 
+-export const remarkSpoiler: Plugin = () => (tree) => {
+-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-  const tNodes = (tree as any).children;
+-  let spillover: Node[] | null;
+-  let spoilerStart = -1;
+-  let spoilerText: string;
+-
+-  visit(tree, "paragraph", (node: ParentNode, tIdx) => {
+-    // Visit all children of paragraphs
+-    for (let i = 0, s, sl; i < node.children.length; ++i) {
+-      const child = node.children[i];
+-
+-      // Find the next text element to start a spoiler from
+-      if (child.type === "text") {
+-        const spoilers = child.value.split("||");
+-        if (spoilers.length === 1) continue; //No spoilers
+-        node.children.splice(i, 1); //Delete this node
+-
+-        //Parse spoiler start & end
+-        for (s = 1, sl = spoilers.length; s < sl; ++s) {
+-          if (spoilerStart !== -1) {
+-            //End spoiler
+-            const sText = spoilers[s - 1],
+-              elements = node.children.splice(spoilerStart, i - spoilerStart),
+-              inject = [
+-                {
+-                  type: "spoiler",
+-                  children: [
+-                    ...(spoilerText!
+-                      ? [{ type: "text", value: spoilerText }]
+-                      : []),
+-                    ...(spillover || []),
+-                    ...elements,
+-                    ...(sText && (spillover || i !== spoilerStart)
+-                      ? [{ type: "text", value: spoilers[s - 1] }]
+-                      : []),
+-                  ],
+-                },
+-                ...(spoilers[s] ? [{ type: "text", value: spoilers[s] }] : []),
+-              ];
+-
+-            //Inject spoiler
+-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-            node.children.splice(spoilerStart, 0, ...(inject as any));
+-            i = spoilerStart + inject.length - 1;
+-
+-            spoilerStart = -1;
+-            spillover = null;
+-          } else {
+-            //Inject non-spoiler text
+-            if (spoilers[s - 1])
+-              node.children.splice(i++, 0, {
+-                type: "text",
+-                value: spoilers[s - 1],
+-              });
+-
+-            //Start spoiler
+-            spoilerStart = i;
+-            spoilerText = spoilers[s];
+-          }
 +/** Find the spoilers that start and end within the same piece of text */
 +function pairSpoilers(nodes: InlineNode[]): InlineNode[] {
 +  const result: InlineNode[] = [];
@@ -7064,25 +7250,90 @@ index a60cca4a..bdab43f1 100644
 +          const children = result.splice(start).slice(1);
 +          result.push({ type: "spoiler", children });
 +          start = -1;
-+        }
-+      }
-+
+         }
+       }
+-    }
+ 
+-    //Spillover to next parent node
+-    if (spoilerStart !== -1) {
+-      if (!spillover) spillover = [];
+-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-      spillover.push(...(node.children.splice(spoilerStart) as any));
+-      spoilerStart = 0;
+-    }
 +      if (value) result.push({ type: "text", value });
 +    });
 +  }
-+
+ 
+-    //Append excess spillover
+-    if (spillover && tIdx === tNodes.length - 1) {
+-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-      (node.children as any[]).push(
+-        ...(spoilerText! ? [{ type: "text", value: spoilerText! }] : []),
+-        ...spillover,
+-      );
+-    }
+-  });
 +  return result;
 +}
 +
- export const remarkSpoiler: Plugin = () => (tree) => {
-+  visit(tree, ["heading", "strong", "emphasis", "delete"], (node) => {
-+    const parent = node as InlineNode;
-+    parent.children = pairSpoilers(parent.children ?? []);
-+  });
++/** Where the start of a spoiler is that has no end in the same text */
++function findOpen(node: InlineNode) {
++  return node.type === "paragraph"
++    ? (node.children ?? []).findIndex(
++        (child) => child.type === "text" && child.value === "||",
++      )
++    : -1;
++}
 +
-   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-   const tNodes = (tree as any).children;
-   let spillover: Node[] | null;
++/** Hide what is between signs that are in different blocks */
++function pairBlocks(blocks: InlineNode[]) {
++  for (let first = 0; first < blocks.length; first++) {
++    const start = findOpen(blocks[first]);
++    if (start < 0) continue;
++    const last = blocks.findIndex(
++      (block, index) => index > first && findOpen(block) >= 0,
++    );
++    if (last < 0) return;
++
++    const opening = blocks[first].children!;
++    const closing = blocks[last].children!;
++    const end = findOpen(blocks[last]);
++    const hide = (children: InlineNode[]) =>
++      children.length ? [{ type: "spoiler", children }] : [];
++
++    blocks[first].children = [
++      ...opening.slice(0, start),
++      ...hide(opening.slice(start + 1)),
++    ];
++    for (let index = first + 1; index < last; index++)
++      // Empty lines stay as they are
++      if (blocks[index].children?.[0]?.value !== "\u200B")
++        blocks[index] = { type: "spoiler", children: [blocks[index]] };
++    blocks[last].children = [
++      ...hide(closing.slice(0, end)),
++      ...closing.slice(end + 1),
++    ];
++    first = last;
++  }
++}
++
++export const remarkSpoiler: Plugin = () => (tree) => {
++  visit(
++    tree,
++    ["paragraph", "heading", "strong", "emphasis", "delete"],
++    (node) => {
++      const parent = node as InlineNode;
++      parent.children = pairSpoilers(parent.children ?? []);
++    },
++  );
++
++  visit(tree, ["root", "blockquote", "listItem"], (node) =>
++    pairBlocks((node as InlineNode).children ?? []),
++  );
+ };
+ 
+ export const spoilerHandler: Handler = (h, node) => {
 diff --git a/packages/client/components/markdown/plugins/timestamps.tsx b/packages/client/components/markdown/plugins/timestamps.tsx
 index 0ab38378..7faed25f 100644
 --- a/packages/client/components/markdown/plugins/timestamps.tsx

@@ -18,6 +18,12 @@ private val LINE_OR_UNDERLINE = Regex("""^(=+|-+|([-*_])([ \t]*\2){2,})[ \t]*$""
 private val OTHER_LIST = Regex("""^\+([ \t]|$)""")
 private val OTHER_NUMBER = Regex("""^(\d{1,9})\)(?=[ \t]|$)""")
 private val DEFINITION = Regex("""^\[[^\]]*]:""")
+private val NESTED = Regex("""^((([-*]|\d{1,9}\.)[ \t]+|>[ \t]*)){3}""")
+private val TABLE_SIGNS = Regex("""^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$""")
+
+/** How many quotes or lists can be within each other. Without an end, one message could stop the app. */
+private const val DEEPEST = 5
+
 private val HTML = Regex("""^<(?=[A-Za-z/!?])(?![A-Za-z][A-Za-z0-9+.\-]*:)""")
 
 /** [body] without what would make it a block that Discord doesn't have. */
@@ -29,7 +35,7 @@ private fun plainBlock(body: String): String = when {
     }
     LOOKS_LIKE_HEADING.containsMatchIn(body) && !HEADING.containsMatchIn(body) -> "\\" + body
     LINE_OR_UNDERLINE.matches(body) || OTHER_LIST.containsMatchIn(body) || body.startsWith("~~~") ||
-        DEFINITION.containsMatchIn(body) || HTML.containsMatchIn(body) -> "\\" + body
+        NESTED.containsMatchIn(body) || DEFINITION.containsMatchIn(body) || HTML.containsMatchIn(body) -> "\\" + body
     else -> OTHER_NUMBER.replace(body, "$1\\\\)")
 }
 
@@ -101,10 +107,11 @@ private fun isQuoted(line: String) = line.startsWith("> ") || line == ">"
 private class Item(val writtenAt: Int, val textAt: Int)
 
 /** The lines of [text] as Markdown. */
-internal fun markupLines(text: String): List<MarkupLine> {
+internal fun markupLines(text: String, depth: Int = 0): List<MarkupLine> {
     val lines = mutableListOf<MarkupLine>()
     val items = ArrayDeque<Item>()
     var isAfterQuote = false
+    var isInTable = false
 
     fun add(line: String, kind: LineKind = LineKind.Text) {
         lines += MarkupLine(line, kind)
@@ -127,7 +134,7 @@ internal fun markupLines(text: String): List<MarkupLine> {
     fun startItem(indent: Int, sign: String): String {
         if (isAfterQuote) endBlocks()
         if (items.isEmpty() && lines.lastOrNull()?.kind == LineKind.Text) separate()
-        while (items.isNotEmpty() && items.last().writtenAt >= indent) items.removeLast()
+        while (items.isNotEmpty() && (items.last().writtenAt >= indent || items.size >= DEEPEST)) items.removeLast()
         val depth = items.lastOrNull()?.textAt ?: 0
         items += Item(indent, depth + sign.length + 1)
         return " ".repeat(depth) + sign + " "
@@ -144,7 +151,13 @@ internal fun markupLines(text: String): List<MarkupLine> {
         }
         val plain = if (body.startsWith(">")) "\\" + body else plainBlock(body)
         if (items.isNotEmpty() && indent > 0) return add(" ".repeat(depthAt(indent)) + plain)
-        endBlocks()
+        // Headings start anywhere. An empty line before them would only make a gap.
+        if (plain.startsWith("#")) {
+            items.clear()
+            isAfterQuote = false
+        } else {
+            endBlocks()
+        }
         // Further in, it would be code
         add((if (indent >= 4) "\u00A0".repeat(indent) else "") + plain)
     }
@@ -157,7 +170,10 @@ internal fun markupLines(text: String): List<MarkupLine> {
             first = startItem(indent, start)
         } else {
             if (start.isNotEmpty()) addLine(before.trimEnd())
-            if (start.isEmpty() && indent == 0) endBlocks()
+            if (start.isEmpty() && indent == 0) {
+                items.clear()
+                isAfterQuote = false
+            }
         }
         val depth = if (items.isEmpty()) 0 else if (start.isEmpty()) depthAt(indent) else items.last().textAt
         val margin = " ".repeat(depth)
@@ -176,9 +192,21 @@ internal fun markupLines(text: String): List<MarkupLine> {
         add(margin + signs, LineKind.Code)
     }
 
+    /** A table needs to stand on its own. */
+    fun startOrEndTable(line: String, next: String) {
+        val isRow = '|' in line
+        if (isInTable && !isRow) {
+            separate()
+            isInTable = false
+        } else if (!isInTable && isRow && items.isEmpty() && '|' in next && TABLE_SIGNS.matches(next)) {
+            if (lines.lastOrNull()?.kind == LineKind.Text) separate()
+            isInTable = true
+        }
+    }
+
     fun addQuote(inside: String) {
-        if (items.isNotEmpty()) endBlocks()
-        markupLines(inside).forEach { line ->
+        items.clear()
+        markupLines(inside, depth + 1).forEach { line ->
             add(if (line.text.isEmpty()) ">" else "> " + line.text, line.kind)
         }
         isAfterQuote = true
@@ -188,11 +216,12 @@ internal fun markupLines(text: String): List<MarkupLine> {
     while (at <= text.length) {
         val lineEnd = text.indexOf('\n', at).let { if (it < 0) text.length else it }
         val line = text.substring(at, lineEnd)
-        if (line.startsWith(">>> ")) {
+        val canQuote = depth < DEEPEST
+        if (canQuote && line.startsWith(">>> ")) {
             addQuote(text.substring(at + 4))
             break
         }
-        if (line.startsWith("> ")) {
+        if (canQuote && line.startsWith("> ")) {
             val quoted = mutableListOf<String>()
             var next = at
             while (next <= text.length) {
@@ -209,6 +238,8 @@ internal fun markupLines(text: String): List<MarkupLine> {
         val fence = fenceIn(text, at)
         if (fence == null) {
             // Without an end, it's text
+            val next = if (lineEnd < text.length) text.substring(lineEnd + 1).substringBefore('\n') else ""
+            startOrEndTable(line, next)
             addLine(withoutOpenFences(line))
             at = lineEnd + 1
             continue
@@ -222,9 +253,65 @@ internal fun markupLines(text: String): List<MarkupLine> {
     return lines
 }
 
+private val BLOCK_SIGNS = Regex("""^(>[ ]?|([-*]|\d{1,9}\.)[ ]+|#{1,6}[ ]+|[ ]+)*""")
+
+/** Where the signs of spoilers are in [line], but for those in code. */
+private fun spoilerSigns(line: String): List<Int> = buildList {
+    // A row of a table has empty cells
+    if (line.startsWith("|") && !line.startsWith("||")) return@buildList
+    var at = 0
+    while (at < line.length - 1) {
+        val signs = signsAt(line, at)
+        when {
+            line[at] == '\\' -> at += 2
+            signs > 0 -> {
+                var close = at + signs
+                while (close < line.length && signsAt(line, close) != signs) close += maxOf(signsAt(line, close), 1)
+                at = if (close < line.length) close + signs else at + signs
+            }
+            line.startsWith("||", at) -> add(at).also { at += 2 }
+            else -> at++
+        }
+    }
+}
+
+/** Spoilers only work within a block, so one over several blocks becomes one in each of their lines. */
+private fun splitSpoilers(lines: List<MarkupLine>): List<MarkupLine> {
+    val result = lines.toMutableList()
+    fun isPlain(line: MarkupLine) = line.kind == LineKind.Text && BLOCK_SIGNS.find(line.text)!!.value.isEmpty()
+    fun signsIn(index: Int) = if (lines[index].kind == LineKind.Text) spoilerSigns(lines[index].text) else emptyList()
+
+    var first = 0
+    while (first < lines.size) {
+        val opening = signsIn(first)
+        if (opening.size % 2 == 0) {
+            first++
+            continue
+        }
+        val last = (first + 1..lines.lastIndex).firstOrNull { signsIn(it).size % 2 == 1 } ?: break
+        val inside = first + 1..last
+        val isOneBlock = inside.all { isPlain(lines[it]) }
+        if (!isOneBlock && inside.none { lines[it].kind == LineKind.Code }) {
+            for (index in first..last) {
+                val line = lines[index]
+                if (line.kind != LineKind.Text) continue
+                val start = if (index == first) opening.last() + 2 else BLOCK_SIGNS.find(line.text)!!.value.length
+                val end = if (index == last) signsIn(last).first() else line.text.trimEnd().length
+                val hidden = line.text.substring(start, maxOf(start, end))
+                val before = line.text.substring(0, if (index == first) opening.last() else start)
+                val after = if (index == last) line.text.substring(end + 2) else ""
+                val spoiler = if (hidden.isBlank()) "" else "||$hidden||"
+                result[index] = MarkupLine(before + spoiler + after, line.kind)
+            }
+        }
+        first = last + 1
+    }
+    return result
+}
+
 /** [content] as Markdown, in which each line of a text stays a line. */
 fun messageMarkup(content: String): String {
-    val lines = markupLines(content)
+    val lines = splitSpoilers(markupLines(content))
     return lines.withIndex().joinToString("\n") { (index, line) ->
         val isFollowed = lines.getOrNull(index + 1)?.kind == LineKind.Text
         if (line.kind == LineKind.Text && isFollowed) line.text + "  " else line.text
@@ -233,4 +320,4 @@ fun messageMarkup(content: String): String {
 
 /** [content] as Markdown, without the empty lines that only keep blocks apart. */
 internal fun compactMarkup(content: String): String =
-    markupLines(content).filter { it.kind != LineKind.Separator }.joinToString("\n") { it.text }
+    splitSpoilers(markupLines(content)).filter { it.kind != LineKind.Separator }.joinToString("\n") { it.text }

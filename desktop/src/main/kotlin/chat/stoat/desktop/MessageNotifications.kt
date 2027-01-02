@@ -1,5 +1,6 @@
 package chat.stoat.desktop
 
+import chat.stoat.composables.markdown.withoutFormatting
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.routes.server.fetchMember
 import chat.stoat.api.routes.user.addUserIfUnknown
@@ -111,11 +112,8 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
     }
 }
 
-private val SPOILER = Regex("!!.+?!!", RegexOption.DOT_MATCHES_ALL)
-private val BOLD = Regex("\\*\\*(.+?)\\*\\*")
-
 /** Turns a message into short, plain text. */
 internal fun readableText(content: String, withNames: (String) -> String): String =
-    withNames(content.replace(SPOILER, "▒▒▒▒").replace(BOLD, "$1"))
+    withNames(withoutFormatting(content, hideSpoilers = true))
         .trim()
         .let { if (it.length > 300) it.take(299) + "…" else it }

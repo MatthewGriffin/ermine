@@ -3,8 +3,10 @@ package chat.stoat.composables.markdown.prose
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -21,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -38,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.EmojiStore
 import chat.stoat.api.internals.isUlid
@@ -47,7 +52,6 @@ import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.User
 import chat.stoat.internals.Platform
 import chat.stoat.internals.resolveTimestamp
-import chat.stoat.markdown.messageMarkup
 import chat.stoat.markdown.CHANNEL_MENTION_ELEMENT_TYPE
 import chat.stoat.markdown.CUSTOM_EMOTE_ELEMENT_TYPE
 import chat.stoat.markdown.MASS_MENTION_ELEMENT_TYPE
@@ -57,15 +61,17 @@ import chat.stoat.markdown.SPOILER_ELEMENT_TYPE
 import chat.stoat.markdown.StoatMarkdownFlavour
 import chat.stoat.markdown.TIMESTAMP_ELEMENT_TYPE
 import chat.stoat.markdown.USER_MENTION_ELEMENT_TYPE
+import chat.stoat.markdown.messageMarkup
 import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.ToastDuration
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.link_type_no_intent
 import chat.stoat.ui.colour.parseSolidColour
-import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
+import com.mikepenz.markdown.compose.LocalMarkdownComponents
+import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -676,6 +682,19 @@ fun ChatMarkdown(
                         contentChildType = MarkdownTokenTypes.SETEXT_CONTENT,
                         isHeading = true,
                     )
+                },
+                blockQuote = { model ->
+                    // The library's has a full empty line between any two blocks
+                    val barColor = MaterialTheme.colorScheme.onSurface
+                    val blocks = LocalMarkdownComponents.current
+                    Column(
+                        Modifier.drawBehind {
+                            val x = 2.dp.toPx()
+                            drawLine(barColor, Offset(x, 2.dp.toPx()), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                        }.padding(start = 16.dp, top = 2.dp)
+                    ) {
+                        model.node.children.forEach { MarkdownElement(it, blocks, model.content, includeSpacer = true) }
+                    }
                 },
                 image = {},
                 inlineImage = {},

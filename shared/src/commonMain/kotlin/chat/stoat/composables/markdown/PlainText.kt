@@ -17,7 +17,7 @@ private val ESCAPED = Regex("""\\([!-/:-@\[-`{-~])""")
 private val QUOTE_SIGNS = Regex("[> ]*>[> ]*")
 
 /** [text] as it reads, without the signs that format it. Code and the points of lists stay as they are. */
-internal fun withoutFormatting(message: String): String {
+fun withoutFormatting(message: String, hideSpoilers: Boolean = false): String {
     val text = compactMarkup(message)
     val plain = StringBuilder()
     fun add(node: ASTNode, parent: ASTNode?) {
@@ -32,6 +32,7 @@ internal fun withoutFormatting(message: String): String {
             // Single ones are part of the text
             node.children.isEmpty() && parent?.type in EMPHASIS &&
                 text.substring(node.startOffset, node.endOffset).all { it == '*' || it == '_' || it == '~' } -> Unit
+            hideSpoilers && node.type == SPOILER_ELEMENT_TYPE -> plain.append("▒▒▒▒")
             node.type == SPOILER_DELIMITER_TOKEN_TYPE && parent?.type == SPOILER_ELEMENT_TYPE -> Unit
             node.type == MarkdownTokenTypes.BACKTICK && parent?.type == MarkdownElementTypes.CODE_SPAN -> Unit
             node.type == MarkdownElementTypes.INLINE_LINK -> {

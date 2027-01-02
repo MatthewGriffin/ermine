@@ -2,6 +2,7 @@ package chat.stoat.composables.chat
 
 import chat.stoat.composables.markdown.prose.ansiText
 import chat.stoat.composables.markdown.prose.withoutAnsi
+import chat.stoat.composables.markdown.withoutFormatting
 import chat.stoat.markdown.StoatMarkdownFlavour
 import chat.stoat.markdown.markupLines
 import chat.stoat.markdown.messageMarkup
@@ -52,6 +53,37 @@ class DiscordMarkupTest {
     fun picturesAreLinks() {
         assertEquals(false, "IMAGE" in tree("![a](https://a.b/c.png)"))
         assertEquals(true, "INLINE_LINK" in tree("![a](https://a.b/c.png)"))
+    }
+
+    @Test
+    fun hidesAllOfALongSpoiler() {
+        assertEquals("a ||b||\n\n||c|| d", messageMarkup("a ||b\n\nc|| d"))
+        assertEquals("- ||a||\n- ||b||\n\n||c||", messageMarkup("- ||a\n- b\nc||").replace("  \n", "\n"))
+        assertEquals("||a  \nb||", messageMarkup("||a\nb||"))
+        assertEquals("if a || b\n\nc", messageMarkup("if a || b\n\nc"))
+        assertEquals("▒▒▒▒\n\n▒▒▒▒ d", withoutFormatting("||a\n\nb|| d", hideSpoilers = true))
+    }
+
+    /** Whatever somebody sends, it can be read, and quickly. */
+    @Test
+    fun survivesAnything() {
+        val parts = listOf(
+            "`", "``", "```", "````", "\n", "\n\n", " ", "    ", "\t", "> ", ">", ">>> ", "- ", "* ", "1. ", "-# ", "# ",
+            "#### ", "a", "b|c", "||", "__", "**", "~~", "~~~", "---", "|---|", "\\", "<b>", "[a]:", "[a](", ")", "\$\$", "+ ", "2) ",
+        )
+        val random = kotlin.random.Random(1)
+        fun letters(text: String) = text.filter { it in "abc" }
+        val messages = List(4000) { n -> List(random.nextInt(1, if (n % 100 == 0) 700 else 15)) { parts.random(random) }.joinToString("") } +
+            listOf("> ", ">", "- ", "1. ", "__", "**", "||", "[", "`", "\$\$", "<").map { it.repeat(2000 / it.length) + "a" } +
+            List(50) { " ".repeat(it) + "- a" }.joinToString("\n")
+        messages.forEach { message ->
+            val started = System.nanoTime()
+            assertEquals(message, letters(message), letters(messageMarkup(message)))
+            runCatching { tree(message) }.onFailure { throw AssertionError("can't read $message", it) }
+            withoutFormatting(message)
+            val took = (System.nanoTime() - started) / 1_000_000
+            assertEquals("${message.take(60)}: $took ms", true, took < 3000)
+        }
     }
 
     @Test

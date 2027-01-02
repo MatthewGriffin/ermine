@@ -153,5 +153,30 @@
     "name": "tables stay",
     "text": "| a | b |\n|---|---|\n| 1 | 2 |",
     "markdown": "| a | b |\n|---|---|\n| 1 | 2 |"
+  },
+  {
+    "name": "table under text",
+    "text": "a\n| a | b |\n|---|---|\n| 1 | 2 |\nb",
+    "markdown": "a\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nb"
+  },
+  {
+    "name": "heading after a list",
+    "text": "- a\n# b\n-# c",
+    "markdown": "- a\n# b\n###### c"
+  },
+  {
+    "name": "quotes too deep",
+    "text": "> > > > > > > a",
+    "markdown": "> > > > > \\> > a"
+  },
+  {
+    "name": "lists too deep",
+    "text": "- a\n - a\n  - a\n   - a\n    - a\n     - a\n      - a",
+    "markdown": "- a\n  - a\n    - a\n      - a\n        - a\n        - a\n        - a"
+  },
+  {
+    "name": "signs too deep in a line",
+    "text": "- > > > a",
+    "markdown": "- \\> > > a"
   }
 ]

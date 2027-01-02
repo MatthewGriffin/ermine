@@ -23,11 +23,14 @@ class SpoilerSequentialParser : SequentialParser {
                         closing.type == SPOILER_DELIMITER_TOKEN_TYPE &&
                         closing.start >= opening.end
                     ) {
+                        // On its own, as nothing can start in a spoiler and end outside it
+                        val insideIndices = RangesListBuilder()
                         var inner = opening.advance()
                         while (inner.type != null && inner.index < closing.index) {
-                            delegateIndices.put(inner.index)
+                            insideIndices.put(inner.index)
                             inner = inner.advance()
                         }
+                        result.withFurtherProcessing(insideIndices.get())
                         result.withNode(
                             SequentialParser.Node(
                                 opening.index..closing.index + 1,

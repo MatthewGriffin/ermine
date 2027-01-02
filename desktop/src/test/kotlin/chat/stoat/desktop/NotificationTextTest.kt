@@ -19,7 +19,7 @@ class NotificationTextTest {
 
     @Test
     fun `spoilers stay hidden and long texts end`() {
-        assertEquals("the end: ▒▒▒▒", read("the **end**: !!he wakes up!!"))
+        assertEquals("the end: ▒▒▒▒", read("the **end**: ||he wakes up||"))
         assertEquals(300, read("a".repeat(5000)).length)
     }
 

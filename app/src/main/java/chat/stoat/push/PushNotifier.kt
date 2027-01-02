@@ -1,5 +1,6 @@
 package chat.stoat.push
 
+import chat.stoat.composables.markdown.withoutFormatting
 import chat.stoat.c2dm.ReplyReceiver
 import chat.stoat.c2dm.MarkAsReadReceiver
 import chat.stoat.shared.resources.notification_unreadable
@@ -192,7 +193,7 @@ class PushNotifier(context: Context) : ContextWrapper(context.applicationContext
         val messageId = message.messageId
         val authorId = message.authorId
         val image = message.authorIcon
-        val body = message.body
+        val body = withoutFormatting(message.body, hideSpoilers = true).ifBlank { message.body }
 
         val messageTimestamp = ULID.asTimestamp(messageId)
 

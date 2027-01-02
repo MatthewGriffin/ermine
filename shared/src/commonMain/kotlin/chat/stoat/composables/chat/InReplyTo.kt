@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import chat.stoat.composables.markdown.withoutFormatting
 import chat.stoat.api.StoatAPI
 import chat.stoat.api.internals.SpecialUsers
 import chat.stoat.api.routes.channel.fetchSingleMessage
@@ -149,7 +150,10 @@ fun InReplyTo(
                     )
                 } else {
                     Text(
-                        text = textWithNames(message),
+                        text = textWithNames(
+                            message,
+                            remember(message.content) { withoutFormatting(message.content.orEmpty(), hideSpoilers = true) },
+                        ),
                         fontSize = 12.sp,
                         color = contentColor.copy(alpha = 0.7f),
                         maxLines = 1,
