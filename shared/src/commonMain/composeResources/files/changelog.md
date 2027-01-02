@@ -5,6 +5,7 @@
 - On Linux, clicking a notification always brings the app to the front.
 - On computers, Ctrl + R reloads the app in place. If you've installed a newer version, such as a new Flatpak, that's the one that opens.
 - The list of shortcuts in the settings is more compact and easier to read, and now has all of them.
+- The button for sharing your screen shows a computer instead of a phone on Windows and Linux.
 
 ## 1.2.0
 

@@ -348,7 +348,7 @@ private fun Controls(calls: DesktopVoiceCalls, onDisconnect: () -> Unit) {
         )
         Box(Modifier.weight(1f)) {
             CallButton(
-                StoatIcons.StartScreenShare,
+                StoatIcons.ScreenSharing,
                 stringResource(if (calls.isShowingScreen) Res.string.voice_action_screen_share_stop else Res.string.voice_action_screen_share),
                 isOn = calls.isShowingScreen,
                 enabled = connected,
@@ -359,7 +359,7 @@ private fun Controls(calls: DesktopVoiceCalls, onDisconnect: () -> Unit) {
                 calls.screensToChoose.forEach { screen ->
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.voice_screen_choice, screen.name, screen.width, screen.height)) },
-                        leadingIcon = { Icon(StoatIcons.StartScreenShare.painter(), null) },
+                        leadingIcon = { Icon(StoatIcons.ScreenSharing.painter(), null) },
                         onClick = { calls.showScreen(screen) },
                     )
                 }
