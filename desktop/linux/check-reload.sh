@@ -17,6 +17,9 @@ wait_for() {
         sleep 0.5
     done
     echo "::error::$2. Running: $(running | tr '\n' ' ')instead of $1"
+    tail -n 60 app.log
+    mkdir -p desktop/build/look
+    import -window root desktop/build/look/reload.png || true
     exit 1
 }
 
@@ -34,7 +37,10 @@ new=$(commit | cut -c1-10)
 if [ "$old" = "$new" ]; then echo "::error::Both are the same version"; exit 1; fi
 if [ "$(running)" != "$old" ]; then echo "::error::The older one doesn't run anymore"; exit 1; fi
 
-xdotool search --onlyvisible --name '^Stoatmeal$' windowactivate --sync key ctrl+r
+xdotool search --onlyvisible --name '^Stoatmeal$' windowactivate --sync
+sleep 1
+# On its own, as after a search it goes to that window as a made-up event, which Java ignores
+xdotool key ctrl+r
 wait_for "$new" "Ctrl + R didn't open the newer Flatpak"
 sleep 3
 wait_for "$new" "The newer Flatpak didn't stay open"
