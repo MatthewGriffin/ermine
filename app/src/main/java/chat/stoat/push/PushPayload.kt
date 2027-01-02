@@ -23,7 +23,12 @@ sealed interface PushPayload {
     ) : PushPayload
 
     /** Friend requests, calls and server announcements. */
-    data class Notice(val title: String?, val body: String) : PushPayload
+    data class Notice(val title: String?, val body: String) : PushPayload {
+        /** The server sends nothing but this text, which is the same in all languages. */
+        val isAboutFriends: Boolean
+            get() = title == null &&
+                    (body.endsWith(" sent you a friend request") || body.endsWith(" accepted your friend request"))
+    }
 
     companion object {
         /** Null when the message is malformed or came from a server other than [instance]. */

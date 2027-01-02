@@ -67,6 +67,15 @@ class PushTest {
     }
 
     @Test
+    fun knowsWhatIsAboutFriends() {
+        fun isAboutFriends(body: String) = PushPayload.Notice(null, body).isAboutFriends
+        assertEquals(true, isAboutFriends("Ann sent you a friend request"))
+        assertEquals(true, isAboutFriends("Ann#1234 accepted your friend request"))
+        assertEquals(false, isAboutFriends("Ann is calling you"))
+        assertEquals(false, isAboutFriends("X sent you a friend request is calling you"))
+    }
+
+    @Test
     fun prefersTheNameUsedInTheChannel() {
         val instance = Instance(
             api = "https://chat.example.com/api", webApp = "https://chat.example.com",

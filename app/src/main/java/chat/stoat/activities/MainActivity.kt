@@ -15,6 +15,7 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
+import chat.stoat.push.PushNotifier
 import chat.stoat.AppEntrypointViewModel
 import chat.stoat.BuildConfig
 import chat.stoat.StoatApp
@@ -31,6 +32,10 @@ import io.sentry.android.core.SentryAndroid
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        const val ACTION_OPEN_FRIENDS = "chat.stoat.action.OPEN_FRIENDS"
+    }
+
     private val viewModel: AppEntrypointViewModel by viewModel()
 
     // The window can lose its transparent status bar after the activity is re-shown
@@ -55,6 +60,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleNavigationIntent(intent: Intent) {
+        if (intent.action == ACTION_OPEN_FRIENDS) {
+            NotificationDeepLink.pendingNavigation.value = StoatWebLink.Friends
+            PushNotifier(this).clearFriends()
+            return
+        }
+
         val webLink = intent.data?.toString()?.toStoatWebLinkOrNull()
         if (webLink != null) {
             NotificationDeepLink.pendingNavigation.value = webLink

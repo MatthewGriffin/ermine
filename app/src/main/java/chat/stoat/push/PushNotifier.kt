@@ -89,6 +89,9 @@ object NotificationID {
     const val NEW_MESSAGE = 0
 }
 
+private const val FRIENDS_GROUP = "friends"
+private const val FRIENDS_TAG = "friends:"
+
 /** Shows notifications for push messages. Loads images, so never call it on the main thread. */
 class PushNotifier(context: Context) : ContextWrapper(context.applicationContext) {
     /** Also signs the app's requests, as nothing has yet when a message is what started it. */
@@ -100,7 +103,7 @@ class PushNotifier(context: Context) : ContextWrapper(context.applicationContext
         if (!isSignedIn) return
         when (val payload = PushPayload.parse(content)) {
             is PushPayload.Message -> showMessage(payload)
-            is PushPayload.Notice -> showNotice(payload.title, payload.body)
+            is PushPayload.Notice -> showNotice(payload.title, payload.body, opensFriends = payload.isAboutFriends)
             null -> Logger.withTag("PushNotifier").w { "Ignoring push message that is not from this server" }
         }
     }
@@ -111,23 +114,41 @@ class PushNotifier(context: Context) : ContextWrapper(context.applicationContext
         showNotice(null, getStringBlocking(Res.string.notification_unreadable), tag = "unreadable")
     }
 
-    private fun showNotice(title: String?, body: String, tag: String = body) {
+    private fun showNotice(title: String?, body: String, tag: String = body, opensFriends: Boolean = false) {
         val contentIntent = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            // By its action, as intents that differ only in their extras replace each other
+            Intent(this, MainActivity::class.java).apply { if (opensFriends) action = MainActivity.ACTION_OPEN_FRIENDS },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES)
+        fun builder(text: String) = NotificationCompat.Builder(this, CHANNEL_ID_GROUP_CONVERSATIONS_MESSAGES)
             .setSmallIcon(R.drawable.ic_notification_monochrome)
             .setContentTitle(title ?: ActiveInstance.current.displayName)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(contentIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .build()
-        post(tag, notification)
+
+        if (!opensFriends) return post(tag, builder(body).build())
+        // Android bundles what has no group of its own with messages, and pressing that only opens the app
+        post(FRIENDS_TAG + body, builder(body).setGroup(FRIENDS_GROUP).build())
+        post(
+            FRIENDS_TAG,
+            builder(body)
+                .setGroup(FRIENDS_GROUP)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .build(),
+        )
+    }
+
+    /** For when someone looks at their friends anyway. */
+    fun clearFriends() {
+        val manager = NotificationManagerCompat.from(this)
+        manager.activeNotifications.mapNotNull { it.tag }.filter { it.startsWith(FRIENDS_TAG) }
+            .forEach { manager.cancel(it, NotificationID.NEW_MESSAGE) }
     }
 
     private fun post(tag: String, notification: Notification) {

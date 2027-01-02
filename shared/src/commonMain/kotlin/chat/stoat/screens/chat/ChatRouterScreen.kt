@@ -181,6 +181,8 @@ class ChatRouterViewModel(
 
             is StoatWebLink.Message ->
                 requestMessageJump(navigation.channelId, navigation.messageId)
+
+            is StoatWebLink.Friends -> setSaveDestination(ChatRouterDestination.Friends)
         }
     }
 

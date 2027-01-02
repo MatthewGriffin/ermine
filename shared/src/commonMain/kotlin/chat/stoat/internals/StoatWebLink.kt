@@ -4,6 +4,7 @@ import chat.stoat.core.model.data.ActiveInstance
 import chat.stoat.api.instance.segmentsBelow
 import chat.stoat.api.internals.isUlid
 import chat.stoat.callbacks.Action
+import chat.stoat.screens.chat.ChatRouterDestination
 import chat.stoat.core.model.data.STOAT_BETA_WEB_APP
 import chat.stoat.core.model.data.STOAT_WEB_APP
 
@@ -11,6 +12,7 @@ sealed interface StoatWebLink {
     data class Server(val serverId: String) : StoatWebLink
     data class Channel(val channelId: String) : StoatWebLink
     data class Message(val channelId: String, val messageId: String) : StoatWebLink
+    data object Friends : StoatWebLink
 }
 
 fun String.toStoatWebLinkOrNull(): StoatWebLink? {
@@ -65,4 +67,5 @@ fun StoatWebLink.toNavigationAction(): Action = when (this) {
     is StoatWebLink.Server -> Action.SwitchServer(serverId)
     is StoatWebLink.Channel -> Action.SwitchChannel(channelId)
     is StoatWebLink.Message -> Action.JumpToMessage(channelId, messageId)
+    is StoatWebLink.Friends -> Action.ChatNavigate(ChatRouterDestination.Friends)
 }
