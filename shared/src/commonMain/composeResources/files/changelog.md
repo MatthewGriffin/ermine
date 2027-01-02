@@ -4,6 +4,7 @@
 - On Linux, notifications show the picture of whoever wrote, and each message has its own. In the list of earlier ones, View takes you to the chat, also after a few minutes.
 - On Linux, clicking a notification always brings the app to the front.
 - On computers, Ctrl + R reloads the app in place. If you've installed a newer version, such as a new Flatpak, that's the one that opens.
+- The list of shortcuts in the settings is more compact and easier to read, and now has all of them.
 
 ## 1.2.0
 
