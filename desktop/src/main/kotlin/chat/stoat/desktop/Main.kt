@@ -86,6 +86,7 @@ import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.GraphicsEnvironment
 import java.io.File
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -169,6 +170,10 @@ private const val IMAGE_CACHE_BYTES = 96L * 1024 * 1024
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
 fun main() {
     if (!instance.claim()) return
+    val launcher = System.getProperty("jpackage.app-path")
+    if (launcher != null && System.getProperty("os.name").startsWith("Windows")) {
+        thread(isDaemon = true) { restoreLibraryDates(File(File(launcher).parentFile, "app")) }
+    }
     FileKit.init(appId = APP_ID)
     // Copies of files that were attached the last time, which older versions never deleted
     for (name in listOf("attachments", "pasted")) File(FileKit.cacheDir.file, name).deleteRecursively()

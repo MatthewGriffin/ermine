@@ -113,13 +113,20 @@ jobs:
         shell: pwsh
         run: |
           $msi = (Get-ChildItem out/*.msi).FullName
-          # Installers can shift the files' dates by the time zone, and then the startup cache isn't used
+          # The installer shifts the files' dates by the time zone, and then the startup cache isn't used.
+          # The app puts them right when it runs, so it has to work from the second start on.
           tzutil /s "Tokyo Standard Time"
           $install = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; exit 1 }
           $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Stoatmeal.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { Write-Output "::error::Stoatmeal was not installed"; exit 1 }
           if (-not (Get-ChildItem $exe.DirectoryName -Recurse -Filter livekit_ffi.dll)) { Write-Output "::error::The call engine is missing"; exit 1 }
+          Get-ChildItem "$($exe.DirectoryName)/app/*.jar" | Group-Object { $_.LastWriteTimeUtc.ToString("s") } | ForEach-Object { Write-Output "$($_.Count) libraries of $($_.Name)" }
+          Start-Process $exe.FullName
+          Start-Sleep 8
+          Get-Process Stoatmeal | Stop-Process
+          Start-Sleep 1
+          Get-ChildItem "$($exe.DirectoryName)/app/*.jar" | Group-Object { $_.LastWriteTimeUtc.ToString("s") } | ForEach-Object { Write-Output "$($_.Count) libraries of $($_.Name) after a start" }
           $log = "$env:RUNNER_TEMP/classes.log"
           $env:JAVA_TOOL_OPTIONS = "-Xlog:class+load:file='$log'"
           $app = Start-Process $exe.FullName -PassThru

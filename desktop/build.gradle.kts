@@ -240,7 +240,8 @@ val startupCache = tasks.register("startupCache") {
         val windows = System.getProperty("os.name").startsWith("Windows")
         val root = app.get().asFile
         val libraries = root.resolve(if (windows) "app" else "lib/app")
-        // Flatpak turns every date into 0. The Windows installer can't go back further than 1980.
+        // Flatpak turns every date into 0. The Windows installer can't go back further than 1980,
+        // and shifts the date by the time zone, which the app puts right (WINDOWS_LIBRARY_DATE).
         val date = if (windows) 1_577_880_000_000 else 0
         libraries.listFiles { file -> file.extension == "jar" }!!.forEach { check(it.setLastModified(date)) { "No new date for $it" } }
 
