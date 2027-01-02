@@ -109,12 +109,12 @@ jobs:
               echo "::error::$apk is signed with the wrong key, so it could not update installed copies"
               exit 1
             fi
-            cp "$apk" "out/Ermine-$APP_VERSION-$abi.apk"
+            cp "$apk" "out/Stoatmeal-$APP_VERSION-$abi.apk"
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Ermine-Android
+          name: Stoatmeal-Android
           path: out/*
           if-no-files-found: error
           retention-days: 14
@@ -131,7 +131,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: Ermine-*
+          pattern: Stoatmeal-*
           path: out
           merge-multiple: true
 
@@ -144,13 +144,13 @@ jobs:
           cd out
           # Phones take their update from the latest release, so it must always have everything
           for file in arm64-v8a.apk x86_64.apk windows-x64.msi linux-x64.{AppImage,flatpak,rpm,tar.gz}; do
-            test -s "Ermine-$VERSION-$file" || { echo "::error::$file is missing"; exit 1; }
+            test -s "Stoatmeal-$VERSION-$file" || { echo "::error::$file is missing"; exit 1; }
           done
           # Otherwise the files of every test have the same name
           if [ "v$VERSION" != "$TAG" ]; then
-            for file in Ermine-"$VERSION"-*; do mv "$file" "Ermine-${TAG#v}-${file#Ermine-"$VERSION"-}"; done
+            for file in Stoatmeal-"$VERSION"-*; do mv "$file" "Stoatmeal-${TAG#v}-${file#Stoatmeal-"$VERSION"-}"; done
           fi
-          sha256sum -- Ermine-* > SHA256SUMS.txt
+          sha256sum -- Stoatmeal-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
           # The app shows what is above the marker when it offers the update
           ../scripts/release-notes.sh "$TAG" > ../notes.md
@@ -164,7 +164,7 @@ jobs:
           | Any Linux | `linux-x64.AppImage`: allow it to run as a program, then open it |
           | Linux with Flatpak | `linux-x64.flatpak` |
           | Fedora, openSUSE | `linux-x64.rpm` |
-          | Linux, without installing | `linux-x64.tar.gz`: unpack it and run `Ermine/bin/Ermine` |
+          | Linux, without installing | `linux-x64.tar.gz`: unpack it and run `Stoatmeal/bin/Stoatmeal` |
 
           The Windows and Linux apps are new: you can't share your own screen or camera in a call yet.
           Windows may warn about an unknown publisher, as the installer isn't signed.
@@ -173,4 +173,4 @@ jobs:
           kind=--latest
           [[ "$TAG" == *-test* ]] && kind=--prerelease
           gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Ermine ${TAG#v}" --generate-notes --notes-file ../notes.md "$kind"
+            --title "Stoatmeal ${TAG#v}" --generate-notes --notes-file ../notes.md "$kind"

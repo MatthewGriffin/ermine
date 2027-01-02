@@ -62,7 +62,7 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
 
     /** Something about the app itself. */
     fun tell(title: String, body: String) {
-        scope.launch { runCatching { notifier.show("ermine", title, body) { _opened.tryEmit(Unit) } } }
+        scope.launch { runCatching { notifier.show("stoatmeal", title, body) { _opened.tryEmit(Unit) } } }
     }
 
     private suspend fun notify(message: Message) {

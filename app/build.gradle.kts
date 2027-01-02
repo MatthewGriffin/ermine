@@ -152,7 +152,7 @@ android {
                 "string",
                 "app_name",
                 buildproperty("build.debug.app_name", "RVX_DEBUG_APP_NAME")
-                    ?.takeIf { it.isNotBlank() } ?: "Ermine Debug"
+                    ?.takeIf { it.isNotBlank() } ?: "Stoatmeal Debug"
             )
 
             buildConfigField(

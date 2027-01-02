@@ -112,6 +112,7 @@ private val dataDirectory: File by lazy {
         os.contains("mac") -> "$home/Library/Application Support"
         else -> System.getenv("XDG_DATA_HOME") ?: "$home/.local/share"
     }
+    // The name from before 1.2.0. With another one everybody would be logged out.
     File(base, "Ermine").apply { mkdirs() }
 }
 
@@ -266,7 +267,7 @@ fun main() {
             onCloseRequest = close,
             visible = isShown,
             state = windowState,
-            title = "Ermine",
+            title = "Stoatmeal",
             // Some taskbars on Linux have no numbers of their own, and show this
             icon = remember(waiting) {
                 if (waiting != 0 && !hasNativeFrame) BitmapPainter(appPicture(256, waiting).toComposeImageBitmap()) else appIcon

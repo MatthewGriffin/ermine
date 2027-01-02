@@ -83,7 +83,7 @@ private class LinuxNotifier(private val iconFile: File) : SystemNotifier {
     override fun show(key: String, title: String, body: String, onClick: () -> Unit) {
         val session = connect()
         val id = session.service.Notify(
-            "Ermine",
+            "Stoatmeal",
             shown[key] ?: UInt32(0),
             icon,
             title,

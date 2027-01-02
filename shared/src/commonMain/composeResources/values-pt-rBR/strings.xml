@@ -382,10 +382,10 @@
     <string name="invite_dialog_description">Envie este link para convidar pessoas para este canal.</string>
     <string name="invite_dialog_copy">Copiar</string>
     <string name="invite_dialog_close">Fechar</string>
-    <string name="share_target_heading">Compartilhar para o Ermine</string>
-    <string name="share_target_login_first">Por favor, faça login antes de compartilhar para o Ermine.</string>
+    <string name="share_target_heading">Compartilhar para o Stoatmeal</string>
+    <string name="share_target_login_first">Por favor, faça login antes de compartilhar para o Stoatmeal.</string>
     <string name="share_target_invalid_intent">Esta não é uma tentativa de compartilhamento válida.</string>
-    <string name="share_target_attachment_too_large">Este anexo é grande demais para o Ermine (tamanho máximo: $1$s).</string>
+    <string name="share_target_attachment_too_large">Este anexo é grande demais para o Stoatmeal (tamanho máximo: $1$s).</string>
     <string name="share_target_search_channels">Buscar canais</string>
     <string name="share_target_select_channel">Selecione um canal para compartilhar.</string>
     <string name="emote_info_from_unicode">Um emoji padrão que você pode usar em qualquer lugar</string>

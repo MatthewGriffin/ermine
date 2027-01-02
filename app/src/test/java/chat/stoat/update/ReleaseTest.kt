@@ -26,8 +26,8 @@ class ReleaseTest {
     fun picksTheApkForThePhone() {
         val json = """{"tag_name":"v1.0.1","html_url":"https://example.com/r","draft":false,"assets":[
             {"name":"SHA256SUMS.txt","size":1,"browser_download_url":"https://example.com/s"},
-            {"name":"Ermine-1.0.1-x86_64.apk","size":2,"browser_download_url":"https://example.com/x","digest":null},
-            {"name":"Ermine-1.0.1-arm64-v8a.apk","size":3,"browser_download_url":"https://example.com/a","digest":"sha256:ABCD"}]}"""
+            {"name":"Stoatmeal-1.0.1-x86_64.apk","size":2,"browser_download_url":"https://example.com/x","digest":null},
+            {"name":"Stoatmeal-1.0.1-arm64-v8a.apk","size":3,"browser_download_url":"https://example.com/a","digest":"sha256:ABCD"}]}"""
         val release = StoatJson.decodeFromString(Release.serializer(), json)
         val apk = release.apkFor(listOf("arm64-v8a", "armeabi-v7a", "armeabi"))!!
         assertEquals("https://example.com/a", apk.url)

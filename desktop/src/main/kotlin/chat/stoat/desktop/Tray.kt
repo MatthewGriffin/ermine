@@ -51,7 +51,7 @@ internal object AwtTray : Tray {
 
     private val icon by lazy {
         val tray = SystemTray.getSystemTray()
-        TrayIcon(appPicture(tray.trayIconSize.width.coerceAtLeast(16)), "Ermine").also {
+        TrayIcon(appPicture(tray.trayIconSize.width.coerceAtLeast(16)), "Stoatmeal").also {
             it.isImageAutoSize = true
             it.addActionListener {
                 onNotificationClick?.invoke()
@@ -81,7 +81,7 @@ internal object AwtTray : Tray {
 
     override fun setCount(count: Int) = EventQueue.invokeLater {
         icon.image = appPicture(SystemTray.getSystemTray().trayIconSize.width.coerceAtLeast(16), count)
-        icon.toolTip = if (count > 0) "Ermine ($count)" else "Ermine"
+        icon.toolTip = if (count > 0) "Stoatmeal ($count)" else "Stoatmeal"
     }
 
     override fun isVisible() = icon in SystemTray.getSystemTray().trayIcons
@@ -162,7 +162,7 @@ internal class LinuxTray(private val actions: TrayActions) : Tray {
         private val all: Map<String, Variant<*>> get() = mapOf(
             "Category" to Variant("Communications"),
             "Id" to Variant("io.github.erminechat.Ermine"),
-            "Title" to Variant("Ermine"),
+            "Title" to Variant("Stoatmeal"),
             "Status" to Variant("Active"),
             "WindowId" to Variant(0),
             // In a Flatpak the desktop knows the icon by name, but not the one with a number
@@ -170,7 +170,7 @@ internal class LinuxTray(private val actions: TrayActions) : Tray {
             "IconPixmap" to Variant(listOf(22, 32, 48, 64).map { pixmap(it, count) }, "a(iiay)"),
             "OverlayIconName" to Variant(""),
             "AttentionIconName" to Variant(""),
-            "ToolTip" to Variant(ToolTip("", emptyList(), if (count > 0) "Ermine ($count)" else "Ermine", ""), "(sa(iiay)ss)"),
+            "ToolTip" to Variant(ToolTip("", emptyList(), if (count > 0) "Stoatmeal ($count)" else "Stoatmeal", ""), "(sa(iiay)ss)"),
             "ItemIsMenu" to Variant(false),
             "Menu" to Variant(DBusPath(MENU_PATH)),
         )

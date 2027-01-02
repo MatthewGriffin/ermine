@@ -120,9 +120,9 @@
     <string name="mfa_error_generic">Something went wrong (%1$s).</string>
 
     <string name="about">About</string>
-    <string name="about_full_name_android">Ermine</string>
+    <string name="about_full_name_android">Stoatmeal</string>
     <string name="about_full_name_ios">Stoat for iOS</string>
-    <string name="about_full_name_generic">Ermine</string>
+    <string name="about_full_name_generic">Stoatmeal</string>
     <string name="about_section_debug_information">Debug Information</string>
     <string name="about_section_debug_information_description">If you're experiencing issues with the app, this information may be helpful to include when contacting support or submitting a bug report.</string>
     <string name="about_section_debug_information_copy_as_json">Copy as JSON</string>
@@ -951,7 +951,7 @@
     <string name="settings_category_account">Account</string>
     <string name="settings_category_general">General</string>
     <string name="settings_category_miscellaneous">Miscellaneous</string>
-    <string name="settings_category_last" translatable="false">Ermine v%1$s</string>
+    <string name="settings_category_last" translatable="false">Stoatmeal v%1$s</string>
 
     <string name="settings_account">Login &amp; Security</string>
     <string name="settings_account_username">Username</string>
@@ -1077,7 +1077,7 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="update_available_body">The app closes for a moment while it is installed. You stay logged in.</string>
     <string name="update_manual_body">Download it, then install it over this version. You stay logged in.</string>
-    <string name="update_command_body">Download it, run this in a terminal, then close Ermine and open it again. You stay logged in.</string>
+    <string name="update_command_body">Download it, run this in a terminal, then close Stoatmeal and open it again. You stay logged in.</string>
     <string name="update_download">Download</string>
     <string name="drop_files_hint">Drop to attach</string>
     <string name="drop_files_unreadable">That can't be attached here. Try the + button instead.</string>
@@ -1172,7 +1172,7 @@
     <string name="settings_notifications_push">Push Notifications</string>
     <string name="settings_notifications_push_description">Receive notifications for new messages, mentions, and other updates, even when you're not actively using the app.</string>
     <string name="settings_notifications_local">Desktop Notifications</string>
-    <string name="settings_notifications_local_description">Shows new direct messages and mentions while Ermine is open, also when it's minimised. Channels you've muted stay quiet.</string>
+    <string name="settings_notifications_local_description">Shows new direct messages and mentions while Stoatmeal is open, also when it's minimised. Channels you've muted stay quiet.</string>
     <string name="settings_notifications_system">System Settings</string>
     <string name="settings_notifications_system_description">Manage notification permissions and preferences from your device's system settings.</string>
 
@@ -1221,10 +1221,10 @@
     <string name="channel_settings_delete_confirm_yes">Delete</string>
     <string name="channel_settings_delete_confirm_no">Keep</string>
 
-    <string name="share_target_heading">Share to Ermine</string>
-    <string name="share_target_login_first">Please log in to Ermine before sharing.</string>
+    <string name="share_target_heading">Share to Stoatmeal</string>
+    <string name="share_target_login_first">Please log in to Stoatmeal before sharing.</string>
     <string name="share_target_invalid_intent">This is not a valid share intent.</string>
-    <string name="share_target_attachment_too_large">This attachment is too large for Ermine (max. $1$s).</string>
+    <string name="share_target_attachment_too_large">This attachment is too large for Stoatmeal (max. $1$s).</string>
     <string name="share_target_search_channels">Search channels</string>
     <string name="share_target_select_channel">Select a channel to share to.</string>
 
@@ -1683,8 +1683,8 @@
     <string name="markdown_link_confirm_open">Open</string>
     <string name="markdown_link_blocked">This kind of link can't be opened from a file</string>
     <string name="speak_as">Post as</string>
-    <string name="tray_open">Open Ermine</string>
+    <string name="tray_open">Open Stoatmeal</string>
     <string name="tray_quit">Quit</string>
-    <string name="tray_still_running">Ermine is still running</string>
+    <string name="tray_still_running">Stoatmeal is still running</string>
     <string name="tray_still_running_hint">You keep getting notifications. To close it, right-click its icon next to the clock and choose Quit.</string>
 </resources>

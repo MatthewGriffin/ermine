@@ -1,4 +1,4 @@
-# Ermine
+# Stoatmeal
 
 A native Android app for [Stoat](https://stoat.chat) chat servers, including ones you host yourself.
 It is a fork of [Stoat for Android](https://github.com/stoatchat/for-android) 2.0.4, written in Kotlin

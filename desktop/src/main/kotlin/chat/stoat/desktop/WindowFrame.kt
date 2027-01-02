@@ -87,7 +87,7 @@ fun WindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
         ) {
             Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxHeight()) {
                 Text(
-                    text = "Ermine",
+                    text = "Stoatmeal",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp),

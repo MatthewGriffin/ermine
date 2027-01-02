@@ -23,7 +23,7 @@ import chat.stoat.shared.resources.back
 import chat.stoat.shared.resources.changelog_header
 import org.jetbrains.compose.resources.stringResource
 
-/** Ermine's own release notes. The same file fills in the notes of each release. */
+/** Stoatmeal's own release notes. The same file fills in the notes of each release. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadChangelogScreen(navigator: Navigator) {

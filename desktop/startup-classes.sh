@@ -5,5 +5,5 @@
 set -euo pipefail
 list=$(mktemp)
 trap 'rm -f "$list"' EXIT
-JAVA_TOOL_OPTIONS="-Xshare:auto -XX:DumpLoadedClassList=$list" "$1/bin/Ermine"
+JAVA_TOOL_OPTIONS="-Xshare:auto -XX:DumpLoadedClassList=$list" "$1/bin/Stoatmeal"
 gzip -9nc "$list" > "$(dirname "$(realpath "$0")")/startup-classes.gz"

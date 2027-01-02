@@ -23,7 +23,7 @@ class SoundMixer : AudioProcessorInterface {
     }
 
     override fun isEnabled() = true
-    override fun getName() = "ermine-sound-mixer"
+    override fun getName() = "stoatmeal-sound-mixer"
     override fun initializeAudioProcessing(sampleRateHz: Int, numChannels: Int) = Unit
     override fun resetAudioProcessing(newRate: Int) = Unit
 

@@ -39,7 +39,7 @@ import org.bytedeco.ffmpeg.global.avutil.av_frame_get_buffer
 import org.bytedeco.ffmpeg.global.avutil.av_frame_make_writable
 import org.bytedeco.ffmpeg.global.avutil.av_make_q
 
-/** Writes mono sound of 48 kHz in 16 bits to [file], in the same form as Ermine on Android. */
+/** Writes mono sound of 48 kHz in 16 bits to [file], in the same form as Stoatmeal on Android. */
 internal class OpusFile(file: File) : Closeable {
     private val output = AVFormatContext(null)
     private var coder: AVCodecContext? = null

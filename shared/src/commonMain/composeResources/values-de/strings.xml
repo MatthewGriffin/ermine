@@ -387,11 +387,11 @@
     <string name="invite_dialog_copy">Kopieren</string>
     <string name="invite_dialog_close">Schließen</string>
     <string name="share_target_invalid_intent">Dies ist kein gültiger Teilen-Intent.</string>
-    <string name="share_target_attachment_too_large">Dieser Anhang ist zu groß für Ermine (maximal 1$s).</string>
+    <string name="share_target_attachment_too_large">Dieser Anhang ist zu groß für Stoatmeal (maximal 1$s).</string>
     <string name="share_target_search_channels">Kanäle suchen</string>
     <string name="share_target_select_channel">Bitte wähle einen Kanal zum Teilen aus.</string>
-    <string name="share_target_heading">Mit Ermine teilen</string>
-    <string name="share_target_login_first">Du musst angemeldet sein, um auf Ermine etwas teilen zu können.</string>
+    <string name="share_target_heading">Mit Stoatmeal teilen</string>
+    <string name="share_target_login_first">Du musst angemeldet sein, um auf Stoatmeal etwas teilen zu können.</string>
     <string name="channel_age_gate_description">Du musst mindestens 18 Jahre alt sein, um diesen Kanal anzusehen.</string>
     <string name="channel_age_gate_dob_too_young">Du musst mindestens 18 Jahre alt sein, um diesen Kanal anzusehen.</string>
     <string name="channel_age_gate_title">Dieser Kanal ist als NSFW gekennzeichnet</string>

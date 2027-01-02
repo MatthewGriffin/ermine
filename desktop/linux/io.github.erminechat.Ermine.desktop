@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Ermine
+Name=Stoatmeal
 Comment=Chat and voice for Stoat communities
-Exec=ermine
+Exec=stoatmeal
 Icon=io.github.erminechat.Ermine
 Categories=Network;InstantMessaging;
 StartupWMClass=chat-stoat-desktop-MainKt

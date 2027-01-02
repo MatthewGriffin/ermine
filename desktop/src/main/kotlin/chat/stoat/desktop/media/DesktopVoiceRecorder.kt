@@ -49,7 +49,7 @@ internal class DesktopVoiceRecorder(private val microphone: () -> String?) : Voi
     }
 
     private fun record(line: TargetDataLine): Recording {
-        val file = File.createTempFile("ermine-voice", ".ogg")
+        val file = File.createTempFile("stoatmeal-voice", ".ogg")
         try {
             val loudness = mutableListOf<Int>()
             var millis = 0L

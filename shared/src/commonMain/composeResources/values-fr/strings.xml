@@ -368,11 +368,11 @@
     <string name="settings_appearance_colour_overrides_inverse_surface">Surface inversée</string>
     <string name="settings_appearance_colour_overrides_inverse_on_surface">Inversé sur la surface</string>
     <string name="discover">Découvrir Stoat</string>
-    <string name="share_target_attachment_too_large">Cette pièce jointe est trop volumineuse pour Ermine ($1$s maximum).</string>
+    <string name="share_target_attachment_too_large">Cette pièce jointe est trop volumineuse pour Stoatmeal ($1$s maximum).</string>
     <string name="share_target_search_channels">Rechercher des salons</string>
     <string name="share_target_select_channel">Sélectionner un salon où partager.</string>
-    <string name="share_target_heading">Partager sur Ermine</string>
-    <string name="share_target_login_first">Veuillez vous connecter avant de partager sur Ermine.</string>
+    <string name="share_target_heading">Partager sur Stoatmeal</string>
+    <string name="share_target_login_first">Veuillez vous connecter avant de partager sur Stoatmeal.</string>
     <string name="channel_age_gate_title">Ce salon contient du contenu explicite</string>
     <string name="channel_age_gate_description">Vous devez avoir 18 ans ou plus pour voir ce salon.</string>
     <string name="channel_age_gate_dob_section">Date de naissance</string>
@@ -1250,9 +1250,9 @@
     <string name="text_preview_download">Télécharger</string>
     <string name="markdown_link_confirm_title">Ouvrir le lien ?</string>
     <string name="markdown_link_confirm_open">Ouvrir</string>
-    <string name="about_full_name_android">Ermine pour Android</string>
+    <string name="about_full_name_android">Stoatmeal pour Android</string>
     <string name="about_full_name_ios">Stoat pour iOS</string>
-    <string name="about_full_name_generic">Ermine</string>
+    <string name="about_full_name_generic">Stoatmeal</string>
     <string name="share_profile_sheet_title">Partagez votre profil</string>
     <string name="share_profile_sheet_description">Tes amis peuvent scanner ce code pour t'ajouter.</string>
     <string name="share_profile_sheet_qr_description">Code QR de votre profil</string>

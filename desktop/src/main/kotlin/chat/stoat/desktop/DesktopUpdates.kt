@@ -23,7 +23,7 @@ internal enum class Packaging(val suffix: String) {
             isWindows -> Msi
             isFlatpak -> Flatpak
             appImage != null -> AppImage
-            launcher.startsWith("/opt/ermine/") -> Rpm
+            launcher.startsWith("/opt/stoatmeal/") -> Rpm
             else -> Tar
         }
     }

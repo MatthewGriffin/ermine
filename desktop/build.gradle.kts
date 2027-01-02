@@ -126,17 +126,19 @@ compose.desktop {
         }
 
         nativeDistributions {
-            packageName = "Ermine"
+            packageName = "Stoatmeal"
             packageVersion = appVersion
             description = "Chat and voice for Stoat communities"
-            vendor = "Ermine"
+            vendor = "Stoatmeal"
             appResourcesRootDir = callEngine.flatMap { it.folder }
             modules("java.instrument", "java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.localedata", "jdk.security.auth", "jdk.unsupported")
             targetFormats(TargetFormat.Msi)
-            linux { iconFile = project.file("icons/ermine.png") }
+            linux { iconFile = project.file("icons/stoatmeal.png") }
             windows {
-                iconFile = project.file("icons/ermine.ico")
+                iconFile = project.file("icons/stoatmeal.ico")
                 perUserInstall = true
+                // The app's name up to 1.1.0. Those versions open the app from here once they've updated it.
+                installationPath = "Ermine"
                 menu = true
                 shortcut = true
                 // Never change this, it's how an update finds the installed copy
@@ -155,11 +157,11 @@ compose.desktop {
 // Launchers from before Java 27 crash on Linux when their list of files is long and the system is
 // short on room for pipes (JDK-8380085). So the list goes into a file of its own, which Java reads.
 if (System.getProperty("os.name") == "Linux") {
-    val packagedFiles = layout.buildDirectory.dir("compose/binaries/main/app/Ermine/lib/app")
+    val packagedFiles = layout.buildDirectory.dir("compose/binaries/main/app/Stoatmeal/lib/app")
     tasks.matching { it.name == "createDistributable" }.configureEach {
         doLast {
             val folder = packagedFiles.get().asFile
-            val settings = folder.resolve("Ermine.cfg")
+            val settings = folder.resolve("Stoatmeal.cfg")
             val prefix = "app.classpath=\$APPDIR/"
             val (files, rest) = settings.readLines().partition { it.startsWith(prefix) }
             val manifest = Manifest().apply {
@@ -230,7 +232,7 @@ tasks.test {
 // Java only uses the file if the app's libraries still have the same size and date.
 val startupCache = tasks.register("startupCache") {
     dependsOn("createDistributable")
-    val app = layout.buildDirectory.dir("compose/binaries/main/app/Ermine")
+    val app = layout.buildDirectory.dir("compose/binaries/main/app/Stoatmeal")
     val classes = layout.projectDirectory.file("startup-classes.gz")
     inputs.file(classes)
     outputs.upToDateWhen { false }
@@ -243,7 +245,7 @@ val startupCache = tasks.register("startupCache") {
         libraries.listFiles { file -> file.extension == "jar" }!!.forEach { check(it.setLastModified(date)) { "No new date for $it" } }
 
         val cache = libraries.resolve("startup.jsa").apply { delete() }
-        val settings = libraries.resolve("Ermine.cfg")
+        val settings = libraries.resolve("Stoatmeal.cfg")
         val option = "java-options=-XX:SharedArchiveFile=\$APPDIR/startup.jsa"
         val lines = settings.readLines().filter { it != option }
         // Java carries on with the app once it's done, which would open a window here
@@ -257,7 +259,7 @@ val startupCache = tasks.register("startupCache") {
         list.appendText("chat/stoat/desktop/StartupCacheKt\n")
         val log = temporaryDir.resolve("log.txt")
         // With the app's own program and settings, as the file has to match them
-        val process = ProcessBuilder(root.resolve(if (windows) "Ermine.exe" else "bin/Ermine").path)
+        val process = ProcessBuilder(root.resolve(if (windows) "Stoatmeal.exe" else "bin/Stoatmeal").path)
             .redirectErrorStream(true).redirectOutput(log)
             .apply {
                 environment()["JAVA_TOOL_OPTIONS"] = "-Xshare:dump \"-XX:SharedClassListFile=$list\" \"-XX:SharedArchiveFile=$cache\""
@@ -273,6 +275,12 @@ val startupCache = tasks.register("startupCache") {
             "No startup cache: " + log.readLines().takeLast(20).joinToString("\n")
         }
         settings.writeText((lines + option).joinToString("\n", postfix = "\n"))
+
+        // What versions up to 1.1.0 open after an update, and what people have pinned to their taskbar
+        if (windows) {
+            root.resolve("Stoatmeal.exe").copyTo(root.resolve("Ermine.exe"), overwrite = true)
+            settings.copyTo(libraries.resolve("Ermine.cfg"), overwrite = true)
+        }
     }
 }
 tasks.withType<AbstractJPackageTask>().matching { it.name == "packageMsi" }.configureEach {

@@ -63,7 +63,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           mkdir out
-          cp desktop/build/compose/binaries/main/msi/*.msi "out/Ermine-$APP_VERSION-windows-x64.msi"
+          cp desktop/build/compose/binaries/main/msi/*.msi "out/Stoatmeal-$APP_VERSION-windows-x64.msi"
 
       - name: Pack the Linux app
         if: runner.os == 'Linux'
@@ -82,9 +82,10 @@ jobs:
         run: |
           # A forward slash would start an option of msiexec
           $old = "$env:RUNNER_TEMP\old.msi"
-          Invoke-WebRequest https://github.com/MatthewGriffin/ermine/releases/download/v1.0.11/Ermine-1.0.11-windows-x64.msi -OutFile $old
+          Invoke-WebRequest https://github.com/MatthewGriffin/stoatmeal/releases/download/v1.0.11/Ermine-1.0.11-windows-x64.msi -OutFile $old
           $install = Start-Process msiexec -ArgumentList "/i `"$old`" /qn /l*v old.log" -Wait -PassThru
           if ($install.ExitCode -ne 0) { Get-Content old.log -Tail 40; Write-Output "::error::1.0.11 was not installed ($($install.ExitCode))"; exit 1 }
+          # The old app only knows its own program, which is why the new one comes with a copy called that
           $exe = (Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Ermine.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
           $running = Start-Process $exe -PassThru
           Start-Sleep 5
@@ -96,7 +97,7 @@ jobs:
           Get-Process Ermine | Stop-Process
           if (-not $update.WaitForExit(120000)) { Write-Output "::error::The update got stuck"; exit 1 }
           Start-Sleep 5
-          if (-not (Get-Process Ermine -ErrorAction SilentlyContinue)) { Write-Output "::error::Ermine didn't open again"; exit 1 }
+          if (-not (Get-Process Ermine -ErrorAction SilentlyContinue)) { Write-Output "::error::The app didn't open again"; exit 1 }
           $label = if ($env:APP_LABEL) { $env:APP_LABEL } else { $env:APP_VERSION }
           if (-not (Select-String -Path "$(Split-Path $exe)/app/Ermine.cfg" -SimpleMatch "ermine.version=$label")) { Write-Output "::error::It's still the old version"; exit 1 }
           Write-Output "ok   updated from 1.0.11 and opened again"
@@ -111,14 +112,14 @@ jobs:
           tzutil /s "Tokyo Standard Time"
           $install = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
           if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 40; exit 1 }
-          $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Ermine.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { Write-Output "::error::Ermine was not installed"; exit 1 }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter Stoatmeal.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Output "::error::Stoatmeal was not installed"; exit 1 }
           if (-not (Get-ChildItem $exe.DirectoryName -Recurse -Filter livekit_ffi.dll)) { Write-Output "::error::The call engine is missing"; exit 1 }
           $log = "$env:RUNNER_TEMP/classes.log"
           $env:JAVA_TOOL_OPTIONS = "-Xlog:class+load:file='$log'"
           $app = Start-Process $exe.FullName -PassThru
           Start-Sleep 8
-          Get-Process Ermine | Stop-Process
+          Get-Process Stoatmeal | Stop-Process
           Remove-Item Env:JAVA_TOOL_OPTIONS
           $cached = (Select-String -Path $log -SimpleMatch "shared objects file").Count
           if ($cached -lt 2000) { Write-Output "::error::The app doesn't use its startup cache ($cached classes)"; exit 1 }
@@ -128,7 +129,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Ermine-${{ runner.os }}
+          name: Stoatmeal-${{ runner.os }}
           path: out/*
           if-no-files-found: error
           retention-days: 14

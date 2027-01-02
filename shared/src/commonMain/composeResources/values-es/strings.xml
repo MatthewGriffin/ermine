@@ -373,10 +373,10 @@
     <string name="settings_appearance_colour_overrides_on_background">En el Fondo</string>
     <string name="settings_appearance_colour_overrides_surface">Superficie</string>
     <string name="settings_appearance_colour_overrides_error">Error</string>
-    <string name="share_target_heading">Compartir a Ermine</string>
-    <string name="share_target_login_first">Por favor, inicia sesión antes de compartir a Ermine.</string>
+    <string name="share_target_heading">Compartir a Stoatmeal</string>
+    <string name="share_target_login_first">Por favor, inicia sesión antes de compartir a Stoatmeal.</string>
     <string name="share_target_invalid_intent">Intento de compartir no válido.</string>
-    <string name="share_target_attachment_too_large">El archivo es muy grande para Ermine (max. $1$s).</string>
+    <string name="share_target_attachment_too_large">El archivo es muy grande para Stoatmeal (max. $1$s).</string>
     <string name="share_target_search_channels">Buscar canales</string>
     <string name="share_target_select_channel">Elige un canal para compartir.</string>
     <string name="file_picker_chip_documents">Adjuntar archivo</string>

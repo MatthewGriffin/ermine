@@ -11,17 +11,17 @@ class UpdatesTest {
         fun of(windows: Boolean = false, flatpak: Boolean = false, appImage: String? = null, launcher: String = "") =
             Packaging.of(windows, flatpak, appImage, launcher)
         assertEquals(Packaging.Msi, of(windows = true))
-        assertEquals(Packaging.Flatpak, of(flatpak = true, launcher = "/app/ermine/bin/Ermine"))
-        assertEquals(Packaging.AppImage, of(appImage = "/home/a/Ermine.AppImage", launcher = "/tmp/.mount/bin/Ermine"))
-        assertEquals(Packaging.Rpm, of(launcher = "/opt/ermine/bin/Ermine"))
-        assertEquals(Packaging.Tar, of(launcher = "/home/a/Ermine/bin/Ermine"))
+        assertEquals(Packaging.Flatpak, of(flatpak = true, launcher = "/app/stoatmeal/bin/Stoatmeal"))
+        assertEquals(Packaging.AppImage, of(appImage = "/home/a/Stoatmeal.AppImage", launcher = "/tmp/.mount/bin/Stoatmeal"))
+        assertEquals(Packaging.Rpm, of(launcher = "/opt/stoatmeal/bin/Stoatmeal"))
+        assertEquals(Packaging.Tar, of(launcher = "/home/a/Stoatmeal/bin/Stoatmeal"))
     }
 
     @Test
     fun everyKindHasADownload() {
         // As the packaging scripts name them
         val names = listOf("windows-x64.msi", "linux-x64.AppImage", "linux-x64.flatpak", "linux-x64.rpm", "linux-x64.tar.gz")
-        val release = Release("v1.0.11", "", names.map { Release.Asset("Ermine-1.0.11-$it", 1, "") })
+        val release = Release("v1.0.11", "", names.map { Release.Asset("Stoatmeal-1.0.11-$it", 1, "") })
         Packaging.entries.forEach { kind ->
             assertNotNull(release.assets.singleOrNull { it.name.endsWith(kind.suffix) })
         }

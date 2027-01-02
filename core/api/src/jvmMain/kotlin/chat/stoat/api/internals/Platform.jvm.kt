@@ -13,7 +13,7 @@ internal actual fun platformUserAgent(): String =
     "StoatForMobile__Desktop/${StoatAPIHost.config.versionName} ${StoatAPIHost.config.applicationId} " +
             "$osName/${System.getProperty("os.version")} (Java ${System.getProperty("java.version")})"
 
-actual fun friendlySessionName(): String = "Ermine on $osName"
+actual fun friendlySessionName(): String = "Stoatmeal on $osName"
 
 internal actual fun defaultHttpEngine(): HttpClientEngine = OkHttp.create()
 

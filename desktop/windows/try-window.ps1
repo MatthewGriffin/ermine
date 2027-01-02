@@ -1,5 +1,5 @@
 # Moves the installed app around with the mouse, like a person would, and fails if the window ends up
-# somewhere else. Needs a screen, as in the Desktop workflow. try-window.ps1 <Ermine.exe> <picture folder>
+# somewhere else. Needs a screen, as in the Desktop workflow. try-window.ps1 <Stoatmeal.exe> <picture folder>
 param([string]$Exe, [string]$Pictures)
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -59,8 +59,8 @@ function Near($a, $b) { [Math]::Abs($a - $b) -le 20 }
 $app = Start-Process $Exe -PassThru
 Start-Sleep 25
 Picture "windows-app"
-if ($app.HasExited) { Write-Output "::error::Ermine closed by itself"; exit 1 }
-$window = (Get-Process Ermine | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
+if ($app.HasExited) { Write-Output "::error::Stoatmeal closed by itself"; exit 1 }
+$window = (Get-Process Stoatmeal | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
 [Win.Api]::SetForegroundWindow($window) | Out-Null
 Write-Output "Room on the screen: $($area.Width)x$($area.Height)"
 
@@ -113,8 +113,8 @@ Start-Sleep 3
 Check "close button" { -not [Win.Api]::IsWindowVisible($window) -and -not $app.HasExited }
 Start-Process $Exe
 Start-Sleep 8
-$window = (Get-Process Ermine | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
+$window = (Get-Process Stoatmeal | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
 Check "opens again" { $window -and [Win.Api]::IsWindowVisible($window) -and -not $app.HasExited }
 Picture "windows-again"
-Get-Process Ermine | Stop-Process
+Get-Process Stoatmeal | Stop-Process
 if ($script:failed) { Write-Output "::error::The window doesn't behave"; exit 1 }

@@ -218,7 +218,7 @@ internal class Portal : AutoCloseable {
         val glib: GLib by lazy { Native.load("libglib-2.0.so.0", GLib::class.java) }
         private val gio: Gio by lazy { Native.load("libgio-2.0.so.0", Gio::class.java) }
 
-        private fun token() = "ermine" + UUID.randomUUID().toString().replace("-", "")
+        private fun token() = "stoatmeal" + UUID.randomUUID().toString().replace("-", "")
 
         /** The message of a GError, which is a number, a code and a text. */
         fun messageOf(error: PointerByReference): String {

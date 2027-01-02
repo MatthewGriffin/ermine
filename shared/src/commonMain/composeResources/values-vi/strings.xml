@@ -591,10 +591,10 @@
     <string name="channel_settings_delete_confirm_description">Tất cả tin nhắn và cài đặt kênh sẽ biến mất vĩnh viễn (một thời gian dài!)</string>
     <string name="channel_settings_delete_confirm_yes">Xóa</string>
     <string name="channel_settings_delete_confirm_no">Không xóa</string>
-    <string name="share_target_heading">Chia sẻ đến Ermine</string>
-    <string name="share_target_login_first">Hãy đăng nhập trước khi chia sẻ đến Ermine.</string>
+    <string name="share_target_heading">Chia sẻ đến Stoatmeal</string>
+    <string name="share_target_login_first">Hãy đăng nhập trước khi chia sẻ đến Stoatmeal.</string>
     <string name="share_target_invalid_intent">Đây không phải là ý định chia sẻ phù hợp.</string>
-    <string name="share_target_attachment_too_large">Tập tin đính kèm này quá lớn để tải lên Ermine (tối đa $1$s).</string>
+    <string name="share_target_attachment_too_large">Tập tin đính kèm này quá lớn để tải lên Stoatmeal (tối đa $1$s).</string>
     <string name="share_target_search_channels">Tìm kiếm các kênh</string>
     <string name="notification_channel_group_conversations">Cuộc hội thoại</string>
     <string name="geogate_header">Không có mặt ở khu vực của bạn</string>

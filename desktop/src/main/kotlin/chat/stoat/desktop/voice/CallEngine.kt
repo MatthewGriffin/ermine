@@ -50,7 +50,7 @@ object CallEngine {
 
     private val ffi: Ffi by lazy {
         Native.load(checkNotNull(file) { "The call engine is missing" }.absolutePath, Ffi::class.java).also {
-            it.livekit_ffi_initialize(events, 0, "ermine", "1")
+            it.livekit_ffi_initialize(events, 0, "stoatmeal", "1")
         }
     }
 

@@ -773,14 +773,14 @@
     <string name="settings_appearance_colour_overrides_on_error_container">Wadah Kesalahan Hidup</string>
     <string name="settings_appearance_colour_overrides_import_error">Berkas ini bukan berkas penggantian warna yang valid.</string>
     <string name="settings_chat_quick_reply_none_description">Anda bisa membalas dari menu pesan apapun.</string>
-    <string name="share_target_attachment_too_large">Lampiran ini terlalu besar untuk Ermine (maks. $1$s).</string>
-    <string name="share_target_login_first">Silahkan masuk sebelum berbagi ke Ermine.</string>
+    <string name="share_target_attachment_too_large">Lampiran ini terlalu besar untuk Stoatmeal (maks. $1$s).</string>
+    <string name="share_target_login_first">Silahkan masuk sebelum berbagi ke Stoatmeal.</string>
     <string name="settings_chat_hint_poorly_formed_settings_keys_key_ordering">Pengurutan Server</string>
     <string name="settings_feedback_description">Bergabunglah dengan server Stoat untuk memberikan masukan atau saran dan melaporkan bug.</string>
     <string name="channel_settings_overview_update_info_error_fallback">Terjadi kesalahan saat memperbarui saluran.</string>
     <string name="channel_settings_overview_nsfw_confirm_description">Pengguna akan diminta untuk mengonfirmasi usia mereka sebelum bergabung dengan saluran ini.</string>
     <string name="channel_settings_overview_nsfw_description">Pengguna diminta untuk mengonfirmasi usia mereka sebelum bergabung dengan saluran konten dewasa.</string>
-    <string name="share_target_heading">Bagikan ke Ermine</string>
+    <string name="share_target_heading">Bagikan ke Stoatmeal</string>
     <string name="geogate_header">Tidak tersedia di wilayah Anda</string>
     <string name="share_target_select_channel">Pilih saluran untuk dibagikan.</string>
     <string name="settings_chat_interactive_embeds">Sematan Interaktif</string>

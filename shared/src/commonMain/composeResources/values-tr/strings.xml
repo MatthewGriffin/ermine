@@ -365,8 +365,8 @@
     <string name="channel_settings_overview_nsfw_confirm_yes">NSFW olarak işaretle</string>
     <string name="channel_settings">Kanal Ayarları</string>
     <string name="share_target_search_channels">Kanalları ara</string>
-    <string name="share_target_login_first">Lütfen Ermine'a bir şeyi paylaşmadan önce oturum açın.</string>
-    <string name="share_target_heading">Ermine'a paylaş</string>
+    <string name="share_target_login_first">Lütfen Stoatmeal'a bir şeyi paylaşmadan önce oturum açın.</string>
+    <string name="share_target_heading">Stoatmeal'a paylaş</string>
     <string name="channel_settings_overview">Genel Bakış</string>
     <string name="settings_appearance_colour_overrides_export">Dışa aktar</string>
     <string name="settings_appearance_colour_overrides_error">Hata</string>
@@ -402,7 +402,7 @@
     <string name="settings_chat">Sohbet</string>
     <string name="settings_feedback_description">Geri bildirim veya önerilerde bulunmak ve hataları bildirmek için Stoat sunucusuna katılın.</string>
     <string name="channel_settings_permissions">İzinler</string>
-    <string name="share_target_attachment_too_large">Bu ek, Ermine için çok büyük (maks. $1$s).</string>
+    <string name="share_target_attachment_too_large">Bu ek, Stoatmeal için çok büyük (maks. $1$s).</string>
     <string name="channel_settings_delete">Kanalı Sil</string>
     <string name="channel_settings_delete_confirm">Bu kanalı silmek istediğinize emin misiniz?</string>
     <string name="channel_settings_delete_confirm_description">Tüm mesajlar ve ayarlar bu kanal için sonsuza dek gidecek (uzun bir süre!)</string>
@@ -1311,8 +1311,8 @@
     <string name="markdown_link_confirm_description">Bu bağlantı, birinin paylaştığı bir dosyadan geliyor. Şu adrese yönlendiriyor:</string>
     <string name="markdown_link_confirm_open">Aç</string>
     <string name="markdown_link_blocked">Bu tür bir bağlantı bir dosyadan açılamaz</string>
-    <string name="about_full_name_android">Android için Ermine</string>
+    <string name="about_full_name_android">Android için Stoatmeal</string>
     <string name="about_full_name_ios">iOS için Stoat</string>
-    <string name="about_full_name_generic">Ermine</string>
+    <string name="about_full_name_generic">Stoatmeal</string>
     <string name="message_embed_special_twitch_switch_alt">Twitch'ten video izlemek için tıkla</string>
 </resources>
