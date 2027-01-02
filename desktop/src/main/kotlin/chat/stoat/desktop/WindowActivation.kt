@@ -30,7 +30,7 @@ private object X11Activation {
         fun XCloseDisplay(display: Pointer): Int
     }
 
-    private val x11 by lazy { Native.load("X11", X11::class.java) }
+    private val x11 by lazy { Native.load("libX11.so.6", X11::class.java) }
 
     fun activate(window: Long) {
         val display = x11.XOpenDisplay(null) ?: return

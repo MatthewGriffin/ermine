@@ -1,6 +1,8 @@
 ## 1.2.1
 
 - On computers, clicking a notification or opening a chat puts the cursor in the message box, so you can type straight away.
+- On Linux, notifications show the picture of whoever wrote, and each message has its own. In the list of earlier ones, View takes you to the chat, also after a few minutes.
+- On Linux, clicking a notification always brings the app to the front.
 
 ## 1.2.0
 

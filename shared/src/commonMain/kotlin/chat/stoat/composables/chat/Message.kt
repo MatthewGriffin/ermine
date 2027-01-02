@@ -176,7 +176,7 @@ internal fun messageTimestampText(pronouns: String?, timestamp: String): String 
     return visiblePronouns?.let { "$it · $timestamp" } ?: timestamp
 }
 
-@Composable
+/** The picture that the author has for this message or in its server, or null if it's their usual one. */
 fun authorAvatarUrl(message: MessageSchema): String? {
     if (message.masquerade?.avatar != null) {
         val avatar = message.masquerade!!.avatar!!

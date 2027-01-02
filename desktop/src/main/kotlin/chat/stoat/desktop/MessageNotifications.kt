@@ -2,6 +2,7 @@ package chat.stoat.desktop
 
 import chat.stoat.composables.markdown.withoutFormatting
 import chat.stoat.api.StoatAPI
+import chat.stoat.api.internals.ResourceLocations
 import chat.stoat.api.routes.server.fetchMember
 import chat.stoat.api.routes.user.addUserIfUnknown
 import chat.stoat.api.unreads.shouldNotify
@@ -10,12 +11,14 @@ import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.core.model.schemas.Message
 import chat.stoat.core.model.schemas.User
 import chat.stoat.c2dm.NotificationDeepLink
+import chat.stoat.composables.chat.authorAvatarUrl
 import chat.stoat.composables.chat.textWithNames
 import chat.stoat.internals.StoatWebLink
 import chat.stoat.persistence.KVStorage
 import chat.stoat.platform.LOCAL_NOTIFICATIONS_KEY
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.notification_unreadable
+import chat.stoat.shared.resources.notification_view
 import chat.stoat.shared.resources.reply_message_empty_has_attachments
 import chat.stoat.shared.resources.unknown
 import co.touchlab.kermit.Logger
@@ -62,7 +65,7 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
 
     /** Something about the app itself. */
     fun tell(title: String, body: String) {
-        scope.launch { runCatching { notifier.show("stoatmeal", title, body) { _opened.tryEmit(Unit) } } }
+        scope.launch { runCatching { notifier.show(title, body, getString(Res.string.notification_view)) { _opened.tryEmit(Unit) } } }
     }
 
     private suspend fun notify(message: Message) {
@@ -74,9 +77,10 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
 
         val title = title(authorName(message, channel), channel)
         val body = text(message)
+        val picture = if (notifier.showsPictures) picture(message) else null
         // Someone may have logged out while the names were fetched
         if (StoatAPI.selfId == null) return
-        notifier.show(channelId, title, body) {
+        notifier.show(title, body, getString(Res.string.notification_view), picture) {
             NotificationDeepLink.pendingNavigation.value = StoatWebLink.Channel(channelId)
             _opened.tryEmit(Unit)
         }
@@ -94,6 +98,15 @@ class MessageNotifications(private val kvStorage: KVStorage, iconFile: File) {
         return nickname
             ?: StoatAPI.userCache[author]?.let { User.resolveDefaultName(it) }
             ?: getString(Res.string.unknown)
+    }
+
+    private suspend fun picture(message: Message): NotificationPicture? = try {
+        notificationPicture(authorAvatarUrl(message) ?: ResourceLocations.userAvatarUrl(StoatAPI.userCache[message.author]))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.withTag("Notifications").w("Couldn't get a picture", e)
+        null
     }
 
     private fun title(author: String, channel: Channel): String = when (channel.channelType) {

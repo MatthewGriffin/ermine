@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import java.awt.SystemTray
 import java.awt.image.BufferedImage
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
 import javax.imageio.ImageIO
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
@@ -18,12 +18,14 @@ import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
 
 /** Shows notifications the way the computer shows everyone else's. */
-interface SystemNotifier {
-    /** Replaces the notification that was shown for the same [key]. */
-    fun show(key: String, title: String, body: String, onClick: () -> Unit)
+internal interface SystemNotifier {
+    val showsPictures: Boolean
+
+    /** [button] does the same as [onClick], for desktops that list earlier notifications with one. */
+    fun show(title: String, body: String, button: String, picture: NotificationPicture? = null, onClick: () -> Unit)
 }
 
-fun systemNotifier(iconFile: File): SystemNotifier =
+internal fun systemNotifier(iconFile: File): SystemNotifier =
     if (System.getProperty("os.name").lowercase().contains("linux")) LinuxNotifier(iconFile) else TrayNotifier()
 
 internal fun appPicture(size: Int): BufferedImage =
@@ -57,11 +59,16 @@ internal interface Notifications : DBusInterface {
 }
 
 private class LinuxNotifier(private val iconFile: File) : SystemNotifier {
+    override val showsPictures = true
+
     private class Session(val connection: DBusConnection, val service: Notifications, val markup: Boolean)
 
     private var session: Session? = null
-    private val shown = ConcurrentHashMap<String, UInt32>()
-    private val clicks = ConcurrentHashMap<UInt32, () -> Unit>()
+
+    /** What to do for the latest notifications, as all of them can still be in the desktop's list. */
+    private val clicks = Collections.synchronizedMap(object : LinkedHashMap<UInt32, () -> Unit>() {
+        override fun removeEldestEntry(eldest: Map.Entry<UInt32, () -> Unit>) = size > 200
+    })
 
     // In a Flatpak the desktop can't see our files, but it knows the icon by name
     private val icon by lazy {
@@ -80,22 +87,23 @@ private class LinuxNotifier(private val iconFile: File) : SystemNotifier {
         return Session(connection, service, "body-markup" in service.GetCapabilities()).also { session = it }
     }
 
-    override fun show(key: String, title: String, body: String, onClick: () -> Unit) {
+    override fun show(title: String, body: String, button: String, picture: NotificationPicture?, onClick: () -> Unit) {
         val session = connect()
         val id = session.service.Notify(
             "Stoatmeal",
-            shown[key] ?: UInt32(0),
+            // Never in place of an earlier one: KDE then takes the button away once it's in the list
+            UInt32(0),
             icon,
             title,
             if (session.markup) escapeMarkup(body) else body,
-            listOf("default", "Open"),
-            mapOf(
-                "desktop-entry" to Variant("io.github.erminechat.Ermine"),
-                "category" to Variant("im.received"),
-            ),
+            listOf("default", button),
+            buildMap {
+                put("desktop-entry", Variant("io.github.erminechat.Ermine"))
+                put("category", Variant("im.received"))
+                picture?.let { put("image-data", Variant(it, "(iiibiiay)")) }
+            },
             -1,
         )
-        shown.put(key, id)?.let { if (it != id) clicks.remove(it) }
         clicks[id] = onClick
     }
 }
@@ -105,7 +113,9 @@ internal fun escapeMarkup(text: String): String =
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 private class TrayNotifier : SystemNotifier {
-    override fun show(key: String, title: String, body: String, onClick: () -> Unit) {
+    override val showsPictures = false
+
+    override fun show(title: String, body: String, button: String, picture: NotificationPicture?, onClick: () -> Unit) {
         // Windows cuts longer texts off
         if (SystemTray.isSupported()) AwtTray.notify(title.take(63), body.take(255), onClick)
     }
