@@ -42,7 +42,6 @@ import chat.stoat.api.internals.EmojiStore
 import chat.stoat.api.internals.isUlid
 import chat.stoat.core.designsystem.components.RemoteImage
 import chat.stoat.core.designsystem.theme.FragmentMono
-import chat.stoat.core.designsystem.theme.LocalThemeIsDark
 import chat.stoat.core.model.data.STOAT_FILES
 import chat.stoat.core.model.schemas.User
 import chat.stoat.internals.Platform
@@ -65,9 +64,6 @@ import chat.stoat.ui.colour.parseSolidColour
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.components.markdownComponents
-import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCode
-import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
-import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.MarkdownAnnotator
@@ -75,8 +71,6 @@ import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownInlineContent
 import com.mikepenz.markdown.model.rememberMarkdownState
-import dev.snipme.highlights.Highlights
-import dev.snipme.highlights.model.SyntaxThemes
 import io.ratex.compose.RaTeX
 import kotlinx.coroutines.launch
 import org.intellij.markdown.MarkdownElementTypes
@@ -461,10 +455,6 @@ fun ChatMarkdown(
             }
         }
     }
-    val isDarkTheme = LocalThemeIsDark.current
-    val highlightsBuilder = remember(isDarkTheme) {
-        Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDarkTheme))
-    }
     CompositionLocalProvider(LocalUriHandler provides uriHandler) {
         Markdown(
             state = state,
@@ -661,24 +651,12 @@ fun ChatMarkdown(
                 image = {},
                 inlineImage = {},
                 codeBlock = {
-                    MarkdownHighlightedCodeBlock(
-                        content = it.content,
-                        node = it.node,
-                        highlightsBuilder = highlightsBuilder,
-                    )
+                    val code = it.content.substring(it.node.startOffset, it.node.endOffset).replaceIndent()
+                    CodeBlock(language = null, code = code, style = it.typography.code)
                 },
                 codeFence = {
-                    val quoted = codeInQuote(it.content, it.node)
-                    if (quoted != null) MarkdownHighlightedCode(
-                        code = quoted.second,
-                        language = quoted.first,
-                        highlightsBuilder = highlightsBuilder,
-                        style = it.typography.code,
-                    ) else MarkdownHighlightedCodeFence(
-                        content = it.content,
-                        node = it.node,
-                        highlightsBuilder = highlightsBuilder,
-                    )
+                    val (language, code) = codeInFence(it.content, it.node)
+                    CodeBlock(language = language, code = code, style = it.typography.code)
                 },
             ),
             modifier = modifier,
@@ -688,15 +666,17 @@ fun ChatMarkdown(
 
 private val QUOTE_SIGNS = Regex("^( {0,3}> ?)+")
 
-/** The language and the code of a block in a quote, which would show the signs of the quote on each line. */
-internal fun codeInQuote(content: String, node: ASTNode): Pair<String?, String>? {
-    if (generateSequence(node.parent) { it.parent }.none { it.type == MarkdownElementTypes.BLOCK_QUOTE }) return null
-    return codeInFence(content, node)
-}
-
 /** The language and the code of a block, without the signs of a quote around it. */
 internal fun codeInFence(content: String, node: ASTNode): Pair<String?, String> {
-    val lines = content.substring(node.startOffset, node.endOffset).lines().map { it.replace(QUOTE_SIGNS, "") }
+    val isQuoted = generateSequence(node.parent) { it.parent }.any { it.type == MarkdownElementTypes.BLOCK_QUOTE }
+    fun withoutQuote(line: String) = if (isQuoted) line.replace(QUOTE_SIGNS, "") else line
+    // In a list, all lines are as far in as the first one
+    val before = content.substring(content.lastIndexOf('\n', (node.startOffset - 1).coerceAtLeast(0)) + 1, node.startOffset)
+    val indent = withoutQuote(before).length
+    val lines = content.substring(node.startOffset, node.endOffset).lines().mapIndexed { index, line ->
+        val own = withoutQuote(line)
+        if (index == 0) own else own.drop(own.take(indent).takeWhile { it == ' ' }.length)
+    }
     val fence = lines.first().trim().takeWhile { it == '`' || it == '~' }
     val code = if (lines.size > 1 && lines.last().trim().startsWith(fence)) lines.drop(1).dropLast(1) else lines.drop(1)
     return lines.first().trim().removePrefix(fence).trim().ifEmpty { null } to code.joinToString("\n")

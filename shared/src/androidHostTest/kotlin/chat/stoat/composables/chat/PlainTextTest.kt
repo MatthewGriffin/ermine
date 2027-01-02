@@ -21,6 +21,7 @@ class PlainTextTest {
     fun keepsCodeAndQuotes() {
         check("before\n\nval a = b * c * d\n  next\n\nafter", "before\n\n```kotlin\nval a = b * c * d\n  next\n```\n\nafter")
         check("Forwarded from alice\n\nhello\ncode\nend", "> Forwarded from **alice**\n>\n> hello\n> ```\n> code\n> ```\n> end")
+        check("def a():\n    return 1", "```python\ndef a():\n    return 1\n```")
         check("is a > b?", "> is **a > b**?")
     }
 }

@@ -6235,6 +6235,111 @@ index 00000000..03e05ea1
 +}) =>
 +  file.metadata.type === "Image" &&
 +  /^sticker-[a-z0-9_-]{1,32}\.webp$/.test(file.filename ?? "");
+diff --git a/packages/client/components/markdown/plugins/Codeblock.tsx b/packages/client/components/markdown/plugins/Codeblock.tsx
+index 835f39f0..01bd2db7 100644
+--- a/packages/client/components/markdown/plugins/Codeblock.tsx
++++ b/packages/client/components/markdown/plugins/Codeblock.tsx
+@@ -1,15 +1,25 @@
+-import { JSX } from "solid-js";
++import { JSX, createSignal, onCleanup } from "solid-js";
++
++import { useLingui } from "@lingui/solid/macro";
+ 
+ import { styled } from "styled-system/jsx";
+ 
++import { iconSize } from "@revolt/ui";
++
++import MdCheck from "@material-design-icons/svg/outlined/check.svg?component-solid";
++import MdContentCopy from "@material-design-icons/svg/outlined/content_copy.svg?component-solid";
++
+ const Codeblock = styled("pre", {
+   base: {
+     color: "#c9d1d9",
+     background: "#0d1117",
+ 
+     width: "fit-content",
++    minWidth: "120px",
++    maxWidth: "100%",
+ 
+     padding: "var(--gap-md)",
++    paddingRight: "40px",
+     marginY: "var(--gap-sm)",
+     borderRadius: "var(--borderRadius-md)",
+ 
+@@ -23,6 +33,35 @@ const Codeblock = styled("pre", {
+   },
+ });
+ 
++const Container = styled("div", {
++  base: {
++    position: "relative",
++    width: "fit-content",
++    maxWidth: "100%",
++  },
++});
++
++const CopyButton = styled("button", {
++  base: {
++    position: "absolute",
++    top: "calc(var(--gap-sm) + 4px)",
++    right: "4px",
++
++    padding: "6px",
++    display: "flex",
++    cursor: "pointer",
++    borderRadius: "var(--borderRadius-md)",
++
++    color: "#c9d1d9",
++    fill: "#c9d1d9",
++    background: "#0d1117",
++
++    "&:hover": {
++      background: "#30363d",
++    },
++  },
++});
++
+ /**
+  * Render a code block with copy text button
+  */
+@@ -30,5 +69,36 @@ export function RenderCodeblock(props: {
+   children: JSX.Element;
+   class?: string;
+ }) {
+-  return <Codeblock>{props.children}</Codeblock>;
++  const { t } = useLingui();
++  const [copied, setCopied] = createSignal(false);
++  let block: HTMLPreElement | undefined;
++  let timer: ReturnType<typeof setTimeout> | undefined;
++  onCleanup(() => clearTimeout(timer));
++
++  async function copy(event: MouseEvent) {
++    event.stopPropagation();
++    const code = (block?.textContent ?? "").replace(/\n$/, "");
++    await navigator.clipboard.writeText(code);
++    setCopied(true);
++    clearTimeout(timer);
++    timer = setTimeout(() => setCopied(false), 1500);
++  }
++
++  return (
++    <Container>
++      <Codeblock ref={block}>{props.children}</Codeblock>
++      <CopyButton
++        type="button"
++        aria-label={copied() ? t`Copied` : t`Copy code`}
++        title={t`Copy code`}
++        onClick={copy}
++      >
++        {copied() ? (
++          <MdCheck {...iconSize(16)} />
++        ) : (
++          <MdContentCopy {...iconSize(16)} />
++        )}
++      </CopyButton>
++    </Container>
++  );
+ }
 diff --git a/packages/client/components/markdown/plugins/anchors.tsx b/packages/client/components/markdown/plugins/anchors.tsx
 index 5eb9632c..847eb25c 100644
 --- a/packages/client/components/markdown/plugins/anchors.tsx

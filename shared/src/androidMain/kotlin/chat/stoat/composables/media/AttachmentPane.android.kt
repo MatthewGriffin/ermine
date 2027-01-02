@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.photopicker.compose.EmbeddedPhotoPickerState
@@ -33,10 +35,14 @@ import androidx.photopicker.compose.rememberEmbeddedPhotoPickerState
 import chat.stoat.api.settings.LoadedSettings
 import chat.stoat.core.designsystem.theme.LocalThemeIsDark
 import chat.stoat.core.model.settings.Theme
+import co.touchlab.kermit.Logger
 import io.github.vinceglb.filekit.PlatformFile
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val EMBEDDED_PICKER_MIN_EXTENSION = 15
+private const val MAX_RETRIES = 3
+private const val RETRY_DELAY_MS = 300L
 
 actual fun embeddedMediaPickerSupported(): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
@@ -62,6 +68,7 @@ actual fun EmbeddedMediaPicker(
             .filter { it.scheme == ContentResolver.SCHEME_CONTENT }
             .toSet()
     }
+    var failures by remember { mutableIntStateOf(0) }
     val state = rememberEmbeddedPhotoPickerState(
         initialExpandedValue = expanded,
         initialMediaSelection = initialSelection,
@@ -75,6 +82,10 @@ actual fun EmbeddedMediaPicker(
         },
         onUriPermissionRevoked = { uris -> uris.forEach { onUnpicked(it.toString()) } },
         onSelectionComplete = onSelectionComplete,
+        onSessionError = { error ->
+            Logger.withTag("EmbeddedMediaPicker").w(error) { "The photo picker stopped" }
+            failures++
+        },
     )
 
     LaunchedEffect(state, expanded) {
@@ -108,6 +119,7 @@ actual fun EmbeddedMediaPicker(
     EmbeddedPhotoPickerSurface(
         state = state,
         featureInfo = featureInfo,
+        failures = failures,
         alpha = alpha,
         modifier = modifier,
     )
@@ -125,15 +137,20 @@ actual fun EmbeddedMediaPicker(
 private fun EmbeddedPhotoPickerSurface(
     state: EmbeddedPhotoPickerState,
     featureInfo: EmbeddedPhotoPickerFeatureInfo,
+    failures: Int,
     alpha: () -> Float,
     modifier: Modifier,
 ) {
     var openedSession by remember { mutableStateOf<EmbeddedPhotoPickerSession?>(null) }
     var surfaceView by remember { mutableStateOf<SurfaceView?>(null) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
     val currentAlpha by rememberUpdatedState(alpha)
 
     AndroidView(
-        modifier = modifier.onSizeChanged { state.notifyResized(it) },
+        modifier = modifier.onSizeChanged {
+            size = it
+            state.notifyResized(it)
+        },
         factory = { context ->
             SurfaceView(context).apply {
                 // Draw above the window so nothing in the app can cover the picker
@@ -164,12 +181,18 @@ private fun EmbeddedPhotoPickerSurface(
     val context = LocalContext.current
     val provider =
         remember { EmbeddedPhotoPickerProviderFactory.create(context.applicationContext) }
-    if (state.isReadyToRunSession) {
-        LaunchedEffect(state, provider) {
+    if (state.isReadyToRunSession && failures <= MAX_RETRIES) {
+        LaunchedEffect(state, provider, failures) {
+            // The system's picker may have been stopped, and needs a moment to start again
+            if (failures > 0) delay(RETRY_DELAY_MS * failures)
             state.runSession(
                 provider = provider,
                 featureInfo = featureInfo,
-                onReceiveSession = { openedSession = it },
+                onReceiveSession = {
+                    openedSession = it
+                    // The library forgets sizes from while it was opening, such as while the pane slides up
+                    it.notifyResized(size.width, size.height)
+                },
             )
         }
     }
