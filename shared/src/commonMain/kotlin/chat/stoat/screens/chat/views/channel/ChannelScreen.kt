@@ -438,6 +438,9 @@ fun ChannelScreen(
         viewModel.keyboardHeight
     }
 
+    // With a mouse, the buttons of the message field look for themselves
+    val hasStickers = !Platform.usesMouseAndKeyboard() && sendSticker != null &&
+            rememberComposerPickerContent(viewModel.activePane == ChannelScreenActivePane.EmojiPicker).stickers.isNotEmpty()
     val notEnoughSpaceForPanes =
         !Platform.usesMouseAndKeyboard() && paneHeight < NOT_ENOUGH_SPACE_FOR_PANES_THRESHOLD
 
@@ -1710,14 +1713,26 @@ fun ChannelScreen(
                                                         } else {
                                                             null
                                                         },
-                                                        onPickEmoji = {
-                                                            if (viewModel.activePane == ChannelScreenActivePane.EmojiPicker) {
-                                                                viewModel.activePane =
-                                                                    ChannelScreenActivePane.None
+                                                        onPickEmoji = { besideStickers ->
+                                                            val onStickers = besideStickers && viewModel.pickerTab == ComposerPickerTab.Stickers
+                                                            if (viewModel.activePane == ChannelScreenActivePane.EmojiPicker && !onStickers) {
+                                                                viewModel.activePane = ChannelScreenActivePane.None
                                                             } else {
-                                                                viewModel.activePane =
-                                                                    ChannelScreenActivePane.EmojiPicker
+                                                                if (onStickers) viewModel.updatePickerTab(ComposerPickerTab.Emoji)
+                                                                viewModel.activePane = ChannelScreenActivePane.EmojiPicker
                                                             }
+                                                        },
+                                                        onPickSticker = if (hasStickers) {
+                                                            {
+                                                                if (viewModel.activePane == ChannelScreenActivePane.EmojiPicker && viewModel.pickerTab == ComposerPickerTab.Stickers) {
+                                                                    viewModel.activePane = ChannelScreenActivePane.None
+                                                                } else {
+                                                                    viewModel.updatePickerTab(ComposerPickerTab.Stickers)
+                                                                    viewModel.activePane = ChannelScreenActivePane.EmojiPicker
+                                                                }
+                                                            }
+                                                        } else {
+                                                            null
                                                         },
                                                         onSendMessage = {
                                                             viewModel.sendPendingMessage()

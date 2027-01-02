@@ -93,6 +93,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
@@ -102,7 +104,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import chat.stoat.internals.Platform
 import chat.stoat.api.internals.elapsedRealtimeMillis
 import chat.stoat.composables.generic.UserAvatar
 import chat.stoat.composables.screens.chat.ChannelIcon
@@ -115,6 +116,7 @@ import chat.stoat.core.model.schemas.ChannelType
 import chat.stoat.core.model.schemas.Member
 import chat.stoat.internals.Autocomplete
 import chat.stoat.internals.EmojiFavourites
+import chat.stoat.internals.Platform
 import chat.stoat.internals.emoteServerRestriction
 import chat.stoat.media.Recording
 import chat.stoat.media.VoiceRecorder
@@ -122,6 +124,7 @@ import chat.stoat.platform.LocalToaster
 import chat.stoat.platform.show
 import chat.stoat.shared.resources.Res
 import chat.stoat.shared.resources.add_attachment_alt
+import chat.stoat.shared.resources.composer_picker_tab_stickers
 import chat.stoat.shared.resources.message_field_placeholder_dm
 import chat.stoat.shared.resources.message_field_placeholder_group
 import chat.stoat.shared.resources.message_field_placeholder_notes
@@ -276,6 +279,10 @@ sealed class AutocompleteSuggestion {
     ) : AutocompleteSuggestion()
 }
 
+/** How wide the field has to be for a button for stickers: small phones need the room for the text. */
+private val RoomForButtons = 210.dp
+private val RoomForText = 160.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MessageField(
@@ -283,7 +290,8 @@ fun MessageField(
     onValueChange: (String) -> Unit,
     onAddAttachment: () -> Unit,
     onCommitAttachment: (PlatformFile) -> Unit,
-    onPickEmoji: () -> Unit,
+    /** Gets whether stickers have their own button, see onPickSticker. */
+    onPickEmoji: (besideStickers: Boolean) -> Unit,
     onSendMessage: () -> Unit,
     channelType: ChannelType,
     channelName: String,
@@ -308,6 +316,8 @@ fun MessageField(
     speakerButton: (@Composable () -> Unit)? = null,
     /** Takes the place of the button for [onPickEmoji]. The last one goes back to typing. */
     pickerButtons: (@Composable (enabled: Boolean, tint: Color, focusField: () -> Unit) -> Unit)? = null,
+    /** Adds a button for stickers beside the one for [onPickEmoji], if there's room. */
+    onPickSticker: (() -> Unit)? = null,
 ) {
     val voiceMessageRecordingFailedText = stringResource(Res.string.voice_message_recording_failed)
     val voiceMessageMicrophonePermissionDeniedText = stringResource(Res.string.voice_message_microphone_permission_denied)
@@ -755,7 +765,16 @@ fun MessageField(
         Column(
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
+            var hasRoomForStickers by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier.fillMaxWidth().onSizeChanged {
+                    // Large text needs more room
+                    hasRoomForStickers = with(density) {
+                        it.width >= RoomForButtons.toPx() + RoomForText.toPx() * fontScale.coerceAtLeast(1f)
+                    }
+                }
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -910,6 +929,23 @@ fun MessageField(
                     if (pickerButtons != null) {
                         pickerButtons(!isRecordingVoiceMessage, voiceAuxiliaryContentColor) { focusRequester.requestFocus() }
                     } else {
+                        val showsStickers = onPickSticker != null && hasRoomForStickers && !editMode
+                        if (showsStickers) {
+                            Icon(
+                                painter = StoatIcons.Stickers.painter(),
+                                tint = voiceAuxiliaryContentColor,
+                                contentDescription = stringResource(Res.string.composer_picker_tab_stickers),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .size(32.dp)
+                                    .clickable(enabled = !isRecordingVoiceMessage) {
+                                        focusManager.clearFocus()
+                                        onPickSticker?.invoke()
+                                    }
+                                    .padding(4.dp)
+                                    .testTag("pick_stickers")
+                            )
+                        }
                         Icon(
                             painter = StoatIcons.Emoji.painter(),
                             tint = voiceAuxiliaryContentColor,
@@ -919,7 +955,7 @@ fun MessageField(
                                 .size(32.dp)
                                 .clickable(enabled = !isRecordingVoiceMessage) {
                                     focusManager.clearFocus()
-                                    onPickEmoji()
+                                    onPickEmoji(showsStickers)
                                 }
                                 .padding(4.dp)
                                 .testTag("pick_emoji")
