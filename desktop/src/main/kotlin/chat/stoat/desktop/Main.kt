@@ -55,6 +55,7 @@ import chat.stoat.di.sharedViewModelModule
 import chat.stoat.media.VoiceRecorder
 import chat.stoat.persistence.KVStorage
 import chat.stoat.persistence.createDatabaseDriver
+import chat.stoat.composables.chat.ProvideTextMenu
 import chat.stoat.platform.AppLanguages
 import chat.stoat.platform.AppUpdates
 import chat.stoat.platform.DebugTools
@@ -276,7 +277,7 @@ fun main() {
                 }
             }
             UseBundledEmoji()
-            languages.Provide { StoatAppTheme {
+            languages.Provide { StoatAppTheme { ProvideTextMenu {
                 Column(Modifier.fillMaxSize().receiveDroppedFiles().background(MaterialTheme.colorScheme.background)) {
                     TitleBar(windowState, onClose = close)
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -286,7 +287,7 @@ fun main() {
                         DesktopSnackbar()
                     }
                 }
-            } }
+            } } }
         }
     }
 }

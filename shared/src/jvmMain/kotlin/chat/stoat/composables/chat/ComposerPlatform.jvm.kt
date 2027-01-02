@@ -17,6 +17,7 @@ import io.github.vinceglb.filekit.cacheDir
 import java.awt.Image
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.Transferable
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -48,9 +49,16 @@ actual fun Modifier.receiveCommittedFiles(onFile: (PlatformFile) -> Unit): Modif
 
 private val isMacOS = System.getProperty("os.name").orEmpty().lowercase().contains("mac")
 
-private fun pastedFiles(): List<File> {
-    val contents = runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }
-        .getOrNull() ?: return emptyList()
+private fun clipboardContents(): Transferable? =
+    runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }.getOrNull()
+
+/** Whether [pastedFiles] may have something, without reading it. */
+internal fun canPasteFiles(): Boolean =
+    clipboardContents()?.let { it.hasFiles() || it.isDataFlavorSupported(DataFlavor.imageFlavor) } == true
+
+/** The copied files, or the copied picture as one. */
+internal fun pastedFiles(): List<File> {
+    val contents = clipboardContents() ?: return emptyList()
 
     if (contents.hasFiles()) return contents.readableFiles()
 

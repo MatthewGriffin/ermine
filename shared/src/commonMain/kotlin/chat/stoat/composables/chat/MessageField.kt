@@ -59,6 +59,7 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -805,126 +806,128 @@ fun MessageField(
 
                     val colourScheme = MaterialTheme.colorScheme
                     val contentColour = LocalContentColor.current
-                    BasicTextField(
-                        state = textFieldState,
-                        inputTransformation = remember(tokenState) {
-                            tokenState.inputTransformation()
-                        },
-                        outputTransformation = remember(tokenState, colourScheme, contentColour) {
-                            ComposerTokenOutputTransformation(
-                                tokenState,
-                                serverId,
-                                colourScheme.primary,
-                                InstancedBrushCompat(
-                                    defaultColour = contentColour,
-                                    primaryColour = colourScheme.primary,
-                                    onBackgroundColour = colourScheme.onBackground,
-                                    backgroundColour = colourScheme.background,
-                                    errorColour = colourScheme.error,
+                    CompositionLocalProvider(LocalPastedFiles provides onCommitAttachment.takeIf { canAttach && !editMode }) {
+                        BasicTextField(
+                            state = textFieldState,
+                            inputTransformation = remember(tokenState) {
+                                tokenState.inputTransformation()
+                            },
+                            outputTransformation = remember(tokenState, colourScheme, contentColour) {
+                                ComposerTokenOutputTransformation(
+                                    tokenState,
+                                    serverId,
+                                    colourScheme.primary,
+                                    InstancedBrushCompat(
+                                        defaultColour = contentColour,
+                                        primaryColour = colourScheme.primary,
+                                        onBackgroundColour = colourScheme.onBackground,
+                                        backgroundColour = colourScheme.background,
+                                        errorColour = colourScheme.error,
+                                    )
                                 )
-                            )
-                        },
-                        textStyle = LocalTextStyle.current.copy(
-                            color = if (failedValidation) {
-                                MaterialTheme.colorScheme.error
-                            } else LocalContentColor.current
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions.Default.copy(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.None,
-                            showKeyboardOnFocus = false
-                        ),
-                        readOnly = isRecordingVoiceMessage,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(max = 128.dp)
-                            .verticalScroll(rememberScrollState())
-                            .onFocusChanged {
-                                onFocusChange(it.isFocused)
-                            }
-                            .focusRequester(focusRequester)
-                            .receiveCommittedFiles(onCommitAttachment)
-                            .onPreviewKeyEvent {
-                                val plainEnter = it.key == Key.Enter &&
-                                        !it.isShiftPressed &&
-                                        !it.isAltPressed &&
-                                        !it.isCtrlPressed &&
-                                        !it.isMetaPressed
-                                if (!Platform.usesMouseAndKeyboard() || !plainEnter) {
-                                    return@onPreviewKeyEvent false
+                            },
+                            textStyle = LocalTextStyle.current.copy(
+                                color = if (failedValidation) {
+                                    MaterialTheme.colorScheme.error
+                                } else LocalContentColor.current
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions.Default.copy(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.None,
+                                showKeyboardOnFocus = false
+                            ),
+                            readOnly = isRecordingVoiceMessage,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(max = 128.dp)
+                                .verticalScroll(rememberScrollState())
+                                .onFocusChanged {
+                                    onFocusChange(it.isFocused)
                                 }
-                                if (it.type == KeyEventType.KeyDown && sendEnabled) {
-                                    onSendMessage()
+                                .focusRequester(focusRequester)
+                                .receiveCommittedFiles(onCommitAttachment)
+                                .onPreviewKeyEvent {
+                                    val plainEnter = it.key == Key.Enter &&
+                                            !it.isShiftPressed &&
+                                            !it.isAltPressed &&
+                                            !it.isCtrlPressed &&
+                                            !it.isMetaPressed
+                                    if (!Platform.usesMouseAndKeyboard() || !plainEnter) {
+                                        return@onPreviewKeyEvent false
+                                    }
+                                    if (it.type == KeyEventType.KeyDown && sendEnabled) {
+                                        onSendMessage()
+                                    }
+                                    true
                                 }
-                                true
-                            }
-                            .onKeyEvent {
-                                // As it's pressed, or closing the picker with it would get here too
-                                if (editMode && it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
-                                    cancelEdit()
-                                    return@onKeyEvent true
-                                }
-                                if (it.type == KeyEventType.KeyUp) {
-                                    when (it.key) {
-                                        Key.Enter if !it.isShiftPressed &&
-                                                !it.isAltPressed &&
-                                                it.isCtrlPressed &&
-                                                !it.isMetaPressed -> {
-                                            if (sendEnabled) {
-                                                onSendMessage()
+                                .onKeyEvent {
+                                    // As it's pressed, or closing the picker with it would get here too
+                                    if (editMode && it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
+                                        cancelEdit()
+                                        return@onKeyEvent true
+                                    }
+                                    if (it.type == KeyEventType.KeyUp) {
+                                        when (it.key) {
+                                            Key.Enter if !it.isShiftPressed &&
+                                                    !it.isAltPressed &&
+                                                    it.isCtrlPressed &&
+                                                    !it.isMetaPressed -> {
+                                                if (sendEnabled) {
+                                                    onSendMessage()
+                                                }
+                                                return@onKeyEvent true
                                             }
-                                            return@onKeyEvent true
+                                        }
+                                    }
+
+                                    return@onKeyEvent false
+                                },
+                            decorator = { innerTextField ->
+                                Box(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
+                                    innerTextField()
+                                    AnimatedContent(
+                                        targetState = isRecordingVoiceMessage,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.CenterStart,
+                                        transitionSpec = {
+                                            (fadeIn(tween(160)) + scaleIn(
+                                                initialScale = 0.97f,
+                                                animationSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                                    stiffness = Spring.StiffnessMedium
+                                                )
+                                            )).togetherWith(
+                                                fadeOut(tween(100)) + scaleOut(
+                                                    targetScale = 0.97f,
+                                                    animationSpec = tween(100)
+                                                )
+                                            )
+                                        },
+                                        label = "VoiceRecordingContent"
+                                    ) { recording ->
+                                        if (recording) {
+                                            VoiceRecordingStatus(
+                                                elapsedMillis = voiceRecordingElapsedMillis,
+                                                isFinishing = isFinishingVoiceMessage,
+                                                cancelProgress = voiceRecordingCancelProgress,
+                                                isCancelArmed = isVoiceRecordingCancelArmed,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        } else if (textFieldState.text.isEmptyOrOnlyNewlines()) {
+                                            Text(
+                                                stringResource(placeholderResource, channelName),
+                                                style = LocalTextStyle.current.copy(
+                                                    color = LocalContentColor.current.copy(alpha = 0.5f)
+                                                )
+                                            )
                                         }
                                     }
                                 }
-
-                                return@onKeyEvent false
-                            },
-                        decorator = { innerTextField ->
-                            Box(Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
-                                innerTextField()
-                                AnimatedContent(
-                                    targetState = isRecordingVoiceMessage,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.CenterStart,
-                                    transitionSpec = {
-                                        (fadeIn(tween(160)) + scaleIn(
-                                            initialScale = 0.97f,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                                stiffness = Spring.StiffnessMedium
-                                            )
-                                        )).togetherWith(
-                                            fadeOut(tween(100)) + scaleOut(
-                                                targetScale = 0.97f,
-                                                animationSpec = tween(100)
-                                            )
-                                        )
-                                    },
-                                    label = "VoiceRecordingContent"
-                                ) { recording ->
-                                    if (recording) {
-                                        VoiceRecordingStatus(
-                                            elapsedMillis = voiceRecordingElapsedMillis,
-                                            isFinishing = isFinishingVoiceMessage,
-                                            cancelProgress = voiceRecordingCancelProgress,
-                                            isCancelArmed = isVoiceRecordingCancelArmed,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    } else if (textFieldState.text.isEmptyOrOnlyNewlines()) {
-                                        Text(
-                                            stringResource(placeholderResource, channelName),
-                                            style = LocalTextStyle.current.copy(
-                                                color = LocalContentColor.current.copy(alpha = 0.5f)
-                                            )
-                                        )
-                                    }
-                                }
                             }
-                        }
-                    )
+                        )
+                    }
 
                     if (pickerButtons != null) {
                         pickerButtons(!isRecordingVoiceMessage, voiceAuxiliaryContentColor) { focusRequester.requestFocus() }

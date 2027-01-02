@@ -36,6 +36,9 @@ import chat.stoat.core.designsystem.resources.ic_close_24dp
 import chat.stoat.core.designsystem.resources.ic_cloud_24dp
 import chat.stoat.core.designsystem.resources.ic_code_24dp
 import chat.stoat.core.designsystem.resources.ic_content_copy_24dp
+import chat.stoat.core.designsystem.resources.ic_select_all_24dp
+import chat.stoat.core.designsystem.resources.ic_content_paste_24dp
+import chat.stoat.core.designsystem.resources.ic_content_cut_24dp
 import chat.stoat.core.designsystem.resources.ic_contract_edit_24dp
 import chat.stoat.core.designsystem.resources.ic_create_new_folder_24dp
 import chat.stoat.core.designsystem.resources.ic_delete_24dp
@@ -235,6 +238,7 @@ object StoatIcons {
     val CopyId =
         StoatIcon(Res.drawable.ic_identifier_copy_24dp, "waveform.path.ecg.text.clipboard")
     val CopyLink = StoatIcon(Res.drawable.ic_link_24dp, "link")
+    val Cut = StoatIcon(Res.drawable.ic_content_cut_24dp, "scissors")
     val Deafen = StoatIcon(Res.drawable.ic_headset_24dp, "headphones")
     val Deafened = StoatIcon(Res.drawable.ic_headset_off_24dp, "headphones.slash")
     val Debug = StoatIcon(Res.drawable.ic_sign_language_24dp, "ladybug.slash")
@@ -323,6 +327,7 @@ object StoatIcons {
     val OpenInBrowser = StoatIcon(Res.drawable.ic_open_in_browser_24dp, "arrow.up.square")
     val Overview = StoatIcon(Res.drawable.ic_info_24dp, "info.circle")
     val OwnershipTransferred = StoatIcon(Res.drawable.ic_key_24dp, "key")
+    val Paste = StoatIcon(Res.drawable.ic_content_paste_24dp, "document.on.clipboard")
     val Pause = StoatIcon(Res.drawable.ic_pause_24dp__fill, "pause.fill")
     val PermissionAllow = StoatIcon(Res.drawable.ic_check_24dp, "checkmark")
     val PermissionDeny = StoatIcon(Res.drawable.ic_close_24dp, "xmark")
@@ -366,6 +371,7 @@ object StoatIcons {
     val Search = StoatIcon(Res.drawable.ic_search_24dp, "magnifyingglass")
     val SeekBack = StoatIcon(Res.drawable.ic_replay_5_24dp, "gobackward.5")
     val SeekForward = StoatIcon(Res.drawable.ic_forward_5_24dp, "goforward.5")
+    val SelectAll = StoatIcon(Res.drawable.ic_select_all_24dp, "selection.pin.in.out")
     val Selected = StoatIcon(Res.drawable.ic_check_24dp, "checkmark")
     val Send = StoatIcon(Res.drawable.ic_send_24dp, "paperplane")
     val ServerIdentity = StoatIcon(Res.drawable.ic_id_card_24dp, "person.text.rectangle")

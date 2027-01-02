@@ -433,6 +433,9 @@
     <string name="settings">Settings</string>
 
     <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="paste">Paste</string>
+    <string name="select_all">Select all</string>
     <string name="copied">Copied to clipboard</string>
 
     <!-- See dev.snipme.highlights.model.SyntaxLanguage -->

@@ -10,6 +10,7 @@
 - Things that Discord leaves as text stay as you typed them, such as `>:(`, a line of `---`, amounts like `$5 and $10`, and tags like `<b>`. Formulas go between `$$`.
 - The dark theme is easier on the eyes: the servers, the list of chats, the chat and the message bar stand apart, and text is less glaring. Pure black and light stay as they were.
 - The open direct message is highlighted in the list, as channels are.
+- On computers, right-clicking the message bar or other text opens a menu that matches your theme, and its Paste also takes pictures and files.
 - Hidden `||text||` is also hidden in the preview above a reply and in notifications, and when it goes over several paragraphs.
 - A message in which hidden and struck-through text overlap shows properly.
 - Blocks of code show their language, and have a button to copy the code. Several in one message no longer mix up their colours.

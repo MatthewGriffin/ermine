@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import chat.stoat.media.VoiceRecorder
 import io.github.vinceglb.filekit.PlatformFile
@@ -25,6 +26,9 @@ expect fun rememberMicrophonePermission(onDenied: () -> Unit): MicrophonePermiss
 
 /** Accepts files committed into a text field, such as images from the keyboard. */
 expect fun Modifier.receiveCommittedFiles(onFile: (PlatformFile) -> Unit): Modifier
+
+/** Takes pasted files where a text field does, for menus with an entry to paste. */
+internal val LocalPastedFiles = staticCompositionLocalOf<((PlatformFile) -> Unit)?> { null }
 
 /** Where files go that are dropped onto the window. The window itself is set up by each system's app. */
 object DroppedFiles {
