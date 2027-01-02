@@ -8,6 +8,8 @@
 - Very wide and very tall pictures are no longer thin strips in chats: they show a part, and all of it once opened.
 - Messages are formatted the way Discord does it. New: `__underlined__`, small text after `-#`, `>>>` to quote everything that follows, code blocks that start or end in the middle of a line, and coloured `ansi` code blocks. Lists need only one space to go a level deeper.
 - Things that Discord leaves as text stay as you typed them, such as `>:(`, a line of `---`, amounts like `$5 and $10`, and tags like `<b>`. Formulas go between `$$`.
+- The dark theme is easier on the eyes: the servers, the list of chats, the chat and the message bar stand apart, and text is less glaring. Pure black and light stay as they were.
+- The open direct message is highlighted in the list, as channels are.
 - Hidden `||text||` is also hidden in the preview above a reply and in notifications, and when it goes over several paragraphs.
 - A message in which hidden and struck-through text overlap shows properly.
 - Blocks of code show their language, and have a button to copy the code. Several in one message no longer mix up their colours.

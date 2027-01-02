@@ -128,6 +128,10 @@ val AmoledColorScheme = DarkColorScheme.copy(
     surfaceContainer = Color(0xff000000),
     surfaceContainerHigh = Color(0xff000000),
     surfaceContainerHighest = Color(0xff000000),
+    surfaceBright = Color(0xff393b3d),
+    surfaceDim = Color(0xff121314),
+    inverseSurface = Color(0xffe3e4e6),
+    outlineVariant = Color(0xff383b3e),
 )
 
 @Composable

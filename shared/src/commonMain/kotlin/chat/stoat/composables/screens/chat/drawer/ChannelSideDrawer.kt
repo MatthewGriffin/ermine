@@ -434,11 +434,16 @@ fun ChannelSideDrawer(
 
     Row(modifier.fillMaxSize()) {
         // The button under the servers makes room for the system's own at the bottom
+        // In light themes, it's as light as the chat
+        val railColour = with(MaterialTheme.colorScheme) {
+            if (LocalThemeIsDark.current) surfaceContainerLowest else background
+        }
         val railBottomPadding = if (onOpenSettings == null) bottomPadding else 0.dp
         Column(
             Modifier
                 .width(64.dp)
                 .fillMaxHeight()
+                .background(railColour)
                 .zIndex(1f)
         ) {
             Box(
@@ -490,7 +495,7 @@ fun ChannelSideDrawer(
                     stickyHeader(key = "self") {
                         Column(
                             Modifier
-                                .background(MaterialTheme.colorScheme.background)
+                                .background(railColour)
                                 .padding(bottom = RailItemGap)
                         ) {
                             AnimatedVisibility(LocalIsConnected.current) {
@@ -1594,6 +1599,13 @@ fun DMOrGroupItem(
                     }
                 }
             )
+            .then(
+                if (isCurrent) {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                } else {
+                    Modifier
+                }
+            )
             .padding(vertical = 16.dp)
             .fillMaxWidth()
             .clipToBounds()
@@ -1656,7 +1668,11 @@ fun DMOrGroupItem(
                     ?: stringResource(Res.string.unknown),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isCurrent || hasUnread || mentionCount > 0) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
