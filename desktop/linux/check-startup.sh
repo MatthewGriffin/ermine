@@ -3,6 +3,7 @@
 # Java silently does without the cache if a package changed the libraries' dates, and the app is slow again.
 set -euo pipefail
 
+packages=$(realpath "$1")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failed=0
@@ -16,12 +17,12 @@ check() {
     rm -f "$work/classes.log"
 }
 
-for file in "$1"/*; do
+for file in "$packages"/*; do
     dir=$work/app
     mkdir "$dir"
     case $file in
         *.tar.gz) tar -C "$dir" -xzf "$file"; check tar "$dir/Stoatmeal" ;;
-        *.AppImage) (cd "$dir" && "$(realpath "$file")" --appimage-extract > /dev/null); check AppImage "$dir/squashfs-root" ;;
+        *.AppImage) (cd "$dir" && "$file" --appimage-extract > /dev/null); check AppImage "$dir/squashfs-root" ;;
         *.rpm) (cd "$dir" && rpm2cpio "$file" | cpio -idm --quiet); check RPM "$dir/opt/stoatmeal" ;;
         *.flatpak)
             ostree init --repo="$work/repo" --mode=bare-user-only
