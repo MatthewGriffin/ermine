@@ -1,0 +1,35 @@
+name: Try reload
+on: { push: { branches: [try-reload] } }
+permissions: { contents: read }
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -yqq flatpak ostree xvfb openbox xdotool > /dev/null
+          flatpak --version
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          for v in 1.1.0 1.2.0; do gh release download v$v --repo ${{ github.repository }} -p '*.flatpak' -D $v; done
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 > /dev/null
+          cat > t.sh <<'S'
+          id=io.github.erminechat.Ermine
+          flatpak install --user -y --noninteractive --reinstall 1.1.0/*.flatpak > /dev/null
+          cat > in.sh <<'I'
+          echo "old sandbox: $(grep -E 'app-commit|^name' /.flatpak-info | tr '\n' ' ')"; cd; pwd
+          while [ ! -e ~/.var/app/$FLATPAK_ID/data/go ]; do sleep .2; done
+          try() { echo "== $*"; timeout 15 "$@" < /dev/null; echo "exit $?"; }
+          show='echo "new sandbox: $(grep app-commit /.flatpak-info) lock dir: $(ls ~/.var/app/$FLATPAK_ID/data | tr "\n" " ") var: $X display: $DISPLAY path: $(command -v stoatmeal ermine)"'
+          try flatpak-spawn --verbose sh -c "$show"
+          try flatpak-spawn --verbose --latest-version --env=X=1,2 sh -c "$show"
+          try flatpak-spawn --verbose --latest-version --directory=/ sh -c "$show"
+          I
+          flatpak run --user --command=sh $id -c "$(cat in.sh)" & r=$!
+          sleep 3; flatpak ps --columns=application,commit
+          flatpak install --user -y --noninteractive --reinstall 1.2.0/*.flatpak > /dev/null
+          echo "installed now: $(flatpak info --user --show-commit $id)"
+          mkdir -p ~/.var/app/$id/data; touch ~/.var/app/$id/data/go; wait $r
+          rm ~/.var/app/$id/data/go
+          S
+          xvfb-run -a dbus-run-session -- bash t.sh
